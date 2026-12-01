@@ -1,0 +1,1189 @@
+{
+ "temi": {
+  "nascita": {
+   "label": "Nascita del gioco e progetto GitHub",
+   "kw": [
+    "videogioco",
+    "video gioco",
+    "repository",
+    "github",
+    "informa",
+    "push",
+    "403"
+   ],
+   "desc": "Creazione del gioco, passaggio da InForma al progetto Agente-nba poi hoop-Agent, permessi GitHub."
+  },
+  "app_sito": {
+   "label": "App sul telefono e sito",
+   "kw": [
+    "app",
+    "iphone",
+    "telefono",
+    "scaric",
+    "install",
+    "safari",
+    "sito",
+    "link",
+    "404",
+    "github pages",
+    "pwa",
+    "si aggiorn",
+    "spazio sopra",
+    "zoom"
+   ],
+   "desc": "Il gioco come app da Safari (PWA), sito su GitHub Pages, aggiornamenti automatici, problemi di schermo su iPhone."
+  },
+  "tutorial": {
+   "label": "Tutorial",
+   "kw": [
+    "tutorial",
+    "coach gigi"
+   ],
+   "desc": "Il tutorial iniziale con Coach Gigi."
+  },
+  "grafica": {
+   "label": "Grafica e schermate",
+   "kw": [
+    "grafica",
+    "design",
+    "riquadr",
+    "schermat",
+    "home",
+    "banner",
+    "arcade",
+    "emoji",
+    "icon",
+    "illustraz",
+    "minimal",
+    "confusionar",
+    "anteprim",
+    "layout"
+   ],
+   "desc": "Aspetto delle schermate: Home illustrata, avvisi, icone, grafica a riquadri."
+  },
+  "testi": {
+   "label": "Testi e tono",
+   "kw": [
+    "scritt",
+    "testi",
+    "testo",
+    "frasi",
+    "tono",
+    "come farebbe una ia",
+    "tecnic",
+    "marketing",
+    "template",
+    "clich"
+   ],
+   "desc": "Come sono scritti i testi del gioco: niente tecnicismi, niente stile da IA, presentazione da marketing."
+  },
+  "nomi": {
+   "label": "Nomi parodia e nome del gioco",
+   "kw": [
+    "nomi",
+    "parodi",
+    "celebrit",
+    "personaggi famosi",
+    "brad",
+    "hoop agent",
+    "agente nba",
+    "giochi di parole"
+   ],
+   "desc": "Star e celebrità storpiate, nome del gioco Hoop Agent, rischio proprietà intellettuale."
+  },
+  "trattative": {
+   "label": "Trattative e contratti",
+   "kw": [
+    "trattativ",
+    "commission",
+    "bonus",
+    "offert",
+    "contratt",
+    "firma",
+    "promess",
+    "rinnov",
+    "asta",
+    "bluff"
+   ],
+   "desc": "Trattative con i giocatori e con le squadre: commissioni, bonus alla firma, promesse, offerte."
+  },
+  "ruoli": {
+   "label": "Ruoli e minuti",
+   "kw": [
+    "minut",
+    "titolar",
+    "riserva",
+    "quintetto",
+    "sesto uomo",
+    "ruol",
+    "gerarchi"
+   ],
+   "desc": "Gerarchie per ruolo in squadra e minuti coerenti con infortuni e offerte."
+  },
+  "draft": {
+   "label": "Draft e prospetti",
+   "kw": [
+    "draft",
+    "prospett",
+    "college",
+    "proiezion",
+    "scout",
+    "osserv",
+    "informator",
+    "soffiat",
+    "concorrenz",
+    "agenzie rivali"
+   ],
+   "desc": "Prospetti del college, proiezione e serata del Draft, osservazioni, informatore, agenzie rivali."
+  },
+  "economia": {
+   "label": "Soldi, spese e prestiti",
+   "kw": [
+    "soldi",
+    "prestit",
+    "banca",
+    "in rosso",
+    "cassa",
+    "spes",
+    "regal",
+    "potenziament",
+    "centro di allenamento",
+    "a settimana"
+   ],
+   "desc": "Cassa, prestiti, regali e modi di spendere, costi dello staff."
+  },
+  "bilanciamento": {
+   "label": "Equilibrio e simulazioni",
+   "kw": [
+    "equilibr",
+    "bilanci",
+    "simula",
+    "meccanic",
+    "rott",
+    "troppo forte",
+    "bot",
+    "inflazion",
+    "50 stagioni",
+    "bug"
+   ],
+   "desc": "Simulazioni lunghe e bot che cercano meccaniche troppo forti."
+  },
+  "carriera": {
+   "label": "Crescita, potenziale e infortuni",
+   "kw": [
+    "overall",
+    "valutazion",
+    "potenzial",
+    "cresc",
+    "declin",
+    "invecch",
+    "infortun",
+    "campion",
+    "accademi"
+   ],
+   "desc": "Come i giocatori crescono e calano, potenziale legato all'età, accademia, infortuni."
+  },
+  "record_stat": {
+   "label": "Partite, statistiche e record",
+   "kw": [
+    "record",
+    "statistic",
+    "rimbalz",
+    "assist",
+    "partit",
+    "voto",
+    "risultat",
+    "altezza",
+    "peso"
+   ],
+   "desc": "Partite settimanali con voti, statistiche, fisico dei giocatori e record della lega."
+  },
+  "playoff": {
+   "label": "Lega, classifiche e playoff",
+   "kw": [
+    "playoff",
+    "play off",
+    "classific",
+    "tabellon",
+    "conference",
+    "ovest",
+    "power ranking",
+    "gara 7",
+    "rosa delle squadre",
+    "giocatori della squadra"
+   ],
+   "desc": "Classifiche Est e Ovest, power ranking, rose delle squadre, playoff come evento finale."
+  },
+  "scambi": {
+   "label": "Scambi e bisogni delle squadre",
+   "kw": [
+    "scamb",
+    "trade",
+    "traid",
+    "ceduto",
+    "cessione",
+    "bisogn"
+   ],
+   "desc": "Scambi dei clienti con contropartita, bisogni per ruolo, richieste di cessione."
+  },
+  "reputazione": {
+   "label": "Reputazione",
+   "kw": [
+    "reputazion"
+   ],
+   "desc": "Quanto conta la reputazione dell'agente: soglie per i giocatori forti e per lo staff."
+  },
+  "umore": {
+   "label": "Umore e rapporto con i clienti",
+   "kw": [
+    "content",
+    "felic",
+    "scontent",
+    "umore",
+    "morale",
+    "rapporto"
+   ],
+   "desc": "Rapporto con i clienti, regali, umore per minuti, stipendio e squadra."
+  },
+  "imprevisti": {
+   "label": "Imprevisti",
+   "kw": [
+    "imprevist",
+    "colpo di scena",
+    "capita di rado"
+   ],
+   "desc": "Gli oltre 110 imprevisti, quelli rari e quelli dei prospetti."
+  },
+  "carattere": {
+   "label": "Carattere, storie e nazionalità",
+   "kw": [
+    "carattere",
+    "storia",
+    "storie",
+    "nazionalit",
+    "paese di origine",
+    "festaiol",
+    "segno particolare"
+   ],
+   "desc": "Tratti di carattere, storie inventate dei giocatori, nazionalità."
+  },
+  "obiettivi": {
+   "label": "Obiettivi e sfide",
+   "kw": [
+    "obiettiv",
+    "obbiettiv",
+    "ricompens",
+    "sfide"
+   ],
+   "desc": "Obiettivi di carriera con ricompensa e sfide di stagione."
+  },
+  "test_utenti": {
+   "label": "Test con persone vere",
+   "kw": [
+    "parere",
+    "feedback",
+    "tally",
+    "goatcounter",
+    "visite",
+    "tester",
+    "provare a gente",
+    "salvatagg",
+    "esporta",
+    "importa"
+   ],
+   "desc": "Pulsante Dai un parere, statistiche anonime, esporta e importa salvataggio."
+  },
+  "store": {
+   "label": "Verso App Store e Google Play",
+   "kw": [
+    "store",
+    "app store",
+    "google play",
+    "obiettivo finale"
+   ],
+   "desc": "Pubblicazione sugli store: account, pacchetti, nomi inventati."
+  },
+  "sviluppo": {
+   "label": "Strumenti per lo sviluppo",
+   "kw": [
+    "claude.md",
+    "istruzioni",
+    "altra chat",
+    "skill",
+    "graphify",
+    "mappa",
+    "token",
+    "riassunto"
+   ],
+   "desc": "CLAUDE.md, riassunti per altre chat, la skill chatmap."
+  }
+ },
+ "richieste": {
+  "R001": {
+   "titolo": "Creare il gioco del procuratore NBA",
+   "temi": [
+    "nascita"
+   ],
+   "stato": "fatto",
+   "esito": "Nasce Super Agente NBA, gioco web manageriale a turni; il push su InForma è bloccato dai permessi GitHub (403)."
+  },
+  "R002": {
+   "titolo": "Giocarlo sull'iPhone",
+   "temi": [
+    "app_sito",
+    "nascita"
+   ],
+   "stato": "fatto",
+   "esito": "Conferme dentro il gioco, salvataggio nell'account claude.ai, margini per iPhone; push ancora bloccato (403)."
+  },
+  "R003": {
+   "titolo": "Nuovo repository Agente-nba",
+   "temi": [
+    "nascita"
+   ],
+   "stato": "fatto",
+   "esito": "Il gioco va nel repository Agente-nba con GitHub Pages; anche il push su InForma riesce."
+  },
+  "R004": {
+   "titolo": "Toglierlo da InForma e provarlo",
+   "temi": [
+    "nascita",
+    "app_sito"
+   ],
+   "stato": "fatto",
+   "esito": "Gioco tolto da InForma, resta solo in Agente-nba; link di prova nella chat."
+  },
+  "R005": {
+   "titolo": "Il link del sito dà errore",
+   "temi": [
+    "app_sito"
+   ],
+   "stato": "discusso",
+   "esito": "Pages pubblicato correttamente; spiegate le cause probabili dell'errore."
+  },
+  "R006": {
+   "titolo": "Tutorial, imprevisti frequenti e Home più bella",
+   "temi": [
+    "tutorial",
+    "imprevisti",
+    "grafica"
+   ],
+   "stato": "discusso",
+   "esito": "Mandate anteprime di Home illustrata, tutorial e imprevisti prima di toccare il gioco."
+  },
+  "R007": {
+   "titolo": "Home con il cliente più pagato e 100 imprevisti da leggere",
+   "temi": [
+    "grafica",
+    "imprevisti"
+   ],
+   "stato": "discusso",
+   "esito": "Pagina con 110 imprevisti da leggere; in Home il giocatore è il cliente con lo stipendio più alto."
+  },
+  "R008": {
+   "titolo": "Conferma: applicare Home, tutorial e imprevisti",
+   "temi": [
+    "grafica",
+    "tutorial",
+    "imprevisti"
+   ],
+   "stato": "fatto",
+   "esito": "Home illustrata, tutorial con Coach Gigi, 110 imprevisti e nomi parodia nel gioco."
+  },
+  "R009": {
+   "titolo": "Celebrità mai con se stesse negli imprevisti",
+   "temi": [
+    "imprevisti",
+    "nomi",
+    "umore"
+   ],
+   "stato": "fatto",
+   "esito": "Le celebrità non compaiono mai con se stesse; imprevisti anche per chi non ha un nome famoso; rapporti con giocatori, squadre e sponsor."
+  },
+  "R010": {
+   "titolo": "Avvisi in stile arcade e informatore",
+   "temi": [
+    "grafica",
+    "draft"
+   ],
+   "stato": "fatto",
+   "esito": "Notifiche da cabinato arcade, vista che si sposta sull'imprevisto, informatore e legame con i prospetti. Lo stile arcade è stato poi tolto con la grafica a riquadri (R062)."
+  },
+  "R011": {
+   "titolo": "Home con prossima partita, classifica e medie",
+   "temi": [
+    "grafica",
+    "record_stat",
+    "trattative"
+   ],
+   "stato": "fatto",
+   "esito": "Partite settimanali con voti, righe dei giocatori in Home con prossima partita e medie, trattative con i giocatori, consigli ai club."
+  },
+  "R012": {
+   "titolo": "Carattere e storia dei giocatori",
+   "temi": [
+    "carattere",
+    "imprevisti"
+   ],
+   "stato": "fatto",
+   "esito": "Ogni giocatore ha 1-2 tratti e una storia; i tratti influenzano gli imprevisti."
+  },
+  "R013": {
+   "titolo": "Aggiornare il tutorial",
+   "temi": [
+    "tutorial"
+   ],
+   "stato": "fatto",
+   "esito": "Tutorial portato a 15 passaggi con tutte le novità."
+  },
+  "R014": {
+   "titolo": "Risultati delle partite attivabili e disattivabili",
+   "temi": [
+    "record_stat"
+   ],
+   "stato": "fatto",
+   "esito": "Schermata dei risultati spegnibile al volo o dalle impostazioni."
+  },
+  "R015": {
+   "titolo": "Ricompense per gli obiettivi",
+   "temi": [
+    "obiettivi"
+   ],
+   "stato": "fatto",
+   "esito": "Ogni obiettivo completato dà soldi o vantaggi, di più quelli difficili."
+  },
+  "R016": {
+   "titolo": "Creami l'app: installabile sull'iPhone",
+   "temi": [
+    "app_sito"
+   ],
+   "stato": "fatto",
+   "esito": "PWA installabile da Safari, gratis, si aggiorna da sola; non passa dall'App Store."
+  },
+  "R017": {
+   "titolo": "Tutorial fermo e potenziale realistico con l'età",
+   "temi": [
+    "tutorial",
+    "carriera"
+   ],
+   "stato": "fatto",
+   "esito": "Il tutorial non fa più scorrere la pagina; potenziale legato all'età e carriere più dinamiche."
+  },
+  "R018": {
+   "titolo": "Le trattative sono equilibrate?",
+   "temi": [
+    "trattative",
+    "bilanciamento"
+   ],
+   "stato": "discusso",
+   "esito": "Analisi con simulazione: numeri equilibrati ma esperienza troppo facile e prevedibile; proposte di miglioramento."
+  },
+  "R019": {
+   "titolo": "Commissioni normali per i campioni e gioco lungo",
+   "temi": [
+    "trattative",
+    "bilanciamento"
+   ],
+   "stato": "fatto",
+   "riprende": [
+    "R018"
+   ],
+   "esito": "Trattative più vere: commissioni normali anche per i campioni, il difficile è arrivare a trattare; gioco giocabile per molte stagioni."
+  },
+  "R020": {
+   "titolo": "Promesse mantenibili e 50 stagioni simulate",
+   "temi": [
+    "trattative",
+    "bilanciamento"
+   ],
+   "stato": "fatto",
+   "esito": "Promesse rese mantenibili; la simulazione di 50 stagioni ha trovato e corretto diversi bug."
+  },
+  "R021": {
+   "titolo": "Poter creare grandi campioni con l'accademia",
+   "temi": [
+    "carriera",
+    "bilanciamento"
+   ],
+   "stato": "fatto",
+   "riprende": [
+    "R020"
+   ],
+   "esito": "Accademia che forma ragazzi legati a te e talenti generazionali, senza gonfiare la lega."
+  },
+  "R022": {
+   "titolo": "Altezza, peso, minuti giocati e record",
+   "temi": [
+    "record_stat"
+   ],
+   "stato": "fatto",
+   "esito": "Fisico realistico per ruolo, minuti nelle statistiche, sezione record della lega."
+  },
+  "R023": {
+   "titolo": "Record reali come punto di partenza",
+   "temi": [
+    "record_stat",
+    "nomi"
+   ],
+   "stato": "fatto",
+   "riprende": [
+    "R022"
+   ],
+   "esito": "I record partono da quelli veri della storia NBA con i nomi storpiati; leggende nelle classifiche di carriera."
+  },
+  "R024": {
+   "titolo": "Riassunto del gioco per la chat del marketing",
+   "temi": [
+    "sviluppo"
+   ],
+   "stato": "fatto",
+   "esito": "File di riassunto con tutte le caratteristiche da incollare nell'altra chat."
+  },
+  "R025": {
+   "titolo": "Correzioni dalla chat marketing: nomi, caratteri, emoji, banner",
+   "temi": [
+    "nomi",
+    "carattere",
+    "grafica",
+    "testi"
+   ],
+   "stato": "fatto",
+   "esito": "Nomi parodia con veri giochi di parole, caratteri e storie più ironici, icone disegnate al posto delle emoji, banner compatto."
+  },
+  "R026": {
+   "titolo": "Bonus con pulsanti − e +, niente zoom",
+   "temi": [
+    "trattative",
+    "app_sito"
+   ],
+   "stato": "fatto",
+   "esito": "Bonus alla firma a passi di 5k con pulsanti; zoom disattivato."
+  },
+  "R027": {
+   "titolo": "Cifre con − e + o scritte a mano; peso del bonus",
+   "temi": [
+    "trattative"
+   ],
+   "stato": "fatto",
+   "corregge": [
+    "R026"
+   ],
+   "esito": "Le cifre si regolano in entrambi i modi (bonus, stipendio richiesto, asta); spiegato quando pesa il bonus."
+  },
+  "R028": {
+   "titolo": "Ruolo in squadra nelle offerte",
+   "temi": [
+    "ruoli",
+    "trattative"
+   ],
+   "stato": "fatto",
+   "esito": "Nelle offerte si vede il ruolo con i minuti, coerente con gli infortuni; il bonus extra compensa un po' la commissione."
+  },
+  "R029": {
+   "titolo": "Gerarchie per ruolo: centro di riserva, play di riserva",
+   "temi": [
+    "ruoli"
+   ],
+   "stato": "fatto",
+   "corregge": [
+    "R028"
+   ],
+   "esito": "Titolare, riserva e terzo per ogni ruolo; se si rompe il centro entra il centro di riserva."
+  },
+  "R030": {
+   "titolo": "Conferma: riserve forti nel ruolo vicino",
+   "temi": [
+    "ruoli"
+   ],
+   "stato": "fatto",
+   "esito": "Una riserva forte gioca anche nel ruolo vicino, fino a 25-30 minuti."
+  },
+  "R031": {
+   "titolo": "Niente spiegazioni tecniche nel gioco",
+   "temi": [
+    "testi"
+   ],
+   "stato": "fatto",
+   "esito": "Testi di staff, trattative, caratteri e tutorial raccontati come nella realtà; le regole tecniche solo in chat."
+  },
+  "R032": {
+   "titolo": "Probabilità in numeri, testi non da IA",
+   "temi": [
+    "testi"
+   ],
+   "stato": "fatto",
+   "riprende": [
+    "R031"
+   ],
+   "esito": "Probabilità ed effetti restano in numeri; schermata iniziale e testi riscritti in modo naturale."
+  },
+  "R033": {
+   "titolo": "Testo iniziale da marketing",
+   "temi": [
+    "testi"
+   ],
+   "stato": "fatto",
+   "esito": "La presentazione parla del cuore del gioco: scoprire un talento e farlo diventare un campione."
+  },
+  "R034": {
+   "titolo": "Prestiti a lungo termine quando sei in rosso",
+   "temi": [
+    "economia"
+   ],
+   "stato": "fatto",
+   "esito": "Prestito della banca a rate settimanali su più stagioni, con chiusura anticipata."
+  },
+  "R035": {
+   "titolo": "Seconda revisione della chat marketing",
+   "temi": [
+    "testi",
+    "carattere",
+    "economia",
+    "imprevisti"
+   ],
+   "stato": "fatto",
+   "esito": "Via 'Segno particolare', evento del bambino riscritto, prestito ad ammortamento, valore di mercato più vario, banner in basso."
+  },
+  "R036": {
+   "titolo": "Proiezione del Draft che si muove e imprevisti dei prospetti",
+   "temi": [
+    "draft",
+    "imprevisti"
+   ],
+   "stato": "fatto",
+   "esito": "La proiezione cambia ogni settimana e ai prospetti capitano fatti realistici che cambiano il giudizio delle squadre."
+  },
+  "R037": {
+   "titolo": "Nazionalità dei giocatori",
+   "temi": [
+    "carattere"
+   ],
+   "stato": "fatto",
+   "esito": "Ogni giocatore ha una nazionalità e la storia spesso richiama il paese d'origine."
+  },
+  "R038": {
+   "titolo": "Schermata della serata del Draft",
+   "temi": [
+    "draft"
+   ],
+   "stato": "fatto",
+   "esito": "Al Draft si vede se e quando vengono scelti i tuoi giocatori; ogni squadra sceglie con la sua lista."
+  },
+  "R039": {
+   "titolo": "Le schede in alto non stanno nello schermo",
+   "temi": [
+    "app_sito",
+    "grafica"
+   ],
+   "stato": "fatto",
+   "esito": "Le cinque schede stanno tutte nella barra, icona sopra e nome sotto."
+  },
+  "R040": {
+   "titolo": "La pagina tornava su e nascondeva Academy",
+   "temi": [
+    "app_sito"
+   ],
+   "stato": "fatto",
+   "corregge": [
+    "R039"
+   ],
+   "esito": "Sull'app installata la barra in alto non copre più l'inizio della pagina."
+  },
+  "R041": {
+   "titolo": "Spazio vuoto in chat e app che non si aggiornava",
+   "temi": [
+    "app_sito"
+   ],
+   "stato": "fatto",
+   "corregge": [
+    "R040"
+   ],
+   "esito": "Tolto lo spazio in alto nella copia in chat; l'app si aggiorna da sola appena riaperta."
+  },
+  "R042": {
+   "titolo": "Meccaniche rotte: 10 bot, camp e accademia",
+   "temi": [
+    "bilanciamento",
+    "economia",
+    "carriera"
+   ],
+   "stato": "fatto",
+   "esito": "Camp che rispettano il potenziale, accademia più cara e solo con un nome, reputazione più lenta in cima, uno scambio a stagione, via 'capita di rado'."
+  },
+  "R043": {
+   "titolo": "Regali al posto di Contatta, potenziamenti più cari",
+   "temi": [
+    "economia",
+    "umore"
+   ],
+   "stato": "fatto",
+   "esito": "Pulsante Regalo con tre scelte e costi; potenziamenti molto più cari ai livelli alti."
+  },
+  "R044": {
+   "titolo": "Tutte le idee per spendere",
+   "temi": [
+    "economia"
+   ],
+   "stato": "fatto",
+   "riprende": [
+    "R043"
+   ],
+   "esito": "Centro di allenamento, staff personale, campagne d'immagine, incontri di lusso, comprare una squadra intera."
+  },
+  "R045": {
+   "titolo": "Pronto per i tester: parere, statistiche, salvataggio",
+   "temi": [
+    "test_utenti"
+   ],
+   "stato": "fatto",
+   "esito": "Pulsante Dai un parere, contatore GoatCounter senza cookie, esporta e importa salvataggio; servono il link Tally e l'account GoatCounter."
+  },
+  "R046": {
+   "titolo": "Nomi alternativi ad Agente NBA",
+   "temi": [
+    "nomi"
+   ],
+   "stato": "discusso",
+   "esito": "Proposte di nomi senza NBA né marchi registrati."
+  },
+  "R047": {
+   "titolo": "Il gioco si chiama Hoop Agent",
+   "temi": [
+    "nomi"
+   ],
+   "stato": "fatto",
+   "riprende": [
+    "R046"
+   ],
+   "esito": "Nome Hoop Agent ovunque: titolo, app, icone, salvataggi e statistiche."
+  },
+  "R048": {
+   "titolo": "Cifra settimanale sbagliata e modifiche dopo l'uscita",
+   "temi": [
+    "economia",
+    "app_sito"
+   ],
+   "stato": "fatto",
+   "esito": "La cassa mostra quanto entra davvero questa settimana; confermato che il gioco si può modificare dopo la pubblicazione."
+  },
+  "R049": {
+   "titolo": "Recap verso lo store",
+   "temi": [
+    "store"
+   ],
+   "stato": "discusso",
+   "esito": "Punto della situazione: gioco completo, restano Tally, GoatCounter, test con persone vere e preparazione store."
+  },
+  "R050": {
+   "titolo": "Errore 404 dopo il cambio di nome",
+   "temi": [
+    "app_sito",
+    "nascita"
+   ],
+   "stato": "fatto",
+   "esito": "Il progetto rinominato in hoop-Agent ha cambiato indirizzo: nuovo sito https://parisottotanara-dev.github.io/hoop-Agent/."
+  },
+  "R051": {
+   "titolo": "CLAUDE.md per continuare in un'altra chat",
+   "temi": [
+    "sviluppo"
+   ],
+   "stato": "fatto",
+   "esito": "CLAUDE.md con regole e mappa dei sistemi, test automatici in tools/."
+  },
+  "R052": {
+   "titolo": "Est/Ovest, power ranking e playoff come evento finale",
+   "temi": [
+    "playoff"
+   ],
+   "stato": "fatto",
+   "esito": "Classifiche Est e Ovest, power ranking, play-in, serie al meglio delle 7, partite in diretta con telecronaca, gara 7 evidenziata, record dei playoff, MVP delle Finali."
+  },
+  "R053": {
+   "titolo": "Conferma: continuare i playoff",
+   "temi": [
+    "playoff"
+   ],
+   "stato": "fatto",
+   "esito": "Lavoro sui playoff completato e pubblicato."
+  },
+  "R054": {
+   "titolo": "Fammi l'app per gli store",
+   "temi": [
+    "store"
+   ],
+   "stato": "interrotta",
+   "esito": "Domanda su Android o iPhone e sui nomi reali rifiutata dall'utente: richiesta lasciata in sospeso."
+  },
+  "R055": {
+   "titolo": "Scambi con bisogni delle squadre e premi",
+   "temi": [
+    "scambi"
+   ],
+   "stato": "fatto",
+   "esito": "Bisogni per ruolo, scambi con contropartita, premio o calo del rapporto dopo 8 settimane, mercato chiuso dopo la settimana 14."
+  },
+  "R056": {
+   "titolo": "Osservazioni a pagamento e rosa delle squadre",
+   "temi": [
+    "draft",
+    "playoff"
+   ],
+   "stato": "fatto",
+   "esito": "Osservare costa 7-12k, massimo 4 a settimana; nella Lega si apre la rosa di ogni squadra."
+  },
+  "R057": {
+   "titolo": "Concorrenza delle agenzie rivali sui prospetti",
+   "temi": [
+    "draft"
+   ],
+   "stato": "fatto",
+   "esito": "Le agenzie rivali corteggiano i migliori prospetti, sempre di più verso il Draft; il legame protegge."
+  },
+  "R058": {
+   "titolo": "Soffiate che scadono e livelli di contatto",
+   "temi": [
+    "draft"
+   ],
+   "stato": "fatto",
+   "riprende": [
+    "R057"
+   ],
+   "esito": "Le soffiate spariscono quando non valgono più; tre livelli: ancora agli inizi, in contatto ravvicinato, questione di firme."
+  },
+  "R059": {
+   "titolo": "Notizie quando un cliente sale o scende",
+   "temi": [
+    "carriera"
+   ],
+   "stato": "fatto",
+   "esito": "Avvisi di festa per chi cresce, di calo per chi scende, freccia accanto alla valutazione."
+  },
+  "R060": {
+   "titolo": "La reputazione deve contare",
+   "temi": [
+    "reputazione",
+    "bilanciamento"
+   ],
+   "stato": "fatto",
+   "esito": "Ogni giocatore pretende una reputazione minima; anche i livelli dello staff la chiedono."
+  },
+  "R061": {
+   "titolo": "Anteprime di una grafica più ordinata",
+   "temi": [
+    "grafica"
+   ],
+   "stato": "discusso",
+   "esito": "Tre proposte (Essenziale, Chiaro, Tabellone) confrontate con la grafica attuale."
+  },
+  "R062": {
+   "titolo": "Grafica a riquadri, poche informazioni per pagina",
+   "temi": [
+    "grafica"
+   ],
+   "stato": "fatto",
+   "riprende": [
+    "R061"
+   ],
+   "esito": "Sezioni in riquadri separati, illustrazione in Home, il resto dietro pulsanti; pubblicata dopo l'ok."
+  },
+  "R063": {
+   "titolo": "Conferma: pubblicare la grafica a riquadri",
+   "temi": [
+    "grafica"
+   ],
+   "stato": "fatto",
+   "esito": "Grafica a riquadri online."
+  },
+  "R064": {
+   "titolo": "Contentezza dei clienti e giocatori sempre toccabili",
+   "temi": [
+    "umore",
+    "scambi",
+    "playoff"
+   ],
+   "stato": "fatto",
+   "esito": "Minuti, stipendio e squadra nella scheda del cliente; i nomi aprono la scheda anche nei playoff, nei risultati e al Draft."
+  },
+  "R065": {
+   "titolo": "Umore a parole e richiesta di cessione",
+   "temi": [
+    "umore",
+    "scambi"
+   ],
+   "stato": "fatto",
+   "corregge": [
+    "R064"
+   ],
+   "esito": "Felicissimo, Felice, Neutro, Scontento, Molto scontento; chi è molto scontento chiede di essere ceduto e dice il motivo."
+  },
+  "R066": {
+   "titolo": "Skill chatmap: la mappa della chat come graphify",
+   "temi": [
+    "sviluppo"
+   ],
+   "stato": "fatto",
+   "esito": "Skill chatmap in .claude/skills/chatmap: dalle trascrizioni costruisce un grafo di richieste, regole, cose da fare, temi, commit e funzioni, con CHAT_MAP.md da ~3.400 token, ricerca (query, explain, path) e la pagina graph.html. Hook prima della compattazione e all'avvio; regola 0 in CLAUDE.md. Provata con 4 domande: 19/19 controlli con la mappa, 14/19 in una sessione nuova senza (persi i nomi scartati, le anteprime, le fonti delle regole)."
+  }
+ },
+ "decisioni": [
+  {
+   "id": "D01",
+   "testo": "Rispondere in italiano, in modo semplice e senza gergo: l'utente non è un programmatore. Mostrare screenshot e risultati dei test.",
+   "da": "R001",
+   "temi": [
+    "sviluppo"
+   ],
+   "perche": "Contesto dell'utente emerso dall'inizio della chat."
+  },
+  {
+   "id": "D02",
+   "testo": "Niente spiegazioni tecniche dentro il gioco: si racconta come nella realtà.",
+   "da": "R031",
+   "temi": [
+    "testi"
+   ],
+   "perche": "Il giocatore deve sapere come si gioca e pensare che sia una simulazione della realtà."
+  },
+  {
+   "id": "D03",
+   "testo": "Probabilità ed effetti delle scelte restano in numeri (imprevisti, incontri, consigli alle squadre).",
+   "da": "R032",
+   "temi": [
+    "testi",
+    "trattative"
+   ],
+   "perche": "Eccezione voluta alla regola D02."
+  },
+  {
+   "id": "D04",
+   "testo": "Scrivere come una persona, non come un'IA: niente elenchi con emoji e grassetti, niente frasi a effetto.",
+   "da": "R032",
+   "temi": [
+    "testi"
+   ],
+   "perche": "Se si vede che è scritto da un'IA è brutto."
+  },
+  {
+   "id": "D05",
+   "testo": "I testi di presentazione fanno venire voglia di giocare e parlano del cuore del gioco: scoprire talenti, trattare, creare campioni.",
+   "da": "R033",
+   "temi": [
+    "testi"
+   ]
+  },
+  {
+   "id": "D06",
+   "testo": "Niente emoji come icone: icone disegnate.",
+   "da": "R025",
+   "temi": [
+    "grafica"
+   ],
+   "perche": "Le emoji fanno sembrare il gioco generato dall'IA (revisione della chat marketing)."
+  },
+  {
+   "id": "D07",
+   "testo": "Nomi parodia con veri giochi di parole; una celebrità non compare mai con se stessa negli imprevisti.",
+   "da": "R025",
+   "temi": [
+    "nomi",
+    "imprevisti"
+   ],
+   "perche": "Era successo 'Brad Pitbull con Brad Pitbull' (R009)."
+  },
+  {
+   "id": "D08",
+   "testo": "Le cifre si regolano con − e + oppure scrivendole a mano; zoom disattivato.",
+   "da": "R027",
+   "temi": [
+    "trattative",
+    "app_sito"
+   ]
+  },
+  {
+   "id": "D09",
+   "testo": "Il gioco si chiama Hoop Agent, ovunque.",
+   "da": "R047",
+   "temi": [
+    "nomi"
+   ]
+  },
+  {
+   "id": "D10",
+   "testo": "Ruoli per posizione: se si rompe il centro gioca il centro di riserva, non un play.",
+   "da": "R029",
+   "temi": [
+    "ruoli"
+   ]
+  },
+  {
+   "id": "D11",
+   "testo": "Il giocatore deve poter creare grandi campioni: non togliere del tutto l'inflazione di talento dell'accademia.",
+   "da": "R021",
+   "temi": [
+    "carriera",
+    "bilanciamento"
+   ],
+   "perche": "Per sentirsi bravo."
+  },
+  {
+   "id": "D12",
+   "testo": "Ogni meccanica nuova va tenuta in equilibrio e provata con simulazioni e bot.",
+   "da": "R042",
+   "temi": [
+    "bilanciamento"
+   ],
+   "perche": "L'utente lo chiede spesso (camp troppo forte, premi degli scambi, osservazioni)."
+  },
+  {
+   "id": "D13",
+   "testo": "Commissioni normali anche per i campioni: il difficile è arrivare a trattare con loro. Il gioco deve reggere molte stagioni.",
+   "da": "R019",
+   "temi": [
+    "trattative",
+    "bilanciamento"
+   ]
+  },
+  {
+   "id": "D14",
+   "testo": "I playoff sono l'evento finale e un'esperienza importante: tabellone, partite in diretta, gara 7 evidenziata, record.",
+   "da": "R052",
+   "temi": [
+    "playoff"
+   ]
+  },
+  {
+   "id": "D15",
+   "testo": "Avvisi in stile arcade da sala giochi.",
+   "da": "R010",
+   "temi": [
+    "grafica"
+   ],
+   "stato": "superata",
+   "perche": "Tolto con la grafica a riquadri scelta in R062."
+  },
+  {
+   "id": "D16",
+   "testo": "Grafica a riquadri ben separati, illustrazione in Home, poche informazioni per pagina e il resto dietro pulsanti.",
+   "da": "R062",
+   "temi": [
+    "grafica"
+   ],
+   "sostituisce": "D15",
+   "perche": "Il gioco sembrava troppo pieno e confusionario."
+  },
+  {
+   "id": "D17",
+   "testo": "Per i grandi cambi di grafica prima si mandano anteprime e l'utente sceglie, poi si pubblica.",
+   "da": "R061",
+   "temi": [
+    "grafica"
+   ]
+  },
+  {
+   "id": "D18",
+   "testo": "L'umore dei clienti si mostra solo a parole (Felicissimo, Felice, Neutro, Scontento, Molto scontento), senza domande; chi è molto scontento chiede di essere ceduto e dice il motivo.",
+   "da": "R065",
+   "temi": [
+    "umore",
+    "scambi"
+   ]
+  },
+  {
+   "id": "D19",
+   "testo": "I premi degli scambi non devono essere troppo alti, per non rompere l'economia.",
+   "da": "R055",
+   "temi": [
+    "scambi",
+    "economia"
+   ]
+  },
+  {
+   "id": "D20",
+   "testo": "La reputazione deve aprire le porte: i giocatori forti vogliono agenti con un nome.",
+   "da": "R060",
+   "temi": [
+    "reputazione"
+   ]
+  },
+  {
+   "id": "D21",
+   "testo": "I record partono da quelli reali della NBA, con i nomi storpiati.",
+   "da": "R023",
+   "temi": [
+    "record_stat"
+   ],
+   "perche": "Da rivedere prima degli store (vedi A04)."
+  },
+  {
+   "id": "D22",
+   "testo": "Obiettivo finale: pubblicare su App Store e Google Play.",
+   "da": "R049",
+   "temi": [
+    "store"
+   ]
+  },
+  {
+   "testo": "Non rileggere tutta la chat: per ricordare le sessioni precedenti si usa la mappa della chat (CHAT_MAP.md, query, explain), che va aggiornata e salvata con ogni push.",
+   "da": "R066",
+   "temi": [
+    "sviluppo"
+   ],
+   "perche": "Per non consumare token inutilmente e non perdere quello che ci si è detti quando il container si chiude.",
+   "id": "D23"
+  }
+ ],
+ "aperti": [
+  {
+   "id": "A01",
+   "testo": "Collegare il modulo dei pareri: serve il link Tally dall'utente (FEEDBACK_URL in game.js).",
+   "da": "R045",
+   "temi": [
+    "test_utenti"
+   ]
+  },
+  {
+   "id": "A02",
+   "testo": "L'utente deve creare l'account GoatCounter con il codice hoop-agent.",
+   "da": "R045",
+   "temi": [
+    "test_utenti"
+   ]
+  },
+  {
+   "id": "A03",
+   "testo": "Test con persone vere per 2-4 settimane, poi leggere pareri e statistiche.",
+   "da": "R049",
+   "temi": [
+    "test_utenti",
+    "store"
+   ]
+  },
+  {
+   "id": "A04",
+   "testo": "Prima degli store: star, squadre, celebrità, sponsor e record del tutto inventati e via 'NBA' dai testi, compresi nomi generati a caso uguali a persone vere (es. 'Kobe Bryant'). Da decidere con l'utente.",
+   "da": "R049",
+   "temi": [
+    "nomi",
+    "store"
+   ]
+  },
+  {
+   "id": "A05",
+   "testo": "App per gli store rimasta in sospeso (R054): scegliere Android o iPhone, account Google Play e Apple Developer, pacchetti TWA o Capacitor.",
+   "da": "R054",
+   "temi": [
+    "store"
+   ]
+  },
+  {
+   "id": "A06",
+   "testo": "Idea non ancora decisa: riscrivere gli imprevisti con un tono più vario e ironico.",
+   "da": "R035",
+   "temi": [
+    "imprevisti",
+    "testi"
+   ]
+  }
+ ]
+}

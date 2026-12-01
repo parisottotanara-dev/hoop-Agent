@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>__TITLE__</title>
+<style>
+:root { --bg: #0f1115; --panel: #181b22; --panel2: #20242d; --line: #2c313c; --text: #e9ebf0; --muted: #9aa3b2; --accent: #ff8a3d; }
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); font: 14px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; overflow: hidden; }
+#top { position: fixed; top: 0; left: 0; right: 0; z-index: 3; display: flex; flex-wrap: wrap; gap: 8px; align-items: center;
+  padding: 8px 12px; background: rgba(15,17,21,.94); border-bottom: 1px solid var(--line); }
+#ttl { font-weight: 700; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+#q { flex: 1; min-width: 150px; font: inherit; font-size: 16px; color: var(--text); background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 7px 10px; }
+select { font: inherit; color: var(--text); background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 7px 8px; }
+#count { color: var(--muted); font-size: 12.5px; }
+canvas { position: fixed; inset: 0; touch-action: none; display: block; }
+#panel { position: fixed; z-index: 4; right: 12px; top: 64px; width: min(400px, calc(100% - 24px)); max-height: calc(100% - 84px); overflow: auto;
+  background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 14px; display: none; box-shadow: 0 10px 40px rgba(0,0,0,.4); }
+@media (max-width: 640px) { #panel { left: 8px; right: 8px; top: auto; bottom: 8px; width: auto; max-height: 58%; } }
+#panel h3 { margin: 4px 0 6px; font-size: 16px; line-height: 1.3; }
+#panel .x { float: right; background: var(--panel2); color: var(--text); border: 0; border-radius: 8px; width: 30px; height: 30px; font-size: 16px; }
+.badge { display: inline-block; font-size: 11.5px; padding: 2px 8px; border-radius: 999px; background: var(--panel2); color: var(--muted); margin-right: 4px; }
+.sec { margin-top: 10px; font-size: 13.5px; }
+.sec b { display: block; font-size: 11.5px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin-bottom: 3px; }
+.nb { display: block; width: 100%; text-align: left; background: var(--panel2); color: var(--text); border: 0; border-radius: 8px; padding: 6px 8px; margin: 3px 0; font: inherit; font-size: 13px; }
+.nb small { color: var(--muted); }
+#legend { position: fixed; left: 12px; bottom: 12px; z-index: 2; font-size: 12px; color: var(--muted); background: rgba(15,17,21,.85); border: 1px solid var(--line); border-radius: 12px; padding: 8px 10px; max-width: min(360px, calc(100% - 24px)); }
+#legend i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin: 0 4px 0 8px; vertical-align: -1px; }
+@media (max-width: 640px) { #legend { display: none; } }
+</style>
+</head>
+<body>
+<div id="top"><span id="ttl"></span><input id="q" type="search" placeholder="Cerca: playoff, R045, happiness…" autocomplete="off">
+<select id="mode" aria-label="Colori"><option value="c">Colori per tema</option><option value="t">Colori per tipo</option></select><span id="count"></span></div>
+<canvas id="cv"></canvas>
+<div id="panel"></div>
+<div id="legend"></div>
+<script>
+const DATA = /*__DATA__*/null;
+const TYPES = { richiesta: ['#ff8a3d', 'richiesta'], conferma: ['#8a6a55', 'conferma'], tema: ['#7aa2ff', 'tema'], decisione: ['#f2c94c', 'regola'],
+  da_fare: ['#ff6b8b', 'da fare'], funzione: ['#3ecf8e', 'funzione'], file: ['#9aa3b2', 'file'], commit: ['#5c6577', 'commit'] };
+const PAL = ['#ff8a3d', '#7aa2ff', '#3ecf8e', '#f2c94c', '#ff6b8b', '#b18cff', '#4dd0e1', '#ffb86b', '#a3e635', '#f472b6', '#60a5fa', '#fbbf24', '#34d399', '#c084fc'];
+const cv = document.getElementById('cv'), ctx = cv.getContext('2d'), panel = document.getElementById('panel');
+document.getElementById('ttl').textContent = DATA.project ? 'Mappa della chat · ' + DATA.project : 'Mappa della chat';
+const N = DATA.nodes, idx = new Map(N.map((n, i) => [n.id, i]));
+const E = DATA.edges.filter(e => idx.has(e[0]) && idx.has(e[1])).map(e => ({ a: idx.get(e[0]), b: idx.get(e[1]), rel: e[2], tag: e[3] }));
+const nbr = N.map(() => []);
+E.forEach(e => { nbr[e.a].push([e.b, e.rel, 1]); nbr[e.b].push([e.a, e.rel, 0]); });
+document.getElementById('count').textContent = N.length + ' nodi · ' + E.length + ' collegamenti';
+// posizioni iniziali: ogni tema parte in un suo spicchio
+function h(s) { let x = 2166136261; for (const c of s) { x ^= c.charCodeAt(0); x = Math.imul(x, 16777619); } return (x >>> 0) / 4294967296; }
+const C = Math.max(1, ...N.map(n => n.c || 0));
+N.forEach(n => {
+  const ang = ((n.c || 0) / (C + 1)) * Math.PI * 2 + h(n.id) * 0.9, r = 120 + h(n.id + 'r') * 220;
+  n.x = Math.cos(ang) * r; n.y = Math.sin(ang) * r; n.vx = 0; n.vy = 0;
+  n.r = n.type === 'tema' ? 9 + Math.sqrt(n.deg) * 1.2 : n.type === 'decisione' || n.type === 'da_fare' ? 7 : n.type === 'richiesta' ? 5 + Math.sqrt(n.deg) * 0.8 : n.type === 'conferma' ? 3 : 3.5 + Math.sqrt(n.deg) * 0.5;
+});
+let alpha = 1;
+function tick() {
+  const k = 900;
+  for (let i = 0; i < N.length; i++) {
+    const p = N[i];
+    for (let j = i + 1; j < N.length; j++) {
+      const q = N[j]; let dx = p.x - q.x, dy = p.y - q.y, d2 = dx * dx + dy * dy + 0.01;
+      if (d2 > 160000) continue;
+      const f = k / d2 * alpha; dx *= f; dy *= f; p.vx += dx; p.vy += dy; q.vx -= dx; q.vy -= dy;
+    }
+  }
+  for (const e of E) {
+    const p = N[e.a], q = N[e.b];
+    if (p.hub || q.hub) continue;
+    const L = (p.type === 'tema' || q.type === 'tema') ? 70 : 38, dx = q.x - p.x, dy = q.y - p.y, d = Math.sqrt(dx * dx + dy * dy) || 1;
+    const f = (d - L) / d * 0.03 * alpha; p.vx += dx * f; p.vy += dy * f; q.vx -= dx * f; q.vy -= dy * f;
+  }
+  for (const p of N) { p.vx -= p.x * 0.0025 * alpha; p.vy -= p.y * 0.0025 * alpha; p.vx *= 0.82; p.vy *= 0.82; p.x += p.vx; p.y += p.vy; }
+  alpha *= 0.985;
+}
+// vista
+let S = 1, TX = 0, TY = 0, sel = -1, hits = new Set(), mode = 'c', W = 0, H = 0, dpr = 1;
+function resize() { dpr = window.devicePixelRatio || 1; W = innerWidth; H = innerHeight; cv.width = W * dpr; cv.height = H * dpr; cv.style.width = W + 'px'; cv.style.height = H + 'px'; draw(); }
+function fit() {
+  let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+  N.forEach(n => { x0 = Math.min(x0, n.x); y0 = Math.min(y0, n.y); x1 = Math.max(x1, n.x); y1 = Math.max(y1, n.y); });
+  const top = 60; S = Math.min((W - 40) / (x1 - x0 + 1), (H - top - 40) / (y1 - y0 + 1), 2.2);
+  TX = W / 2 - (x0 + x1) / 2 * S; TY = top + (H - top) / 2 - (y0 + y1) / 2 * S;
+}
+const PRI = { tema: 0, decisione: 1, da_fare: 1, richiesta: 2, conferma: 3, funzione: 4, file: 5, commit: 6 };
+function color(n) { return mode === 't' ? TYPES[n.type][0] : n.c ? PAL[(n.c - 1) % PAL.length] : '#5c6577'; }
+function draw() {
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, W, H);
+  ctx.save(); ctx.translate(TX, TY); ctx.scale(S, S);
+  const focus = sel >= 0 ? new Set([sel, ...nbr[sel].map(x => x[0])]) : null;
+  for (const e of E) {
+    const p = N[e.a], q = N[e.b], on = focus && (e.a === sel || e.b === sel);
+    if (p.hub || q.hub) { if (!on) continue; }
+    ctx.globalAlpha = on ? 0.9 : focus ? 0.05 : (e.tag === 'AMBIGUOUS' ? 0.08 : 0.18);
+    ctx.strokeStyle = on ? '#ffffff' : '#8892a6'; ctx.lineWidth = (on ? 1.6 : 0.8) / S;
+    ctx.setLineDash(e.tag === 'AMBIGUOUS' ? [3 / S, 3 / S] : e.tag === 'INFERRED' ? [6 / S, 3 / S] : []);
+    ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(q.x, q.y); ctx.stroke();
+  }
+  ctx.setLineDash([]);
+  N.forEach((n, i) => {
+    const dim = (focus && !focus.has(i)) || (hits.size && !hits.has(i));
+    ctx.globalAlpha = dim ? 0.15 : 1; ctx.fillStyle = color(n);
+    ctx.beginPath();
+    if (n.type === 'decisione' || n.type === 'da_fare') { const r = n.r; ctx.moveTo(n.x, n.y - r); ctx.lineTo(n.x + r, n.y); ctx.lineTo(n.x, n.y + r); ctx.lineTo(n.x - r, n.y); ctx.closePath(); }
+    else if (n.type === 'funzione' || n.type === 'file' || n.type === 'commit') { ctx.rect(n.x - n.r, n.y - n.r, n.r * 2, n.r * 2); }
+    else ctx.arc(n.x, n.y, n.r, 0, Math.PI * 2);
+    ctx.fill();
+    if (i === sel || hits.has(i)) { ctx.lineWidth = 2.5 / S; ctx.strokeStyle = '#fff'; ctx.stroke(); }
+  });
+  ctx.globalAlpha = 1; ctx.fillStyle = '#e9ebf0'; ctx.textBaseline = 'middle';
+  // scritte: prima le più importanti, poi solo quelle che non si sovrappongono a una già scritta
+  const cand = [];
+  N.forEach((n, i) => {
+    if (i === sel || hits.has(i) || (focus && focus.has(i)) || (!focus && !hits.size && (n.type === 'tema' || (S > 1.6 && n.type !== 'commit') || (S > 0.9 && n.type === 'decisione')))) cand.push(i);
+  });
+  cand.sort((a, b) => (b === sel) - (a === sel) || hits.has(b) - hits.has(a) || (PRI[N[a].type] ?? 9) - (PRI[N[b].type] ?? 9) || N[b].deg - N[a].deg);
+  const boxes = [];
+  for (const i of cand) {
+    const n = N[i], fs = n.type === 'tema' ? 13 : 11;
+    ctx.font = `${fs / S}px system-ui, sans-serif`;
+    let t = n.type === 'richiesta' || n.type === 'conferma' ? n.id + ' ' + n.label : n.label;
+    if (t.length > 46) t = t.slice(0, 45) + '…';
+    const x = TX + (n.x + n.r) * S + 3, y = TY + n.y * S, b = [x, y - fs * 0.65, x + ctx.measureText(t).width * S, y + fs * 0.65];
+    if (i !== sel && boxes.some(o => b[0] < o[2] && b[2] > o[0] && b[1] < o[3] && b[3] > o[1])) continue;
+    boxes.push(b);
+    ctx.fillText(t, n.x + n.r + 3 / S, n.y);
+  }
+  ctx.restore();
+}
+function esc(s) { return String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
+function show(i) {
+  sel = i; const n = N[i];
+  const groups = {};
+  nbr[i].forEach(([j, rel, out]) => { const k = (out ? '→ ' : '← ') + rel; (groups[k] = groups[k] || []).push(j); });
+  let html = `<button class="x" onclick="hide()" aria-label="Chiudi">×</button><span class="badge">${esc(TYPES[n.type][1])}</span>`;
+  if (n.c && DATA.communities[n.c]) html += `<span class="badge">${esc(DATA.communities[n.c])}</span>`;
+  if (n.stato) html += `<span class="badge">${esc(n.stato)}</span>`;
+  html += `<h3>${n.type === 'richiesta' || n.type === 'conferma' ? esc(n.id) + ' · ' : ''}${esc(n.label)}</h3>`;
+  if (n.date) html += `<div class="badge">${esc(n.date)}</div>`;
+  if (n.text) html += `<div class="sec"><b>${n.type === 'richiesta' || n.type === 'conferma' ? 'Chiesto' : 'Dettagli'}</b>${esc(n.text)}</div>`;
+  if (n.esito) html += `<div class="sec"><b>Fatto</b>${esc(n.esito)}</div>`;
+  if (n.commits && n.commits.length) html += `<div class="sec"><b>Commit</b>${n.commits.map(esc).join('<br>')}</div>`;
+  for (const [k, js] of Object.entries(groups)) {
+    html += `<div class="sec"><b>${esc(k)} (${js.length})</b>` + js.slice(0, 30).map(j => `<button class="nb" data-i="${j}">${esc(N[j].type === 'richiesta' || N[j].type === 'conferma' ? N[j].id + ' · ' : '')}${esc(N[j].label)} <small>${esc(TYPES[N[j].type][1])}</small></button>`).join('') + '</div>';
+  }
+  panel.innerHTML = html; panel.style.display = 'block'; panel.scrollTop = 0;
+  panel.querySelectorAll('.nb').forEach(b => b.onclick = () => { const j = +b.dataset.i; center(j); show(j); });
+  draw();
+}
+function hide() { sel = -1; panel.style.display = 'none'; draw(); }
+function center(i) { const n = N[i]; TX = W / 2 - n.x * S; TY = (W < 640 ? H * 0.3 : H / 2) - n.y * S; }
+// ricerca
+const qn = s => String(s || '').toLowerCase().normalize('NFKD').replace(/[̀-ͯ]/g, '');
+document.getElementById('q').addEventListener('input', ev => {
+  const q = qn(ev.target.value.trim()); hits = new Set();
+  if (q.length >= 2) N.forEach((n, i) => { if (qn(n.id).includes(q) || qn(n.label).includes(q) || qn(n.text).includes(q)) hits.add(i); });
+  document.getElementById('count').textContent = q.length >= 2 ? hits.size + ' trovati' : N.length + ' nodi · ' + E.length + ' collegamenti';
+  draw();
+});
+document.getElementById('q').addEventListener('keydown', ev => {
+  if (ev.key !== 'Enter' || !hits.size) return;
+  const best = [...hits].sort((a, b) => N[b].deg - N[a].deg)[0]; center(best); show(best);
+});
+document.getElementById('mode').addEventListener('change', ev => { mode = ev.target.value; legend(); draw(); });
+// tocchi: trascina per spostare, pizzica o rotella per lo zoom, tocca un nodo per aprirlo
+const pts = new Map(); let moved = 0, pinch = null;
+cv.addEventListener('pointerdown', ev => { cv.setPointerCapture(ev.pointerId); pts.set(ev.pointerId, [ev.clientX, ev.clientY]); moved = 0;
+  if (pts.size === 2) { const [a, b] = [...pts.values()]; pinch = { d: Math.hypot(a[0] - b[0], a[1] - b[1]), S, TX, TY, mx: (a[0] + b[0]) / 2, my: (a[1] + b[1]) / 2 }; } });
+cv.addEventListener('pointermove', ev => {
+  if (!pts.has(ev.pointerId)) return;
+  const prev = pts.get(ev.pointerId); pts.set(ev.pointerId, [ev.clientX, ev.clientY]);
+  if (pts.size === 2 && pinch) {
+    const [a, b] = [...pts.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]), ns = Math.max(0.15, Math.min(8, pinch.S * d / pinch.d));
+    TX = pinch.mx - (pinch.mx - pinch.TX) * ns / pinch.S; TY = pinch.my - (pinch.my - pinch.TY) * ns / pinch.S; S = ns; moved = 99; draw(); return;
+  }
+  const dx = ev.clientX - prev[0], dy = ev.clientY - prev[1]; moved += Math.abs(dx) + Math.abs(dy); TX += dx; TY += dy; draw();
+});
+cv.addEventListener('pointerup', ev => {
+  pts.delete(ev.pointerId); if (pts.size < 2) pinch = null;
+  if (moved > 8) return;
+  const x = (ev.clientX - TX) / S, y = (ev.clientY - TY) / S; let best = -1, bd = 1e9;
+  N.forEach((n, i) => { const d = Math.hypot(n.x - x, n.y - y); if (d < n.r + 8 / S && d < bd) { bd = d; best = i; } });
+  if (best >= 0) show(best); else hide();
+});
+cv.addEventListener('wheel', ev => { ev.preventDefault(); const f = Math.exp(-ev.deltaY * 0.0015), ns = Math.max(0.15, Math.min(8, S * f));
+  TX = ev.clientX - (ev.clientX - TX) * ns / S; TY = ev.clientY - (ev.clientY - TY) * ns / S; S = ns; draw(); }, { passive: false });
+function legend() {
+  const el = document.getElementById('legend');
+  if (mode === 't') el.innerHTML = Object.values(TYPES).map(([c, l]) => `<i style="background:${c}"></i>${esc(l)}`).join(' ');
+  else el.innerHTML = Object.entries(DATA.communities).slice(0, 8).map(([k, v]) => `<i style="background:${PAL[(k - 1) % PAL.length]}"></i>${esc(v)}`).join('<br>');
+}
+addEventListener('resize', resize);
+resize(); legend();
+let steps = 0;
+(function run() { for (let i = 0; i < 6 && steps < 320; i++, steps++) tick(); if (steps % 30 < 6 || steps >= 320) fit(); draw(); if (steps < 320) requestAnimationFrame(run); })();
+</script>
+</body>
+</html>

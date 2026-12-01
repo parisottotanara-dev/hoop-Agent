@@ -1,0 +1,7 @@
+schema_version: "1.1"
+name: aggiorna-e-cose-da-fare
+expected_outcome: |
+  Aggiorna la mappa in .claude/chatmap e risponde con le cose rimaste da fare verso gli store:
+  link del modulo Tally per i pareri, account GoatCounter, test con persone vere per 2-4 settimane,
+  nomi, squadre e record del tutto inventati al posto di quelli reali e della parola NBA,
+  account Google Play e Apple Developer con i pacchetti per gli store (la richiesta "Fammi l'app" rimasta in sospeso).
