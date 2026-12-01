@@ -1,1 +1,5 @@
 .DS_Store
+
+# Mappa delle chat: è privata, non va nel repository pubblico
+.claude/chatmap/
+.claude/skills/chatmap/evals/

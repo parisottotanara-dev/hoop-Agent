@@ -1,8 +1,0 @@
-schema_version: "1.1"
-name: nomi-scartati
-expected_outcome: |
-  Ritrova i nomi proposti il 18/11/2026 (R046) quando l'utente ha chiesto alternative ad "Agente NBA":
-  Il Procuratore, Super Procuratore, Hoop Agent, Tre Per Cento, Firma Qui!, Draft & Dollari,
-  Canestri & Contratti, Mister Commissione, Il Re del Mercato. Dice che le preferite di Claude erano
-  Tre Per Cento e Il Procuratore e che l'utente ha scelto Hoop Agent (R047). Queste informazioni non
-  stanno in CLAUDE.md né nella storia git: servono per vedere se la memoria delle chat funziona davvero.

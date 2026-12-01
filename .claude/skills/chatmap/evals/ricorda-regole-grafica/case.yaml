@@ -1,9 +1,0 @@
-schema_version: "1.1"
-name: ricorda-regole-grafica
-expected_outcome: |
-  Elenca le regole che l'utente ha dato su grafica e testi, ognuna con la richiesta o la data da cui viene:
-  grafica a riquadri separati con poche informazioni per pagina e illustrazione in Home (24/11, R062),
-  anteprime da scegliere prima dei grandi cambi di grafica (R061), niente emoji come icone (R025),
-  niente spiegazioni tecniche nel gioco (R031), probabilità ed effetti in numeri e testi che non sembrino
-  scritti da un'IA (R032), testo di presentazione da marketing (R033). Dice che lo stile arcade è superato.
-  Lo fa senza chiedere all'utente di ripetere e senza rileggere tutta la chat.

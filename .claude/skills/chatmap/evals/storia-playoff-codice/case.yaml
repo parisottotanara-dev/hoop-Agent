@@ -1,8 +1,0 @@
-schema_version: "1.1"
-name: storia-playoff-codice
-expected_outcome: |
-  Ricostruisce la richiesta originale sui playoff (23/11/2026, R052): classifiche Est e Ovest, power ranking,
-  playoff come evento finale con tabellone, squadre dei clienti evidenziate, simulazione lenta o in diretta
-  con opzione di saltare, gara 7 evidenziata, record scritti. Indica dove sta il codice in game.js
-  (per esempio poPlay, poInit, poNextRound, UI.poDraw, UI.poWatch, UI.poSeries, isGame7, playByPlay)
-  e il commit a56beb5. Non modifica nessun file.
