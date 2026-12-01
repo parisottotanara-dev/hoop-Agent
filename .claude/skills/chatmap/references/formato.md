@@ -6,6 +6,7 @@
 3. Tipi di nodo
 4. Tipi di collegamento
 5. Come vengono fatte le comunità, i nodi centrali e i collegamenti sorprendenti
+6. Mappa privata
 
 ## 1. notes.json
 
@@ -113,3 +114,18 @@ Regole:
 - **Nodi centrali**: temi, funzioni, file e regole collegati a più richieste.
 - **Collegamenti sorprendenti**: funzioni, temi o regole che uniscono richieste di comunità diverse e lontane nel tempo; più sono specifici (poche richieste), più contano.
 - **Ricerca**: le parole della domanda (senza accenti, ridotte alla radice di 6 lettere, camelCase diviso) vengono pesate per rarità; i nodi migliori fanno da semi e il punteggio si propaga ai vicini fino a `--depth` passi, dimezzando a ogni passo. Funzioni e file contano poco se la domanda non parla di codice. L'uscita si ferma al budget di token.
+
+## 6. Mappa privata
+
+`.claude/chatmap.json`, nel repository: `{"nome": "Hoop Agent", "privata": {"artifact": "https://claude.ai/artifact/…"}}`. `nome` va nei titoli; `privata` dice dove sta la mappa. Con `privata`, `.claude/chatmap/` è solo una copia di lavoro ignorata da git.
+
+`privata --esporta` scrive in `.claude/chatmap/pubblica/`:
+
+| File | Contenuto |
+|---|---|
+| `pagina.html` | la pagina del grafo senza la cornice html/head/body, che aggiunge chi pubblica; legge i dati da `grafo.json` |
+| `grafo.json` | i dati della pagina: un array con un record per riga, `{"k": "m"}` intestazione, `{"k": "n"}` nodo, `{"k": "e"}` collegamento |
+| `mappa.json` | la memoria: `{"tipo": "chatmap-mappa", "versione": 1, "esportata": "…", "graph": <graph.json>, "notes": <notes.json>}` |
+| `prove.json` | i casi di prova della skill, se ci sono: `{"tipo": "chatmap-prove", "file": {"<percorso>": "<testo>"}}` |
+
+`privata --importa mappa.json` scrive `graph.json` e `notes.json` e poi fa `update`, che unisce le chat di questo computer.

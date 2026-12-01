@@ -152,6 +152,32 @@ def out_dir(root, arg=None):
     return os.path.abspath(arg) if arg else os.path.join(root, OUT_REL)
 
 
+CFG_REL = os.path.join('.claude', 'chatmap.json')
+
+
+def load_cfg(root):
+    """Impostazioni del progetto in .claude/chatmap.json: "nome" da mostrare e, se la mappa è privata,
+    {"privata": {"artifact": "<indirizzo>"}}. Il file va nel repository; la mappa no."""
+    try:
+        with open(os.path.join(root, CFG_REL), encoding='utf-8') as fh:
+            cfg = json.load(fh)
+        return cfg if isinstance(cfg, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def private_url(root):
+    p = load_cfg(root).get('privata')
+    return (p.get('artifact') or 'indirizzo non scritto') if isinstance(p, dict) else None
+
+
+CM_REL = os.path.join('.claude', 'skills', 'chatmap', 'scripts', 'chatmap.py')
+PRIV_MISSING = ("La mappa delle chat è privata e su questo computer non c'è ancora. Prima di tutto scaricala: "
+                "strumento Artifact, action read, url {url}, path mappa.json; poi "
+                "`python3 {cm} privata --importa <file scaricato>`. "
+                "Solo per ricominciare da zero, perdendo la storia, usa --fresh.")
+
+
 def transcript_cwd(path):
     """La cartella di lavoro registrata nella trascrizione."""
     try:
@@ -944,7 +970,7 @@ def report(G, hubs, notes, meta, comms):
     main = [n for n in rq if G.nodes[n]['type'] == 'richiesta']
     first, last = (G.nodes[rq[0]]['ts'], G.nodes[rq[-1]]['ts']) if rq else ('', '')
     L = []
-    L.append(f"# Mappa della chat · {meta['project']}")
+    L.append(f"# Mappa della chat · {meta.get('nome') or meta['project']}")
     L.append('')
     L.append(f"Aggiornata il {dmy(meta['updated'])} · {len(main)} richieste (+{len(rq) - len(main)} conferme) in "
              f"{len(meta['sessions'])} sessioni, dal {dmy(first)} al {dmy(last)} · {meta['n_commits']} commit.")
@@ -1034,13 +1060,11 @@ def report(G, hubs, notes, meta, comms):
     return '\n'.join(L) + '\n'
 
 
-def html_page(G, meta, comms):
-    tpl_path = os.path.join(SKILL_DIR, 'assets', 'graph_template.html')
-    try:
-        with open(tpl_path, encoding='utf-8') as fh:
-            tpl = fh.read()
-    except OSError:
-        return None
+def page_title(meta):
+    return f"Mappa chat {meta['nome']}" if meta.get('nome') else f"Mappa della chat · {meta['project']}"
+
+
+def view_data(G, meta, comms):
     nodes = []
     for n, d in G.nodes.items():
         item = {'id': n, 'type': d['type'], 'label': d['label'], 'c': d.get('community', 0), 'deg': d['degree'],
@@ -1057,10 +1081,27 @@ def html_page(G, meta, comms):
             item['stato'] = d.get('stato')
         nodes.append(item)
     edges = [[e['source'], e['target'], e['relation'], e['tag']] for e in G.edges]
-    data = {'project': meta['project'], 'updated': meta['updated'], 'nodes': nodes, 'edges': edges,
-            'communities': {c['id']: c['name'] for c in comms}}
-    blob = json.dumps(data, ensure_ascii=False).replace('</', '<\\/')
-    return tpl.replace('/*__DATA__*/null', blob).replace('__TITLE__', f"Mappa della chat · {meta['project']}")
+    return {'project': meta['project'], 'title': page_title(meta), 'updated': meta['updated'], 'nodes': nodes,
+            'edges': edges, 'communities': {c['id']: c['name'] for c in comms}}
+
+
+def fill_page(data, embed=True):
+    tpl_path = os.path.join(SKILL_DIR, 'assets', 'graph_template.html')
+    try:
+        with open(tpl_path, encoding='utf-8') as fh:
+            tpl = fh.read()
+    except OSError:
+        return None
+    page = tpl.replace('__TITLE__', data['title'].replace('&', '&amp;').replace('<', '&lt;'))
+    if embed:
+        return page.replace('/*__DATA__*/null', json.dumps(data, ensure_ascii=False).replace('</', '<\\/'))
+    # pagina per un artifact: i dati stanno accanto (grafo.json), la cornice html/head/body la mette chi pubblica
+    page = re.sub(r'(?i)<!doctype[^>]*>|</?html[^>]*>|</?head>|</?body>|<meta charset[^>]*>|<meta name="viewport"[^>]*>', '', page)
+    return re.sub(r'\n{2,}', '\n', page).strip() + '\n'
+
+
+def html_page(G, meta, comms):
+    return fill_page(view_data(G, meta, comms))
 
 
 # ------------------------------------------------------------------ comandi
@@ -1078,9 +1119,15 @@ def signature(paths, out):
 def cmd_update(a):
     root = find_root(a.root)
     out = out_dir(root, a.out)
+    gpath = os.path.join(out, 'graph.json')
+    url = private_url(root)
+    if url and not a.fresh and not os.path.exists(gpath):
+        # mai costruire una mappa parziale che poi, ripubblicata, cancellerebbe quella privata
+        if not a.quiet:
+            print(PRIV_MISSING.format(url=url, cm=CM_REL), file=sys.stderr)
+        return 3
     os.makedirs(out, exist_ok=True)
     paths = find_transcripts(root, a.transcript, a.all_transcripts)
-    gpath = os.path.join(out, 'graph.json')
     old = {} if a.fresh else load_json(gpath, {})
     sig = signature(paths, out)
     if not a.force and old.get('meta', {}).get('signature') == sig:
@@ -1151,6 +1198,8 @@ def cmd_update(a):
             'chat_tokens': max(prev_meta.get('chat_tokens', 0), round(chat_chars / 4)),
             'transcript_tokens': max(prev_meta.get('transcript_tokens', 0), round(tr_bytes / 4)),
             'hubs': sorted(hubs)}
+    if load_cfg(root).get('nome'):
+        meta['nome'] = load_cfg(root)['nome']
     rep = report(G, hubs, notes, meta, comms)
     meta['map_tokens'] = tok(rep)
     rep = rep.replace('__MAPTOK__', f"{meta['map_tokens']:,}".replace(',', '.'))
@@ -1244,6 +1293,9 @@ def cmd_digest(a):
 def cmd_annotate(a):
     root = find_root(a.root)
     out = out_dir(root, a.out)
+    url = private_url(root)
+    if url and not os.path.exists(os.path.join(out, 'graph.json')):
+        die(PRIV_MISSING.format(url=url, cm=CM_REL), 3)
     raw = sys.stdin.read() if a.file == '-' else open(a.file, encoding='utf-8').read()
     try:
         frag = json.loads(raw)
@@ -1533,7 +1585,11 @@ def cmd_hook(a):
             print(f'chatmap: aggiornamento saltato ({e})', file=sys.stderr)
         return 0
     g = load_json(os.path.join(out, 'graph.json'), None)
+    url = private_url(root)
     if not g:
+        if url:
+            print('[chatmap] Memoria delle chat precedenti: ' + PRIV_MISSING.format(url=url, cm=CM_REL) +
+                  ' Poi leggi .claude/chatmap/CHAT_MAP.md.')
         return 0
     m = g['meta']
     notes = load_notes(out)
@@ -1543,7 +1599,97 @@ def cmd_hook(a):
     last = max((r['ts'] for r in g['requests']), default='')
     print(f"[chatmap] Memoria delle chat precedenti: {rel}/CHAT_MAP.md ({m['n_requests']} richieste fino al {dmy(last)}, "
           f"{dec} regole attive, {todo} cose da fare). Leggila prima di chiedere all'utente cose già dette; "
-          f"per i dettagli: python3 .claude/skills/chatmap/scripts/chatmap.py query \"...\".")
+          f"per i dettagli: python3 .claude/skills/chatmap/scripts/chatmap.py query \"...\"." +
+          (f" È privata: prima di ogni push ripubblicala con `python3 {CM_REL} privata --esporta`, mai nel repository."
+           if url else ''))
+    return 0
+
+
+def cmd_privata(a):
+    """Mappa privata: scaricata da un artifact all'inizio, ripubblicata lì alla fine, mai nel repository."""
+    root = find_root(a.root)
+    out = out_dir(root, a.out)
+    url = private_url(root)
+    gpath = os.path.join(out, 'graph.json')
+    if a.importa:
+        data = load_json(a.importa, None)
+        if not isinstance(data, dict) or data.get('tipo') not in ('chatmap-mappa', 'chatmap-prove'):
+            die('Questo file non è un pacchetto della mappa (manca "tipo"): scarica mappa.json dall\'artifact.')
+        if data['tipo'] == 'chatmap-prove':
+            dest = os.path.join(SKILL_DIR, 'evals')
+            n = 0
+            for rel, txt in data.get('file', {}).items():
+                p = os.path.normpath(os.path.join(dest, rel))
+                if p.startswith(dest + os.sep):
+                    os.makedirs(os.path.dirname(p), exist_ok=True)
+                    with open(p, 'w', encoding='utf-8') as fh:
+                        fh.write(txt)
+                    n += 1
+            print(f'Casi di prova rimessi in {os.path.relpath(dest, os.getcwd())}: {n} file.')
+            return 0
+        os.makedirs(out, exist_ok=True)
+        with open(gpath, 'w', encoding='utf-8') as fh:
+            json.dump(data['graph'], fh, ensure_ascii=False, indent=1)
+        with open(os.path.join(out, 'notes.json'), 'w', encoding='utf-8') as fh:
+            json.dump(data.get('notes') or {}, fh, ensure_ascii=False, indent=1)
+        print(f"Mappa privata scaricata: {len(data['graph'].get('requests', []))} richieste, "
+              f"esportata il {dmy(data.get('esportata', ''))}. Ora la unisco alle chat di questo computer.")
+        ns = argparse.Namespace(root=root, out=a.out, transcript=None, all_transcripts=False, fresh=False,
+                                force=True, quiet=False, no_git=False, no_html=False)
+        return cmd_update(ns)
+    if a.esporta:
+        g = load_json(gpath, None)
+        if not g:
+            die('Qui non c\'è nessuna mappa da pubblicare: prima scaricala o aggiornala.', 2)
+        pub = os.path.join(out, 'pubblica')
+        os.makedirs(pub, exist_ok=True)
+        now = dt.datetime.now(dt.timezone.utc).isoformat(timespec='seconds')
+        with open(os.path.join(pub, 'mappa.json'), 'w', encoding='utf-8') as fh:
+            json.dump({'tipo': 'chatmap-mappa', 'versione': VERSION, 'esportata': now, 'graph': g,
+                       'notes': load_notes(out)}, fh, ensure_ascii=False)
+        G = Graph()
+        for n in g['nodes']:
+            G.nodes[n['id']] = n
+        G.edges = g['edges']
+        meta = dict(g['meta'])
+        if load_cfg(root).get('nome'):
+            meta['nome'] = load_cfg(root)['nome']
+        data = view_data(G, meta, g.get('communities', []))
+        rows = [{'k': 'm', 'v': {k: v for k, v in data.items() if k not in ('nodes', 'edges')}}]
+        rows += [{'k': 'n', 'v': n} for n in data['nodes']] + [{'k': 'e', 'v': e} for e in data['edges']]
+        with open(os.path.join(pub, 'grafo.json'), 'w', encoding='utf-8') as fh:
+            fh.write('[\n' + ',\n'.join(json.dumps(r, ensure_ascii=False) for r in rows) + '\n]\n')
+        with open(os.path.join(pub, 'pagina.html'), 'w', encoding='utf-8') as fh:
+            fh.write(fill_page(data, embed=False) or '')
+        files = {'grafo.json': os.path.join(pub, 'grafo.json'), 'mappa.json': os.path.join(pub, 'mappa.json')}
+        ev = os.path.join(SKILL_DIR, 'evals')
+        if os.path.isdir(ev):
+            prove = {}
+            for dp, _, fns in os.walk(ev):
+                for fn in fns:
+                    with open(os.path.join(dp, fn), encoding='utf-8', errors='replace') as fh:
+                        prove[os.path.relpath(os.path.join(dp, fn), ev)] = fh.read()
+            with open(os.path.join(pub, 'prove.json'), 'w', encoding='utf-8') as fh:
+                json.dump({'tipo': 'chatmap-prove', 'file': prove}, fh, ensure_ascii=False, indent=1)
+            files['prove.json'] = os.path.join(pub, 'prove.json')
+        print('Pronta da pubblicare. Strumento Artifact, action publish:')
+        print(f"  url: {url}" if url and url.startswith('http') else
+              '  url: nessuno, è la prima volta (aggiungi icon "map" e una description; poi scrivi l\'indirizzo in .claude/chatmap.json)')
+        print(f"  file_path: {os.path.join(pub, 'pagina.html')}")
+        print('  files: ' + json.dumps(files, ensure_ascii=False))
+        print('Non fare mai il commit di .claude/chatmap/: il repository può essere pubblico.')
+        return 0
+    if not url:
+        print(f'La mappa non è privata: sta in {os.path.relpath(out, root)} e va nel repository con il resto del lavoro.')
+        print('Per tenerla privata: pubblicala con `privata --esporta` in un artifact, scrivi in .claude/chatmap.json '
+              '{"privata": {"artifact": "<indirizzo>"}} e aggiungi .claude/chatmap/ a .gitignore.')
+        return 0
+    print(f'La mappa è privata, nell\'artifact {url}; qui è ' +
+          ('scaricata.' if os.path.exists(gpath) else 'ancora da scaricare.'))
+    print(f'Inizio sessione: strumento Artifact, action read, url {url}, path mappa.json; '
+          f'poi `python3 {CM_REL} privata --importa <file scaricato>`.')
+    print(f'Fine lavoro: `python3 {CM_REL} update`, le note con digest e annotate, poi '
+          f'`python3 {CM_REL} privata --esporta` e pubblica come dice.')
     return 0
 
 
@@ -1591,6 +1737,10 @@ def main(argv=None):
     sp.set_defaults(func=cmd_path)
     sp = sub.add_parser('stats', help='numeri della mappa')
     sp.set_defaults(func=cmd_stats)
+    sp = sub.add_parser('privata', help='mappa privata: scaricala, ripubblicala')
+    sp.add_argument('--importa', metavar='FILE', help='unisci il pacchetto scaricato (mappa.json o prove.json)')
+    sp.add_argument('--esporta', action='store_true', help='prepara i file da ripubblicare nell\'artifact')
+    sp.set_defaults(func=cmd_privata)
     sp = sub.add_parser('hook', help='per gli hook di Claude Code')
     sp.add_argument('event', choices=['pre-compact', 'session-start'])
     sp.set_defaults(func=cmd_hook)

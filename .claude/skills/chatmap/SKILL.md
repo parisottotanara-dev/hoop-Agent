@@ -28,6 +28,7 @@ Ogni richiesta ha un id stabile (`R001`, `R002`…), le regole `D01`…, le cose
 
 All'inizio di una sessione, dopo una compattazione, o appena ti serve sapere cosa è successo prima:
 
+0. Se `.claude/chatmap/` non c'è ma il progetto ha `.claude/chatmap.json` con `privata`, la mappa è privata e va scaricata: strumento Artifact, `action: read`, l'url scritto lì e `path: mappa.json`, poi `python3 $CM privata --importa <file scaricato>`. L'hook di avvio lo ricorda con l'indirizzo giusto.
 1. Leggi `.claude/chatmap/CHAT_MAP.md`. Le regole in cima valgono come istruzioni dell'utente: rispettale.
 2. Per i dettagli usa i comandi, che stampano solo ciò che serve entro un budget di token:
 
@@ -91,14 +92,17 @@ Come scrivere note utili:
 - **decisioni**: solo regole o preferenze che l'utente ha espresso e che devono guidare il lavoro futuro ("niente spiegazioni tecniche nel gioco", "premi non troppo alti"), con il `perche` se c'è. Se una regola nuova ne annulla una vecchia, metti `"stato": "superata"` sulla vecchia e `"sostituisce": "D15"` sulla nuova.
 - **aperti**: cose da fare rimaste in sospeso, anche quelle che toccano all'utente. Quando sono fatte, chiudile con `"stato": "chiuso"`.
 
-Poi fai il commit di `.claude/chatmap/` insieme al resto del lavoro. È il commit che la fa sopravvivere: il container prima o poi sparisce, la trascrizione con lui.
+Poi salvala fuori dal container, che prima o poi sparisce insieme alla trascrizione:
+
+- **mappa privata** (c'è `.claude/chatmap.json` con `privata`): `python3 $CM privata --esporta`, poi pubblica con lo strumento Artifact i file che indica, sullo stesso url. Mai il commit di `.claude/chatmap/`.
+- **mappa nel repository** (nessuna impostazione): fai il commit di `.claude/chatmap/` insieme al resto del lavoro.
 
 ## 3. Sempre attiva (hook)
 
 Nel progetto `.claude/settings.json` collega due hook:
 
 - `PreCompact` → `chatmap.py hook pre-compact`: prima che la chat venga compattata aggiorna da solo il passo automatico, così niente di quello che è successo va perso.
-- `SessionStart` → `chatmap.py hook session-start`: all'apertura di una sessione ricorda in una riga dove sta la mappa e quante regole e cose da fare contiene.
+- `SessionStart` → `chatmap.py hook session-start`: all'apertura di una sessione ricorda in una riga dove sta la mappa e quante regole e cose da fare contiene; se è privata e non è ancora stata scaricata, dice come scaricarla.
 
 Gli hook non scrivono note e non fanno commit: quello resta compito tuo, alla fine del lavoro.
 
@@ -112,7 +116,9 @@ Come in graphify, ogni collegamento dice da dove viene:
 
 ## Riservatezza
 
-La mappa finisce nel repository, che può essere pubblico. Lo script toglie email, numeri di telefono e chiavi; nelle note non scrivere dati personali dell'utente né contenuti che l'utente ha detto essere riservati. Se il progetto è pubblico e l'utente non lo sa, diglielo prima del primo commit della mappa.
+La mappa contiene i messaggi dell'utente e le tue risposte. Lo script toglie email, numeri di telefono e chiavi; nelle note non scrivere dati personali dell'utente né contenuti che l'utente ha detto essere riservati. Se il repository è pubblico, chiedi all'utente se vuole la mappa privata **prima** del primo commit: una volta nella storia di git, toglierla del tutto richiede di riscriverla.
+
+Per tenerla privata: `privata --esporta` e pubblica i file in un artifact (privato per definizione), scrivi `{"privata": {"artifact": "<url>"}}` in `.claude/chatmap.json` e aggiungi `.claude/chatmap/` e `.claude/skills/chatmap/evals/` a `.gitignore`. Da lì in poi `update` e `annotate` non partono finché la mappa non è stata scaricata, così una mappa parziale non può sostituire quella completa.
 
 ## Comandi
 
@@ -125,6 +131,7 @@ La mappa finisce nel repository, che può essere pubblico. Lo script toglie emai
 | `explain X` | Un nodo per id (`R052`, `D16`, `T:playoff`) o per nome (`happiness`). |
 | `path A B` | Il percorso più corto tra due nodi, con l'anello più debole. |
 | `stats` | Numeri della mappa e quanti token risparmia. |
+| `privata` | Mappa privata: senza opzioni dice dove sta; `--importa FILE` unisce il pacchetto scaricato (`mappa.json`, oppure `prove.json` per rimettere i casi di prova); `--esporta` prepara i file da ripubblicare e stampa i parametri per lo strumento Artifact. |
 | `hook pre-compact` / `hook session-start` | Per gli hook di Claude Code. Non falliscono mai. |
 
 Se una trascrizione non viene trovata (sessione aperta in una cartella lontana dal progetto), passala con `--transcript`. Se il repository è stato clonato senza tutta la storia, i commit vecchi restano comunque in `graph.json` dall'analisi precedente.
