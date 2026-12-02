@@ -50,7 +50,7 @@ Claude Code legge questo file da solo all'inizio di ogni sessione su questo prog
 
 ## Regole da rispettare sempre
 0. **Prima di ogni push aggiorna la mappa della chat e ripubblicala nella pagina privata**: `chatmap.py update`, poi `digest` e le note delle richieste nuove con `annotate` (vedi la skill `chatmap`), poi `chatmap.py privata --esporta` e pubblica con lo strumento Artifact come dice, sullo stesso url. **Mai fare il commit di `.claude/chatmap/`**: il repository è pubblico e l'utente vuole la mappa privata. Se non la ripubblichi, quello che l'utente ha chiesto in questa sessione si perde quando il container viene chiuso.
-1. **Ad ogni rilascio** cambia il numero di `CACHE` in `sw.js` (ora `hoop-agent-v46`), così i telefoni scaricano la versione nuova.
+1. **Ad ogni rilascio** cambia il numero di `CACHE` in `sw.js` (ora `hoop-agent-v47`), così i telefoni scaricano la versione nuova.
 2. **I salvataggi vecchi devono continuare a funzionare.**
    - Lo stato è l'oggetto globale `S`, salvato in localStorage con la chiave `SAVE_KEY = 'superAgenteNBA.save.v2'`. Non cambiare la chiave.
    - Ogni campo nuovo va gestito anche quando manca, nella riga `if (S) { ... }` in fondo a `game.js` e/o con valori predefiniti (`|| 0`).
@@ -87,6 +87,7 @@ Servono Node e Playwright (`require('playwright')`). Ogni script si lancia da so
 - `tools/exploit.js 12 [strategia]`: 11 bot con strategie diverse (camp, accademia, prestiti, bluff, avidità, investimenti, spendaccione…) cercano meccaniche troppo forti. I risultati cambiano molto da una partita all'altra: guarda le tendenze, non il singolo numero.
 
 ## Sistemi principali (per orientarsi in `game.js`)
+- **Tutorial e missioni di Coach Gigi:** il tutorial (`Tutorial.steps`) è di 7 passi brevi; finito, partono due missioni guidate nella partita vera (`Mission`): "Firma il primo cliente" (Mercato, Svincolati, figurina, Proponi, incontro, trattativa) e "Trova una squadra" (offerte nei Clienti, trattativa, Accetta). Durante una missione si tocca solo quello che indica Gigi (`Mission.guard`), c'è sempre "Salta la missione"; la prima firma è garantita (`missionEasy`, in `startTalk` e `talkOffer`). Si rifanno dal pulsante ?. `tools/test_tutorial.js` le percorre tutte come un giocatore.
 - **Stagione:** free agency (3 settimane), stagione regolare (20), playoff, Draft. Ogni "Avanza" è una settimana con 4 partite.
 - **Classifiche:** conference Est e Ovest (`EAST`, `confOf`, `confStandings`, `confRank`) e power ranking (`powerScore`, `powerSnapshot` salva la posizione della settimana prima). `t.last` tiene le ultime 10 partite.
 - **Playoff:** sono l'evento finale e si giocano nella loro schermata (`UI.openPlayoffs`). Play-in (7ª-10ª), poi serie al meglio delle 7 con fattore campo. Lo stato sta in `S.po` (serie, teste di serie, statistiche, campioni, MVP delle Finali). Si può guardare una partita in diretta con telecronaca (`UI.poWatch`, `playByPlay`), simulare la giornata, il turno o saltare fino al campione (`UI.poSim`). Gare 7 evidenziate, record dei playoff in `S.records.po` (`poRecGame`). Premi e reputazione a fine playoff in `poFinish`. Nei test e nei bot `UI.autoPo = true` fa simulare i playoff senza schermata.

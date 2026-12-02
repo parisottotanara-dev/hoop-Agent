@@ -894,8 +894,10 @@ const PROMISES = {
 const promiseFeasible = (p, k) => k === 'camp' || (!p.school && (k === 'contender' || p.ovr >= 62));
 const promiseValue = (p, keys) => keys.reduce((s, k) => s + PROMISES[k].value * (PROMISES[k].likes.some(t => hasTrait(p, t)) ? 1.6 : 1), 0);
 const luxCost = p => Math.round(Math.max(80000, pitchCost(p) * 12) / 1000) * 1000;
+// durante la prima missione di Coach Gigi la prima firma va sempre in porto
+var missionEasy = null;
 function startTalk(pid, lux = false) {
-  const p = P(pid);
+  const p = P(pid), easy = missionEasy === pid;
   if (clients().length >= capacity()) return { msg: 'Hai raggiunto il limite di clienti: amplia gli uffici.', type: 'bad' };
   if (S.talks[pid]) return { ok: true };
   if (p.lastPitch === S.turn) return { msg: 'Ti ha già detto di no questa settimana. Riprova la prossima.', type: 'warn' };
@@ -904,7 +906,7 @@ function startTalk(pid, lux = false) {
   const cost = lux ? luxCost(p) : pitchCost(p);
   if (S.cash < cost) return { msg: `Per organizzare l'incontro servono ${fmt$(cost)}.`, type: 'bad' };
   spend(cost); p.lastPitch = S.turn;
-  if (!chance(lux ? luxChance(p) : openChance(p))) {
+  if (!easy && !chance(lux ? luxChance(p) : openChance(p))) {
     p.refusals++;
     if (p.refusals >= 3) p.lockedUntil = S.season + 1;
     return { msg: `${p.name} non crede che tu possa rappresentarlo. ${p.refusals >= 3 ? 'Per un po\' non vuole più sentirti.' : 'Riprova più avanti.'}`, type: 'bad' };
@@ -932,6 +934,13 @@ function talkOffer(pid, comm, bonus, promises = []) {
   const credit = Math.min(15, commGap, Math.max(0, bonus - t.want.bonus) / Math.max(40, t.want.bonus) * 15);
   const gap = commGap - credit + Math.max(0, t.want.bonus - bonus) / Math.max(20, t.want.bonus) * 30 - promiseValue(p, promises);
   if (gap <= 0) return talkSign(pid, comm, bonus, promises);
+  if (missionEasy === pid) {
+    // missione guidata: alla seconda offerta firma; prima fa una controfferta ma non se ne va
+    if (t.log.filter(l => l.startsWith('➡️')).length >= 2) return talkSign(pid, comm, bonus, promises);
+    t.ask = { comm: Math.max(t.ask.comm, Math.min(t.want.comm, roundHalf((t.ask.comm + comm) / 2))), bonus: Math.min(t.ask.bonus, Math.max(t.want.bonus, r5((t.ask.bonus + bonus) / 2))) };
+    t.log.push(`⬅️ 🤔 Ci pensa. Controfferta: ${talkTxt(t.ask)}.`);
+    return { msg: `Controfferta: ${talkTxt(t.ask)}`, type: 'info' };
+  }
   t.patience -= gap > 30 ? 2 : 1;
   // se superi il suo limite può alzarsi e andarsene: più lo superi, più è probabile
   const walk = clamp((commGap - credit) / 15 * 0.2 + (bonus < t.want.bonus ? 0.05 : 0), 0, 0.6);
@@ -3193,6 +3202,8 @@ const UI = {
   figure(list, tab, key, empty, mode) {
     if (!list.length) return `<div class="card muted">${empty}</div>`;
     const show = this.mkMore[tab + ':' + key] || 12;
+    // durante una missione il giocatore scelto da Coach Gigi sta sempre in cima
+    if (Mission.on && list.some(p => p.id === Mission.pid)) list = [P(Mission.pid), ...list.filter(p => p.id !== Mission.pid)];
     return `<div class="al-cards">${list.slice(0, show).map(p => this.figura(p, mode)).join('')}</div>
       ${list.length > show ? `<button class="btn add-row" onclick="UI.mkMore['${tab}:${key}']=${show + 12};UI.render()">Mostra altri (${list.length - show})</button>` : ''}`;
   },
@@ -3238,7 +3249,7 @@ const UI = {
       return `${this.backBar('clients', 'Clienti')}<h2 class="pg">${l}</h2><p class="pg-sub">${s}${v === 'offers' ? ' · tocca per trattare' : ''}</p>
         ${this.figure(G[v], 'clients', v, 'Nessuno, per ora.', v === 'offers' ? 'offers' : 'client')}`;
     }
-    const c = k => { const [i, l, s, col] = T[k]; return ({ ic: i, t: l, s, c: col, n: G[k].length, on: `UI.open('clients','${k}')`,
+    const c = k => { const [i, l, s, col] = T[k]; return ({ id: 't-cl-' + k, ic: i, t: l, s, c: col, n: G[k].length, on: `UI.open('clients','${k}')`,
       pip: (k === 'offers' || k === 'unhappy') && G[k].length ? G[k].length : 0 }); };
     return `<h2 class="pg">I tuoi clienti</h2><p class="pg-sub">${cl.length} su ${capacity()} posti in agenzia.</p>
       ${this.caselle(['all', 'offers', 'unhappy', 'team', 'free', 'school'].filter(k => k === 'all' || k === 'offers' || G[k].length).map(c))}`;
@@ -3593,6 +3604,7 @@ const UI = {
   ptab: 'info',
   player(pid, tab) {
     const p = P(pid); if (!p) return toast('Questo giocatore non è più nella lega.', 'info');
+    this.openPid = pid;
     const t = teamOf(p), mine = isClient(p), ex = exact(p);
     const c = p.career;
     if (tab) this.ptab = tab; else if (this.ptabPid !== pid) this.ptab = 'info';
@@ -4209,7 +4221,7 @@ const Tutorial = {
     document.body.appendChild(el);
     this.el = el;
     // blocca lo scorrimento col dito o con la rotella mentre il tutorial è aperto
-    const block = e => { if (!this.el.hidden) e.preventDefault(); };
+    const block = e => { if (!this.el.hidden && !Mission.on) e.preventDefault(); };
     document.addEventListener('touchmove', block, { passive: false });
     document.addEventListener('wheel', block, { passive: false });
     window.addEventListener('resize', () => { if (!this.el.hidden) this.place(); });
@@ -4219,7 +4231,7 @@ const Tutorial = {
     this.el.hidden = false;
     document.getElementById('tut-bubble').innerHTML = deEmo(`<div class="who">Coach Gigi · ${this.i + 1} di ${n}</div><h4>${st.h}</h4><p>${st.x}</p>
       <div class="nav">${this.i < n - 1 ? '<button class="skip" onclick="Tutorial.end()">Salta</button>' : '<span></span>'}
-      <span class="btns">${this.i ? '<button class="back" onclick="Tutorial.go(-1)" aria-label="Indietro">‹</button>' : ''}<button class="next" onclick="Tutorial.go(1)">${this.i < n - 1 ? 'Avanti ›' : 'Inizia a giocare!'}</button></span></div>`);
+      <span class="btns">${this.i ? '<button class="back" onclick="Tutorial.go(-1)" aria-label="Indietro">‹</button>' : ''}<button class="next" onclick="Tutorial.go(1)">${this.i < n - 1 ? 'Avanti ›' : 'Prima missione ›'}</button></span></div>`);
     const tg = st.t && document.getElementById(st.t);
     if (tg && tg.closest('nav')) {
       window.scrollTo(0, 0);
@@ -4247,8 +4259,127 @@ const Tutorial = {
     Object.assign(spot.style, { left: L + 'px', top: r.top - pad + 'px', width: Math.max(0, R - L) + 'px', height: h + pad * 2 + 'px' });
     coach.className = 'coach ' + (innerHeight - (r.top + h) >= bh + 24 || above < bh + 24 ? 'bottom' : 'top');
   },
-  go(d) { this.i += d; if (this.i >= this.steps.length) return this.end(); this.i = Math.max(0, this.i); this.show(); },
+  go(d) { this.i += d; if (this.i >= this.steps.length) { this.end(); return Mission.start('first'); } this.i = Math.max(0, this.i); this.show(); },
   end() { document.documentElement.classList.remove('tut-on'); if (this.el) this.el.hidden = true; if (S) { S.tutorialDone = true; save(); } },
+};
+
+/* ---------- Missioni guidate di Coach Gigi ----------
+   Dopo il tutorial Gigi accompagna il giocatore nella partita vera: prima firma un cliente, poi gli trova una squadra.
+   Durante una missione si può toccare solo quello che indica Gigi (più il fumetto); c'è sempre "Salta la missione". */
+const Mission = {
+  on: null, i: 0, pid: null, timer: null,
+  $: sel => document.querySelector(sel),
+  btn(match) { return [...document.querySelectorAll('#modal button')].find(b => (b.getAttribute('onclick') || '').includes(match)) || null; },
+  modalOpen: () => !document.getElementById('modal').classList.contains('hidden'),
+  pick() {
+    return Object.values(S.players).filter(p => !p.retired && !isClient(p) && p.team == null && !p.school && !p.agency && openChance(p) > 0 && !S.talks[p.id])
+      .sort((a, b) => (repNeeded(a) > S.rep) - (repNeeded(b) > S.rep) || b.ovr - a.ovr)[0];
+  },
+  M: {
+    first: { title: 'Firma il primo cliente', steps: [
+      { h: 'Si comincia dal Mercato', x: 'Qui trovi i giocatori da portare nella tua agenzia. Tocca <b>Mercato</b>.', t: () => document.getElementById('tab-market'), ok: () => UI.tab === 'market' },
+      { h: 'Gli svincolati', x: 'Sono senza squadra e firmano in fretta: perfetti per cominciare. Tocca la casella <b>Svincolati</b>.', t: () => document.getElementById('t-mk-fa'), ok: () => UI.sub.market === 'fa' },
+      { h: 'Scegli la figurina', x: 'Il numero nel bollino è la valutazione, il colore dice quanto vale. <b>Nessun agente</b> vuol dire che è libero. Tocca questo ragazzo.',
+        t: () => [...document.querySelectorAll('.al-cards .fg')].find(b => (b.getAttribute('onclick') || '').includes(`(${Mission.pid})`)), ok: () => Mission.modalOpen() && UI.openPid === Mission.pid },
+      { h: 'La sua scheda', x: 'Qui vedi chi è: ruolo, età, carattere, cosa gli interessa. Per portarlo da te tocca <b>Proponi agenzia</b>.', t: () => Mission.btn(`pitchModal(${Mission.pid})`), ok: () => !!Mission.btn(`doStartTalk(${Mission.pid})`) || !!S.talks[Mission.pid] },
+      { h: 'Chiedi un incontro', x: 'Prima deve accettare di vederti: qui vedi la probabilità e quanto costa. I campioni non rispondono a chi ha poca reputazione. Stavolta ci penso io: accetterà. Tocca <b>Chiedi un incontro</b>.',
+        t: () => Mission.btn(`doStartTalk(${Mission.pid})`), ok: () => !!S.talks[Mission.pid] },
+      { h: 'Si tratta!', x: 'In alto la sua richiesta e la <b>pazienza</b>: ogni offerta che non gli piace gliene toglie. Tu scegli la <b>commissione</b> (più alta, più soldi per te, ma lo irriti), il <b>bonus</b> alla firma e le <b>promesse</b>, che poi vanno mantenute. Poi tocca <b>Fai l\'offerta</b>.',
+        t: () => Mission.btn(`doTalkOffer(${Mission.pid})`), area: '#modal .modal-box', ok: () => isClient(P(Mission.pid)) || ((S.talks[Mission.pid] || {}).log || []).length > 1, top: true },
+      { h: 'La controfferta', x: 'Ti ha risposto con una controfferta: avvicinati un po\' o tocca <b>Accetta la sua richiesta</b>. Fuori dalle missioni, se tiri troppo la corda si offende e se ne va.',
+        t: () => Mission.btn(`doTalkOffer(${Mission.pid})`), area: '#modal .modal-box', ok: () => isClient(P(Mission.pid)), top: true },
+      { h: 'Firmato!', x: 'È il tuo primo cliente: prenderai la tua parte del suo stipendio. Ma prima gli serve una squadra, e le squadre si sono già fatte avanti.', next: 'Seconda missione ›', done: () => Mission.start('team') },
+    ] },
+    team: { title: 'Trova una squadra', steps: [
+      { h: 'Le offerte', x: 'Il pallino sui <b>Clienti</b> ti dice che ci sono offerte da leggere. Tocca Clienti.', t: () => document.getElementById('tab-clients'), ok: () => UI.tab === 'clients' },
+      { h: 'Offerte da leggere', x: 'Qui trovi i clienti che le squadre vogliono. Tocca la casella.', t: () => document.getElementById('t-cl-offers'), ok: () => UI.sub.clients === 'offers' },
+      { h: 'Apri la trattativa', x: 'Tocca la figurina del tuo cliente.', t: () => [...document.querySelectorAll('.al-cards .fg')].find(b => (b.getAttribute('onclick') || '').includes(`(${Mission.pid})`)),
+        ok: () => !!Mission.btn('doAccept(') },
+      { h: 'Ogni riquadro è un\'offerta', x: 'Stipendio, anni, il ruolo che avrebbe e la pazienza del GM. In alto vedi cosa conta per lui: se firma dove non gli piace, se la prende con te. Le offerte <b>scadono</b> in poche settimane.',
+        t: () => Mission.$('#modal .offer.sel') || Mission.$('#modal .offer'), area: '#modal .modal-box', next: 'Avanti ›' },
+      { h: 'Chiudi l\'affare', x: 'Puoi chiedere di più con una <b>Controproposta</b> o bluffare con l\'<b>asta</b>, ma se esageri il GM si ritira. Quando ti va bene, tocca <b>Accetta</b>.',
+        t: () => Mission.btn('doAccept('), area: '#modal .modal-box', ok: () => P(Mission.pid).team != null, top: true },
+      { h: 'Ce l\'hai fatta!', x: 'Ora sai trattare con i giocatori e con le squadre. Ricorda: hai pochi <b>posti in agenzia</b> (si ampliano nello Staff), le promesse vanno <b>mantenute</b> e i campioni vogliono <b>reputazione</b>. Le missioni le rivedi dal pulsante <b>?</b>.',
+        next: 'Gioca!', done: () => Mission.end(true) },
+    ] },
+  },
+  start(key) {
+    if (!S) return;
+    if (key === 'first') {
+      const p = this.pick();
+      if (!p || clients().length >= capacity()) { toast('Per ora non ci sono svincolati liberi o posti in agenzia: le missioni le trovi nel pulsante ?.', 'info', 'Coach Gigi'); return; }
+      this.pid = p.id; missionEasy = p.id;
+    } else if (key === 'team') {
+      const p = P(this.pid);
+      if (!p || !isClient(p) || p.team != null) return this.end(true);
+      if (!S.offers.some(o => o.pid === p.id)) makeOffersFor(p, 2);
+      if (!S.offers.some(o => o.pid === p.id)) makeOffersFor(p, 1, randi(0, S.teams.length - 1), false);
+      save(); UI.render();
+    }
+    this.on = key; this.i = 0;
+    Tutorial.build(); UI.closeModal();
+    if (key === 'first') UI.go('home');
+    Tutorial.el.classList.add('mission'); Tutorial.el.hidden = false;
+    if (!this.guard) {
+      this.guard = e => {
+        if (!this.on) return;
+        const st = this.step(), x = e.target;
+        if (x.closest('#tut-coach')) return;
+        const tg = st.t && st.t(), area = st.area && document.querySelector(st.area);
+        if ((tg && tg.contains(x)) || (area && area.contains(x) && !x.closest('.modal-x'))) return;
+        e.preventDefault(); e.stopPropagation();
+      };
+      for (const ev of ['click', 'pointerdown', 'touchstart', 'mousedown']) document.addEventListener(ev, this.guard, { capture: true, passive: false });
+    }
+    clearInterval(this.timer); this.timer = setInterval(() => this.tick(), 300);
+    this.show();
+  },
+  step() { return this.M[this.on].steps[this.i]; },
+  tick() {
+    if (!this.on) return;
+    const st = this.step();
+    if (st.ok && st.ok()) { this.i++; save(); return this.show(); }
+    this.place();
+  },
+  show() {
+    const m = this.M[this.on], st = this.step(), n = m.steps.length, k = this.on === 'first' ? 1 : 2;
+    document.getElementById('tut-bubble').innerHTML = deEmo(`<div class="who">Coach Gigi · missione ${k} di 2: ${m.title} · ${this.i + 1}/${n}</div><h4>${st.h}</h4><p>${st.x}</p>
+      <div class="nav"><button class="skip" onclick="Mission.end(false)">Salta la missione</button>${st.next ? `<span class="btns"><button class="next" onclick="Mission.next()">${st.next}</button></span>` : '<span></span>'}</div>`);
+    const tg = st.t && st.t();
+    if (tg && !tg.closest('#modal') && !tg.closest('nav') && !tg.closest('header')) {
+      const head = document.querySelector('header.top'), hb = head ? head.getBoundingClientRect().bottom : 0, r = tg.getBoundingClientRect();
+      if (r.top < hb || r.bottom > innerHeight - 260) window.scrollTo(0, window.scrollY + r.top - hb - 12);
+    } else if (tg && tg.closest('#modal')) tg.scrollIntoView({ block: 'center' });
+    requestAnimationFrame(() => this.place());
+  },
+  place() {
+    const st = this.step(); if (!st) return;
+    const spot = document.getElementById('tut-spot'), coach = document.getElementById('tut-coach');
+    const tg = st.t && st.t();
+    if (!tg) { Object.assign(spot.style, { left: '50%', top: '40%', width: '0px', height: '0px' }); spot.classList.add('none'); coach.className = 'coach mid'; return; }
+    // nelle schermate da compilare resta in luce tutta la finestra, il pulsante giusto è cerchiato
+    document.querySelectorAll('.mis-target').forEach(e => e !== tg && e.classList.remove('mis-target'));
+    const area = st.area && document.querySelector(st.area), box = area || tg;
+    if (area) tg.classList.add('mis-target');
+    const r = box.getBoundingClientRect(), pad = area ? 0 : 6;
+    spot.classList.remove('none');
+    Object.assign(spot.style, { left: Math.max(4, r.left - pad) + 'px', top: r.top - pad + 'px', width: Math.min(innerWidth - 8, r.width + pad * 2) + 'px', height: r.height + pad * 2 + 'px' });
+    const bh = coach.getBoundingClientRect().height || 220, tr = tg.getBoundingClientRect();
+    coach.className = 'coach ' + (st.top || (innerHeight - tr.bottom < bh + 24 && tr.top > bh + 24) ? 'top' : 'bottom');
+    // il fumetto in alto non deve coprire l'inizio della finestra: le lascio spazio sopra
+    const mb = document.querySelector('#modal .modal-box');
+    if (mb) mb.style.paddingTop = area && coach.classList.contains('top') ? Math.max(14, coach.getBoundingClientRect().bottom - mb.getBoundingClientRect().top + 10) + 'px' : '';
+  },
+  next() { const st = this.step(); if (st.done) return st.done(); this.i++; this.show(); },
+  end(done) {
+    clearInterval(this.timer); this.on = null; missionEasy = null;
+    document.querySelectorAll('.mis-target').forEach(e => e.classList.remove('mis-target'));
+    const mb = document.querySelector('#modal .modal-box'); if (mb) mb.style.paddingTop = '';
+    if (Tutorial.el) { Tutorial.el.hidden = true; Tutorial.el.classList.remove('mission'); }
+    document.documentElement.classList.remove('tut-on');
+    if (S) { S.missionsDone = true; save(); }
+    if (done) toast('Buon lavoro, agente! Se ti serve, il pulsante "?" ti rimette con me.', 'good', 'Coach Gigi');
+  },
 };
 
 load();

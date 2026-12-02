@@ -1234,3 +1234,10 @@ main > p.small b, main > div > p.small b { color: inherit; }
   -webkit-text-stroke: .5px var(--ink); border: 2px solid var(--ink) !important; font-family: var(--disp); font-weight: 800; font-style: italic; font-size: 16px; line-height: 1.2; }
 .ovr.ovb { min-width: 52px; height: 52px; border-radius: 50% !important; font-size: 24px; padding: 0; }
 .t-cov.ovb { -webkit-text-stroke: 0; }
+/* missioni di Coach Gigi: si tocca solo quello che indica, il resto è oscurato ma non coperto */
+#tut.mission .tut-block { display: none; }
+#tut.mission .spot { box-shadow: 0 0 0 9999px rgba(29,21,48,.55); border: 3px solid var(--acqua); }
+#tut.mission .bubble { max-width: 330px; }
+#tut.mission .bubble .who { color: var(--viola); font-weight: 700; }
+.mis-target { outline: 4px solid var(--acqua); outline-offset: 3px; position: relative; z-index: 1; }
+#tut.mission .spot { transition: none; }

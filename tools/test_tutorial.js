@@ -25,6 +25,27 @@ require('fs').mkdirSync(OUT, { recursive: true });
     if (i < n - 1) await pg.click('#tut-bubble .next');
   }
   await pg.click('#tut-bubble .next');
-  console.log('chiuso:', await pg.evaluate(() => document.getElementById('tut').hidden && S.tutorialDone), '| errori:', errs);
+  console.log('tutorial chiuso:', await pg.evaluate(() => S.tutorialDone), '· parte la missione:', await pg.evaluate(() => Mission.on));
+  // le missioni: si tocca solo quello che indica Gigi, come farebbe un giocatore vero
+  await pg.waitForTimeout(500);
+  await pg.click('#tab-clients', { force: true }).catch(() => {});
+  console.log('tocco fuori percorso bloccato:', await pg.evaluate(() => UI.tab === 'home'));
+  for (let k = 0; k < 30 && await pg.evaluate(() => !!Mission.on); k++) {
+    await pg.waitForTimeout(500);
+    const st = await pg.evaluate(() => {
+      const s = Mission.step(), t = s.t && s.t(); let cover = '';
+      if (t) { t.scrollIntoView({ block: 'center' }); const r = t.getBoundingClientRect(), e = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); cover = e && !t.contains(e) ? (e.closest('#tut-coach') ? 'coperto dal fumetto' : 'coperto') : ''; }
+      return { m: Mission.on, i: Mission.i, h: s.h, next: !!s.next, t: !!t, cover };
+    });
+    console.log(`missione ${st.m} ${st.i + 1}. ${st.h} · bersaglio ${st.next ? '(pulsante Avanti)' : st.t ? 'sì' : 'MANCANTE'} ${st.cover}`);
+    await pg.screenshot({ path: OUT + 'm-' + st.m + '-' + String(st.i + 1).padStart(2, '0') + '.png' });
+    if (st.next) { await pg.click('#tut-bubble .next'); continue; }
+    if (!st.t) break;
+    const box = await pg.evaluate(() => { const r = Mission.step().t().getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; });
+    await pg.mouse.click(box[0], box[1]);
+    await pg.waitForTimeout(400);
+  }
+  const fine = await pg.evaluate(() => { const p = P(Mission.pid); return { on: Mission.on, cliente: isClient(p), squadra: p.team != null ? teamName(S.teams[p.team]) : null }; });
+  console.log('fine missioni:', JSON.stringify(fine), '| errori:', errs);
   await b.close();
 })();
