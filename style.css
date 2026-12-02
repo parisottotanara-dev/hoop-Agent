@@ -1241,3 +1241,5 @@ main > p.small b, main > div > p.small b { color: inherit; }
 #tut.mission .bubble .who { color: var(--viola); font-weight: 700; }
 .mis-target { outline: 4px solid var(--acqua); outline-offset: 3px; position: relative; z-index: 1; }
 #tut.mission .spot { transition: none; }
+/* gli avvisi di pericolo (giallo e rosso) restavano visibili: l'animazione di comparsa teneva ferma l'opacità */
+.toast.arc.hidden, .toast.arc.warn.hidden, .toast.arc.bad.hidden { animation: none !important; opacity: 0 !important; pointer-events: none; }
