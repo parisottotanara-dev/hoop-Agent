@@ -1509,6 +1509,90 @@ function tradeOdds(p, x, tid) {
   const pB = teamYes(dB, tid), pA = teamYes(dA, a);
   return { pA, pB, c: clamp(pA * pB, 0.02, 0.92) };
 }
+/* ---------- Scelte al Draft come merce di scambio ---------- */
+// Ogni squadra ha la scelta del 1º e del 2º giro dei prossimi 3 Draft. S.picks registra solo quelle passate di mano:
+// chiave "stagione:giro:squadra d'origine" → squadra che la possiede. Il Draft della stagione 2026 si chiama "Draft 2027".
+const PICK_YEARS = 3;
+const pickKey = (season, round, orig) => `${season}:${round}:${orig}`;
+const pickParse = k => { const [season, round, orig] = k.split(':').map(Number); return { season, round, orig }; };
+const pickOwner = (season, round, orig) => { const o = (S.picks || {})[pickKey(season, round, orig)]; return o == null ? orig : o; };
+function teamPicks(tid) {
+  const out = [];
+  for (let s = S.season; s < S.season + PICK_YEARS; s++) for (let r = 1; r <= 2; r++)
+    for (const t of S.teams) if (pickOwner(s, r, t.id) === tid) out.push(pickKey(s, r, t.id));
+  return out.sort((a, b) => { const x = pickParse(a), y = pickParse(b); return x.season - y.season || x.round - y.round || pickSlot(x) - pickSlot(y); });
+}
+// dove cadrebbe oggi la scelta: per il prossimo Draft dalla classifica, per quelli dopo dalla forza della rosa
+function pickSlot(pk) {
+  const { season, orig } = typeof pk === 'string' ? pickParse(pk) : pk;
+  if (season === S.season && S.phase !== 'fa') return draftSlot(orig);
+  return [...S.teams].sort((a, b) => teamStrength(a.id) - teamStrength(b.id)).findIndex(t => t.id === orig) + 1;
+}
+function pickLabel(k, withTeam = true) {
+  const pk = pickParse(k), sl = pickSlot(pk), est = !(pk.season === S.season && S.phase !== 'fa');
+  return `${pk.round}º giro ${pk.season + 1}${withTeam ? ` dei ${esc(S.teams[pk.orig].abbr)}` : ''} · ${est ? 'stima' : 'oggi'} #${pk.round === 1 ? sl : sl + 30}`;
+}
+// quanto vale una scelta in uno scambio: il primo giro di una squadra scarsa vale come un buon giocatore, il secondo poco
+function pickVal(k) {
+  const pk = pickParse(k), sl = pickSlot(pk);
+  const v = pk.round === 1 ? clamp(12 - sl * 0.3, 3, 11.7) : 1.5;
+  return v * Math.pow(0.9, pk.season - S.season);
+}
+const picksVal = ks => (ks || []).reduce((s, k) => s + pickVal(k), 0);
+function prunePicks() { for (const k of Object.keys(S.picks || {})) if (pickParse(k).season < S.season) delete S.picks[k]; }
+// valore di un pacchetto di giocatori: conta soprattutto il migliore, gli altri aggiungono quello che hanno sopra un rincalzo
+function pkgVal(xs, picks) {
+  const v = xs.map(tradeVal).sort((a, b) => b - a);
+  let s = v.length ? v[0] : 64;
+  for (const w of v.slice(1)) s += Math.max(0, w - 60) * 0.35;
+  return s + picksVal(picks);
+}
+// il tetto salariale con più giocatori: chi riceve più stipendio di quanto ne cede deve avere spazio, salvo stipendi simili
+function tradeLegalPkg(p, xs, tid) {
+  const a = p.team, inA = xs.reduce((s, x) => s + x.salary, 0);
+  if (rosterOf(tid).length + 1 - xs.length > 15 || rosterOf(a).length - 1 + xs.length > 15) return false;
+  if (!xs.length) return CAP - payroll(tid) >= p.salary;
+  const hi = Math.max(p.salary, inA), lo = Math.min(p.salary, inA);
+  if (hi <= lo * 1.25 + 2) return true;
+  const recv = p.salary > inA ? tid : a;
+  return CAP - payroll(recv) >= hi - lo;
+}
+function tradeOddsPkg(p, xs, tid, bp = [], ap = []) {
+  const a = p.team, x0 = xs[0] || null;
+  const dB = tradeVal(p) + needBonus(tid, p, x0) + picksVal(ap) - pkgVal(xs, bp);
+  const dA = pkgVal(xs, bp) + (x0 ? needBonus(a, x0, p) : clamp((p.salary - marketValue(p)) / 3, 0, 4)) - tradeVal(p) - picksVal(ap);
+  const pB = teamYes(dB, tid), pA = teamYes(dA, a);
+  return { pA, pB, c: clamp(pA * pB, 0.02, 0.92) };
+}
+
+// Le squadre si scambiano giocatori e scelte anche da sole: chi punta a vincere prende un giocatore forte e cede scelte,
+// chi ricostruisce fa il contrario. I tuoi clienti non li muovono mai senza di te.
+function aiTradeWeek() {
+  if (!tradeOpen() || !chance(S.phase === 'fa' ? 0.5 : 0.22)) return;
+  const byStr = [...S.teams].sort((a, b) => teamStrength(b.id) - teamStrength(a.id));
+  const buyer = pick(byStr.slice(0, 10)), seller = pick(byStr.slice(-12));
+  if (!buyer || !seller || buyer.id === seller.id) return;
+  // un buon giocatore esperto del venditore, che al compratore serve
+  const cands = rosterOf(seller.id).filter(x => !isClient(x) && !x.injury && x.ovr >= 70 && x.age >= 25 && x.tradeDone !== S.season)
+    .sort((u, v) => (needOf(buyer.id, v.pos).lvl - needOf(buyer.id, u.pos).lvl) || v.ovr - u.ovr);
+  const x = cands[0]; if (!x) return;
+  // in cambio: scelte del compratore e, se serve per gli stipendi, un giocatore che pesa sul monte ingaggi
+  const bPicks = teamPicks(buyer.id).filter(k => pickParse(k).orig === buyer.id);
+  const give = [], need = tradeVal(x) - 60;
+  for (const k of bPicks.sort((u, v) => pickVal(v) - pickVal(u))) { if (picksVal(give) >= need * 0.8 || give.length >= 3) break; give.push(k); }
+  if (!give.length) return;
+  let filler = null;
+  if (CAP - payroll(buyer.id) < x.salary) {
+    filler = rosterOf(buyer.id).filter(y => !isClient(y) && y.salary >= x.salary * 0.6 && y.salary <= x.salary * 1.25 + 2 && y.ovr < x.ovr)
+      .sort((u, v) => u.ovr - v.ovr)[0];
+    if (!filler) return;
+  }
+  if (rosterOf(buyer.id).length + 1 - (filler ? 1 : 0) > 15) return;
+  x.team = buyer.id; x.tradeDone = S.season;
+  if (filler) { filler.team = seller.id; filler.tradeDone = S.season; }
+  for (const k of give) (S.picks = S.picks || {})[k] = seller.id;
+  addNews(`🔁 Scambio in lega: i ${esc(teamName(buyer))} prendono <b>${esc(x.name)}</b> (${x.ovr}) dai ${esc(teamName(seller))}${filler ? `, che mandano ${esc(filler.name)} nell'altra direzione,` : ''} in cambio di ${give.map(k => pickLabel(k, false).split(' ·')[0]).join(', ')}.`);
+}
 function tradeCands(p, tid) {
   const out = rosterOf(tid).filter(x => !isClient(x) && !x.injury && tradeLegal(p, x, tid))
     .map(x => ({ x, ...tradeOdds(p, x, tid), g: fitGain(p.team, x, p) }))
@@ -1525,13 +1609,15 @@ function tradeBlock(p) {
   if (p.lastRec === S.turn) return `Hai già proposto ${p.name} a una squadra questa settimana.`;
   return '';
 }
-function proposeTrade(pid, tid, xid) {
-  const p = P(pid), x = xid != null ? P(xid) : null, a = p.team, A = S.teams[a], B = S.teams[tid];
+function proposeTrade(pid, tid, xids, bp = [], ap = []) {
+  const p = P(pid), a = p.team, A = S.teams[a], B = S.teams[tid];
+  const xs = (Array.isArray(xids) ? xids : xids != null ? [xids] : []).map(P).filter(Boolean), x = xs[0] || null;
   const why = tradeBlock(p); if (why) return { msg: why, type: 'warn' };
-  if (x && x.team !== tid) return { msg: 'Quel giocatore non è più lì.', type: 'warn' };
-  if (!tradeLegal(p, x, tid)) return { msg: 'Gli stipendi non tornano: con il tetto salariale questo scambio non si può fare.', type: 'warn' };
+  if (xs.some(y => y.team !== tid)) return { msg: 'Uno di quei giocatori non è più lì.', type: 'warn' };
+  if (bp.some(k => pickOwner(...Object.values(pickParse(k))) !== tid) || ap.some(k => pickOwner(...Object.values(pickParse(k))) !== a)) return { msg: 'Una di quelle scelte non è più loro.', type: 'warn' };
+  if (!tradeLegalPkg(p, xs, tid)) return { msg: 'Gli stipendi non tornano: con il tetto salariale questo scambio non si può fare.', type: 'warn' };
   p.lastRec = S.turn;
-  const o = tradeOdds(p, x, tid);
+  const o = tradeOddsPkg(p, xs, tid, bp, ap);
   if (!chance(o.pB)) { changeTeamRel(tid, -3); return { msg: `I ${B.name} hanno detto di no: ${x ? 'non vogliono rinunciare a ' + x.name : 'non sono interessati'}. Il rapporto con loro cala un po'.`, type: 'bad' }; }
   if (!chance(o.pA)) { changeTeamRel(a, -2); return { msg: `I ${B.name} erano d'accordo, ma i ${A.name} hanno bloccato tutto: non vogliono perdere ${p.name}. Il rapporto con loro cala un po'.`, type: 'bad' }; }
   // si fa: prima la foto della situazione, per giudicare lo scambio più avanti
@@ -1539,11 +1625,12 @@ function proposeTrade(pid, tid, xid) {
   (S.trades = S.trades || []).push({ season: S.season, pid, xid: x ? x.id : null, a, b: tid, wk: 0,
     rec: { a: [A.w, A.l], b: [B.w, B.l] }, sp: snap(p), sx: snap(x) });
   const fit = teamFit(p, tid, p.salary)[0];
-  p.team = tid; if (x) x.team = a;
+  p.team = tid; for (const y of xs) { y.team = a; y.tradeDone = S.season; }
+  S.picks = S.picks || {}; for (const k of bp) S.picks[k] = a; for (const k of ap) S.picks[k] = tid;
   p.tradeDone = S.season; p.tradeReq = null; S.tradeV = (S.tradeV || 0) + 1;
   p.morale = clamp(p.morale + 3 + Math.round(fit * 5), 0, 100);
   changeTeamRel(tid, 2); changeTeamRel(a, 1);
-  addNews(`🔁 Scambio firmato grazie a te: <b>${esc(p.name)}</b> passa ai ${esc(B.name)}${x ? `, ${esc(x.name)} fa il viaggio opposto` : ''}. Tra qualche settimana le squadre tireranno le somme.`, 'good');
+  addNews(`🔁 Scambio firmato grazie a te: <b>${esc(p.name)}</b> passa ai ${esc(B.name)}${xs.length ? `, ${xs.map(y => esc(y.name)).join(' e ')} fa${xs.length > 1 ? 'nno' : ''} il viaggio opposto` : ''}${bp.length + ap.length ? `, con ${[...bp, ...ap].map(k => pickLabel(k).split(' ·')[0]).join(', ')}` : ''}. Tra qualche settimana le squadre tireranno le somme.`, 'good');
   return { msg: `${p.name} ora gioca nei ${B.name}: ${roleTxt(p, tid)}.`, type: 'good' };
 }
 // dopo qualche settimana le squadre giudicano: chi ci ha guadagnato ti premia, chi ci ha perso se lo ricorda
@@ -2220,6 +2307,7 @@ function advance() {
 
   if (S.phase === 'fa') {
     aiFreeAgency(0.35);
+    aiTradeWeek();
     if (S.week >= FA_WEEKS) {
       const expired = S.offers.filter(o => !o.ext).length;
       S.offers = S.offers.filter(o => o.ext);
@@ -2248,6 +2336,7 @@ function advance() {
     if (S.week === 10) allStar();
     if (S.week === 12) extensionOffers();
     tradeWeek();
+    aiTradeWeek();
     if (S.week === TRADE_DEADLINE) addNews('⏰ Chiude il mercato degli scambi: fino all\'estate le rose restano queste.');
     if (chance(0.25)) randomLeagueNews();
     if (S.week >= REG_WEEKS) { tradeWeek(true); recSeason(); checkPromises(); S.phase = 'po'; S.week = 1; poInit(); addNews('🏆 Stagione regolare finita: si va ai playoff! Le prime sei di ogni conference sono dentro, dalla settima alla decima passano dal play-in.', 'gold'); }
@@ -2654,8 +2743,9 @@ function runDraft() {
   const mine = [];
   const picks = []; // per la schermata della serata del Draft
   for (let round = 1; round <= 2; round++) {
-    for (const tid of draftOrder) {
+    for (const orig of draftOrder) {
       if (!avail.length) break;
+      const tid = pickOwner(S.season, round, orig); // chi possiede la scelta, anche se è di un'altra squadra
       // una squadra mantiene la promessa se il ragazzo non è troppo indietro nella sua lista
       const pi = avail.findIndex(x => x.promise === tid);
       // ogni squadra ha la sua lista: guarda i migliori rimasti, il ruolo che le manca e il proprio gusto
@@ -2670,7 +2760,7 @@ function runDraft() {
       n++;
       if (pi >= 0 && pi <= 14 && isClient(p)) changeTeamRel(tid, 3);
       const sal = round === 1 ? r1(Math.max(2.2, 11 - (n - 1) * 0.3)) : MIN_SAL;
-      picks.push({ n, round, tid, pid: p.id, name: p.name, pos: p.pos, school: p.school, nat: p.nat, mine: isClient(p), proj: p.projWas || null, sal, promised: pi >= 0 && pi <= 14 && p.promise === tid });
+      picks.push({ n, round, tid, via: tid !== orig ? orig : null, pid: p.id, name: p.name, pos: p.pos, school: p.school, nat: p.nat, mine: isClient(p), proj: p.projWas || null, sal, promised: pi >= 0 && pi <= 14 && p.promise === tid });
       p.school = null; p.team = tid; p.salary = sal; p.years = round === 1 ? 4 : 2; p.rookieSeason = S.season + 1;
       p.draftPick = n; p.promise = null; p.draftBoost = 0; p.draftForm = 0; p.projWas = null;
       if (isClient(p)) { mine.push(p); changeRep(round === 1 ? Math.max(0.5, (31 - n) / 5) : 0.3); p.morale = clamp(p.morale + (round === 1 ? 15 : 0), 0, 100); }
@@ -2877,6 +2967,7 @@ function offseason() {
   S.offers = [];
   S.talks = {};
   S.season++;
+  prunePicks();
   S.seasonIncome = 0; S.seasonExpense = 0;
   genDraftClass();
   academyClass();
@@ -3487,7 +3578,7 @@ const UI = {
     const mine = D.picks.filter(x => x.mine);
  const row = (x, i) => `<div class="dn-row tap ${x.mine ? 'mine' : ''}" onclick="UI.player(${x.pid})" role="button" style="animation-delay:${Math.min(i, 30) * 70}ms">
         <span class="dn-n">#${x.n}</span><div class="dn-info"><b>${esc(x.name)}${x.mine ? ' <span class="tag fa">tuo</span>' : ''}</b>
-        <span>${esc(S.teams[x.tid].name)} · ${x.pos} · ${esc(x.school || '')}</span></div>
+        <span>${esc(S.teams[x.tid].name)}${x.via != null ? ` (scelta dei ${esc(S.teams[x.via].name)})` : ''} · ${x.pos} · ${esc(x.school || '')}</span></div>
         ${x.proj ? `<span class="dn-proj ${x.proj - x.n >= 3 ? 'good' : x.n - x.proj >= 3 ? 'bad' : ''}">prev. #${x.proj}</span>` : ''}</div>`;
     const summary = [
       ...mine.map(x => `<div class="dn-sum good">${ic('check')}<div><b>${esc(x.name)}</b> scelto con la <b>#${x.n}</b> dai ${esc(teamName(S.teams[x.tid]))}${x.promised ? ', come promesso' : ''}.
@@ -3852,7 +3943,8 @@ const UI = {
         <span>Spazio cap <b class="${CAP - pr > 0 ? 'good' : 'muted'}">${CAP - pr > 0 ? fmtM(CAP - pr) : 'nessuno'}</b></span><span>Rapporto <b>${relLabel(teamRel(tid))}</b></span>${stake ? `<span>Tua quota <b class="gold">${stake}%</b></span>` : ''}</div>
       <p class="small">Cercano: ${needChips(tid)}</p>
       ${groups.map(([pos, ps]) => ps.length ? `<div class="tm-pos">${POS_NAME[pos][0].toUpperCase() + POS_NAME[pos].slice(1)}</div>${ps.map(row).join('')}` : '').join('')}
-      ${deep.length ? `<div class="tm-pos">Fondo panchina</div>${deep.map(row).join('')}` : ''}`);
+      ${deep.length ? `<div class="tm-pos">Fondo panchina</div>${deep.map(row).join('')}` : ''}
+      <div class="tm-pos">Scelte al Draft</div><div class="pks">${teamPicks(tid).map(k => `<span class="pk">${pickLabel(k)}</span>`).join('') || '<small class="muted">Le hanno cedute tutte.</small>'}</div>`);
   },
   // in Home durante i playoff: a che punto sono le squadre dei tuoi clienti
   poHomeCard() {
@@ -4332,24 +4424,42 @@ Object.assign(UI, {
           <span class="rec-c ${c > .5 ? 'good' : c > .25 ? 'warn' : 'bad'}">${c ? Math.round(c * 100) + '%' : '-'}</span>
           <button class="btn sm primary" onclick="UI.tradeModal(${pid}, ${t.id})" ${why || !c ? 'disabled' : ''}>Scegli</button></div>`).join('')}</div>`);
     }
-    const t = S.teams[tid], fit = teamFit(p, tid, p.salary), cands = tradeCands(p, tid);
-    const A = teamOf(p);
+    // si compone lo scambio: fino a 3 giocatori loro, le loro scelte al Draft, e le scelte della squadra del tuo cliente
+    const t = S.teams[tid], A = teamOf(p), fit = teamFit(p, tid, p.salary);
+    const k = this.trd && this.trd.pid === pid && this.trd.tid === tid ? this.trd : (this.trd = { pid, tid, xs: [], bp: [], ap: [] });
+    k.xs = k.xs.filter(id => P(id) && P(id).team === tid); k.bp = k.bp.filter(x => teamPicks(tid).includes(x)); k.ap = k.ap.filter(x => teamPicks(A.id).includes(x));
+    const xs = k.xs.map(P), legal = tradeLegalPkg(p, xs, tid), o = tradeOddsPkg(p, xs, tid, k.bp, k.ap);
+    const roster = rosterOf(tid).filter(x => !isClient(x) && !x.injury).sort((u, v) => v.ovr - u.ovr);
+    const chip = (key, side, on) => `<button class="pk ${on ? 'on' : ''}" onclick="UI.trdToggle('${side}', '${key}')">${pickLabel(key)}</button>`;
+    const inSal = xs.reduce((s2, x) => s2 + x.salary, 0);
     this.openModal(`${head}
       <p class="small"><b>${esc(teamName(t))}</b> · cercano: ${needChips(tid, p.pos)}</p>
-      <p class="small">Da loro sarebbe <b>${roleTxt(p, tid)}</b>. ${prefOf(p) === 'minuti' ? `Lui vuole giocare tanto, e ${fit[0] > 0.2 ? 'qui lo farebbe' : fit[0] < -0.2 ? 'qui giocherebbe poco' : 'qui avrebbe il suo spazio'}` : `A lui ${fit[0] > 0.2 ? 'piace' : fit[0] < -0.2 ? 'non piace' : 'va bene'}: ${esc(fit[1])}`}.</p>
-      <p class="small muted">Scegli chi chiedere in cambio. I ${esc(A.name)} cercano: ${needChips(A.id)}</p>
+      <p class="small">Da loro sarebbe <b>${roleTxt(p, tid)}</b>. ${prefOf(p) === 'minuti' ? `Lui vuole giocare tanto, e ${fit[0] > 0.2 ? 'qui lo farebbe' : fit[0] < -0.2 ? 'qui giocherebbe poco' : 'qui avrebbe il suo spazio'}` : `A lui ${fit[0] > 0.2 ? 'piace l\'idea' : fit[0] < -0.2 ? 'non piace molto' : 'va bene'} (${esc(fit[1])})`}.</p>
       ${why ? `<p class="warn">${esc(why)}</p>` : ''}
-      <div class="tr-list">${cands.length ? cands.map(({ x, c, pA, pB }) => `<div class="rec tr-c">
-        ${x ? avatarSVG(x, 36) : `<span class="tr-none">${ic('swap')}</span>`}
-        <span class="rec-t">${x ? `<b>${esc(x.name)}</b><small>${POS_NAME[x.pos]} · ${x.age} anni · OVR ${x.ovr} · ${fmtM(x.salary)} (${x.years}a)</small><small>Ai ${esc(A.name)} sarebbe: ${roleLabel(depthChart(A.id, true, x).get(x.id), x)}</small>`
-          : `<b>Nessuno in cambio</b><small>Hanno spazio salariale per prenderlo e basta</small>`}
-          <small>Sì dei ${esc(t.abbr)} ${Math.round(pB * 100)}% · sì dei ${esc(A.abbr)} ${Math.round(pA * 100)}%</small></span>
-        <span class="rec-c ${c > .5 ? 'good' : c > .25 ? 'warn' : 'bad'}">${Math.round(c * 100)}%</span>
-        <button class="btn sm primary" onclick="UI.doTrade(${pid}, ${tid}, ${x ? x.id : 'null'})" ${why ? 'disabled' : ''}>Proponi</button></div>`).join('')
-        : '<p class="muted small">Con gli stipendi che hanno, nessuno scambio è possibile.</p>'}</div>
-      <div class="actions"><button class="btn" onclick="UI.tradeModal(${pid})">‹ Altre squadre</button></div>`);
+      <b class="sv-h">Chi ti danno in cambio <small class="muted">(fino a 3)</small></b>
+      <div class="sv-list">${roster.map(x => `<label class="sv-pick"><input type="checkbox" ${k.xs.includes(x.id) ? 'checked' : ''} onchange="UI.trdToggle('x', ${x.id}, this)">
+        <span class="sv-t"><b>${esc(x.name)} <span class="ovb t-${ovrTier(x)}">${x.ovr}</span></b><small>${POS_NAME[x.pos]} · ${x.age} anni · ${fmtM(x.salary)} (${x.years}a) · ai ${esc(A.name)} sarebbe ${roleLabel(depthChart(A.id, true, x).get(x.id), x)}</small></span></label>`).join('')}</div>
+      <b class="sv-h">Le loro scelte al Draft</b>
+      <div class="pks">${teamPicks(tid).map(x => chip(x, 'bp', k.bp.includes(x))).join('') || '<small class="muted">Non hanno scelte da cedere.</small>'}</div>
+      <b class="sv-h">Scelte dei ${esc(A.name)} da aggiungere</b>
+      <div class="pks">${teamPicks(A.id).map(x => chip(x, 'ap', k.ap.includes(x))).join('') || '<small class="muted">Non hanno scelte da cedere.</small>'}</div>
+      <div class="tr-sum">
+        <span>Stipendi: parte ${fmtM(p.salary)}, arriva ${fmtM(inSal)} · ${legal ? '<b class="good">si può fare</b>' : '<b class="bad">il tetto salariale non lo permette</b>'}</span>
+        <span>Sì dei ${esc(t.abbr)} <b>${Math.round(o.pB * 100)}%</b> · sì dei ${esc(A.abbr)} <b>${Math.round(o.pA * 100)}%</b></span>
+        <span class="tk-odds"><span>Probabilità che si faccia</span><b class="${o.c > .5 ? 'good' : o.c > .25 ? 'warn' : 'bad'}">${legal ? Math.round(o.c * 100) + '%' : '-'}</b></span>
+      </div>
+      <div class="actions sv-go"><button class="btn primary" onclick="UI.doTrade(${pid}, ${tid})" ${why || !legal ? 'disabled' : ''}>Proponi lo scambio</button><button class="btn" onclick="UI.trd=null;UI.tradeModal(${pid})">‹ Altre squadre</button></div>`);
   },
-  doTrade(pid, tid, xid) { const r = proposeTrade(pid, tid, xid); save(); this.closeModal(); this.render(); toast(r.msg, r.type, r.type === 'good' ? 'Scambio fatto!' : r.type === 'bad' ? 'Niente da fare' : undefined); },
+  trdToggle(side, key, el) {
+    const k = this.trd; if (!k) return;
+    if (side === 'x') {
+      const id = +key, i = k.xs.indexOf(id);
+      if (i >= 0) k.xs.splice(i, 1); else if (k.xs.length >= 3) { if (el) el.checked = false; return toast('Al massimo 3 giocatori in cambio.', 'info'); } else k.xs.push(id);
+    } else { const arr = k[side], i = arr.indexOf(key); if (i >= 0) arr.splice(i, 1); else arr.push(key); }
+    const sc = document.querySelector('#modal .modal-box').scrollTop;
+    this.tradeModal(k.pid, k.tid); document.querySelector('#modal .modal-box').scrollTop = sc;
+  },
+  doTrade(pid, tid, xid) { const k = this.trd && this.trd.pid === pid && this.trd.tid === tid ? this.trd : null; const r = k && xid === undefined ? proposeTrade(pid, tid, k.xs, k.bp, k.ap) : proposeTrade(pid, tid, xid); this.trd = null; save(); this.closeModal(); this.render(); toast(r.msg, r.type, r.type === 'good' ? 'Scambio fatto!' : r.type === 'bad' ? 'Niente da fare' : undefined); },
 });
 
 const Tutorial = {

@@ -1252,3 +1252,31 @@ main > p.small b, main > div > p.small b { color: inherit; }
 .sv-t { flex: 1; min-width: 0; display: grid; gap: 2px; } .sv-t small { font-size: 12.5px; color: var(--muted); }
 .sv-lv, .sv-j { font-weight: 700; } .sv-lv.good, .sv-j.good { color: var(--good); } .sv-lv.warn, .sv-j.warn { color: var(--warn); } .sv-lv.bad, .sv-j.bad { color: var(--bad); }
 .sv-go { position: sticky; bottom: 0; background: var(--panel); padding-top: 8px; }
+/* scelte al Draft negli scambi e nelle rose */
+.pks { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 8px; }
+.pk { font: inherit; font-size: 12.5px; font-weight: 600; padding: 5px 9px; border-radius: 6px; border: 1.5px solid var(--ink); background: var(--panel2); color: var(--ink); }
+button.pk.on { background: var(--acqua); font-weight: 800; }
+.tr-sum { display: grid; gap: 6px; margin: 12px 0 4px; padding: 10px; border: 2px solid var(--ink); border-radius: 6px; background: var(--panel2); font-size: 13.5px; }
+/* partita in diretta e serata del Draft: scritte leggibili sul tema album */
+.po-board { background: var(--ink) !important; border: 2px solid var(--ink) !important; box-shadow: 3px 3px 0 #000 !important; }
+.po-board, .po-board * { color: #fbecc6 !important; }
+.po-board .po-sc b { color: #ffd23f !important; text-shadow: none; font-family: var(--disp) !important; font-weight: 800; font-style: italic; font-size: 40px; }
+.po-board .po-sc small { color: var(--acqua) !important; font-family: var(--disp) !important; font-weight: 700; font-size: 14px; }
+.po-board .po-tm small { color: #d9cfee !important; }
+.po-board .po-chip { color: #fff !important; }
+.po-me, .po-me.other { background: var(--panel) !important; border: 1.5px solid var(--ink); color: var(--ink); }
+.po-me.other { background: var(--panel2) !important; }
+.po-me b, .po-me .po-stat { color: var(--ink) !important; } .po-me small, .po-me .po-stat small { color: var(--muted) !important; }
+.po-ev { background: var(--panel) !important; color: var(--ink) !important; border: 1px solid rgba(29,21,48,.25); }
+.po-ev small { color: var(--muted) !important; }
+.po-ev b, .po-ev b.tap { color: var(--ink) !important; text-decoration-color: rgba(29,21,48,.35) !important; }
+.po-ev.me { background: #ffd9cc !important; } .po-ev .me { color: #b8360f !important; }
+.po-ev.gold { background: #fff0b3 !important; color: #7a5a00 !important; }
+.po-ev.q { background: #d4f5f2 !important; color: #0c5d5a !important; }
+.dn-head { color: var(--viola) !important; font-family: var(--disp) !important; font-weight: 800; font-style: italic; font-size: 18px; text-transform: none; letter-spacing: 0; }
+.dn-row { background: var(--panel2) !important; border: 1.5px solid var(--ink); color: var(--ink); }
+.dn-row.mine { background: #ffd9cc !important; outline: 3px solid var(--accent); }
+.dn-n { color: var(--viola) !important; font-family: var(--disp) !important; font-weight: 800; font-style: italic; font-size: 20px; }
+.dn-info b { color: var(--ink); } .dn-info span, .dn-proj { color: var(--muted) !important; }
+.dn-proj.good { color: var(--good) !important; font-weight: 700; } .dn-proj.bad { color: var(--bad) !important; font-weight: 700; }
+.dn-sum { color: var(--ink); } .dn-sum small { color: var(--muted); }
