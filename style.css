@@ -1046,3 +1046,182 @@ tr.mine td { background: color-mix(in srgb, var(--accent) 10%, transparent) !imp
 .treq .ic { width: 16px; height: 16px; color: var(--bad); margin-top: 2px; }
 .treq .btn { grid-column: 1 / -1; }
 .cc-hap { gap: 8px; } .cc-hap b { font-weight: 800; }
+
+/* =====================================================================
+   Tema "album di figurine anni '90" (scelto dall'utente il 02/12/2026):
+   fondo verde acqua, fascia viola, caselle color crema con bordo d'inchiostro
+   e ombra piena, caratteri stretti e inclinati da figurina.
+   ===================================================================== */
+@font-face { font-family: 'BarlowC'; font-weight: 800; font-style: italic; font-display: swap; src: url('fonts/barlow-condensed-latin-800-italic.woff2') format('woff2'); }
+@font-face { font-family: 'BarlowC'; font-weight: 700; font-style: normal; font-display: swap; src: url('fonts/barlow-condensed-latin-700-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Barlow'; font-weight: 500; font-display: swap; src: url('fonts/barlow-latin-500-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Barlow'; font-weight: 700; font-display: swap; src: url('fonts/barlow-latin-700-normal.woff2') format('woff2'); }
+:root { --bg: #13878a; --panel: #fbecc6; --panel2: #f3dfae; --line: rgba(29,21,48,.2); --text: #1d1530; --muted: #5e4f6b; --ink: #1d1530;
+  --accent: #ff5a36; --accent2: #4b2c83; --good: #13753f; --bad: #c62828; --warn: #a8620b; --blue: #2557c7; --gold: #a87c00;
+  --viola: #4b2c83; --acqua: #2fd1c5; --crema: #fbecc6; --disp: 'BarlowC', 'Arial Narrow', system-ui, sans-serif; --r: 6px; }
+html, body { font-family: 'Barlow', system-ui, -apple-system, sans-serif; font-size: 15px; letter-spacing: 0; }
+body { background: var(--bg); color: var(--text); background-image: radial-gradient(rgba(255,255,255,.10) 1.1px, transparent 1.3px); background-size: 7px 7px; }
+body::before { background: var(--viola) !important; }
+/* testi appoggiati direttamente sul fondo verde */
+main > p, main > .small, main > .muted, main > h2, main > div > p.small, main > div > h2, main > div > p.muted { color: #fff !important; }
+main > h2:not(.pg), main > div > h2 { font-family: var(--disp); font-weight: 800; font-style: italic; font-size: 24px; text-transform: none; letter-spacing: 0; text-shadow: 2px 2px 0 var(--ink); }
+main .gold { color: #ffe08a !important; }
+/* barra in alto */
+header.top { background: var(--viola) !important; border-bottom: 5px solid var(--acqua) !important; }
+.brand, .brand span { font-family: var(--disp); font-weight: 800; font-style: italic; font-size: 24px !important; color: #fff !important; }
+.cash-pill { background: var(--acqua) !important; color: var(--ink) !important; font-family: var(--disp); font-weight: 800; font-style: italic; font-size: 18px; border-radius: 4px !important; padding: 2px 10px !important; transform: rotate(-2deg); }
+.cash-pill.bad { background: #ffb3a6 !important; }
+header.top .btn.help { color: #fff !important; }
+#t-adv { background: var(--accent) !important; color: #fff !important; border: 2px solid var(--ink) !important; border-radius: 6px !important; box-shadow: 3px 3px 0 var(--ink) !important;
+  font-family: var(--disp) !important; font-weight: 800 !important; font-style: italic; font-size: 21px !important; text-transform: uppercase !important; }
+#t-adv.blocked { background: #ffd166 !important; color: var(--ink) !important; border-color: var(--ink) !important; }
+nav.tabs button { color: rgba(255,255,255,.78) !important; font-family: var(--disp); font-weight: 700; font-size: 14px !important; text-transform: uppercase; }
+nav.tabs button.on { color: #fff !important; border-bottom: 3px solid var(--acqua) !important; }
+nav.tabs button.on .ic { color: var(--acqua) !important; }
+nav.tabs .badge { background: var(--accent) !important; color: #fff !important; border: 1.5px solid var(--ink); font-weight: 800; }
+/* titoli delle pagine */
+h2.pg { font-family: var(--disp); font-weight: 800; font-style: italic; font-size: 40px; line-height: .95; color: var(--crema) !important; text-transform: none; letter-spacing: -.01em; margin: 14px 0 4px; text-shadow: 2px 2px 0 var(--ink); }
+.pg-sub { color: #e6fbf8; font-size: 15px; margin: 0 0 14px; font-weight: 500; }
+.pg-sub b { color: #fff; }
+h3 { font-family: var(--disp); font-weight: 800; font-style: italic; font-size: 20px; letter-spacing: 0; }
+/* pulsanti */
+.btn { background: var(--panel); color: var(--ink); border: 2px solid var(--ink) !important; border-radius: 6px; box-shadow: 2px 2px 0 var(--ink) !important; font-weight: 700; }
+.btn.sm:not(.primary) { background: var(--panel); }
+.btn.primary, .btn.primary:hover { background: var(--accent) !important; color: #fff !important; }
+.btn:disabled { opacity: .5; box-shadow: none !important; }
+.btn.bad { color: var(--bad) !important; }
+.add-row { background: var(--panel) !important; color: var(--ink) !important; border: 2px solid var(--ink) !important; }
+.seg { background: var(--panel); border: 2px solid var(--ink); border-radius: 6px; }
+.seg button { color: var(--ink); font-family: var(--disp); font-weight: 700; font-size: 16px; }
+.seg button.on { background: var(--acqua) !important; color: var(--ink) !important; }
+.pv-back { display: inline-flex; align-items: center; gap: 6px; background: var(--panel); color: var(--ink); border: 2px solid var(--ink); border-radius: 6px; padding: 7px 12px;
+  font-family: var(--disp); font-weight: 700; font-size: 16px; text-transform: uppercase; box-shadow: 2px 2px 0 var(--ink); margin: 6px 0 8px; }
+.pv-chips { display: flex; gap: 6px; flex-wrap: wrap; margin: 0 0 10px; }
+.pv-chips button { border: 2px solid var(--ink); background: var(--panel); color: var(--ink); border-radius: 4px; padding: 4px 11px; font-family: var(--disp); font-weight: 700; font-size: 16px; }
+.pv-chips button.on { background: var(--acqua); }
+.filters { margin: 0 0 14px; }
+.filters input, .filters select, select, input[type=search], input:not([type]) { background: var(--panel); color: var(--ink); border: 2px solid var(--ink) !important; border-radius: 6px; }
+/* riquadri e schede: carta crema con bordo d'inchiostro e ombra piena */
+.box, .card, .chip, .tile, .ev, .tbl-wrap, .hero, .po-banner, .debt-box, .note { background: var(--panel) !important; color: var(--ink) !important; border: 2px solid var(--ink) !important;
+  border-radius: 6px !important; box-shadow: 4px 4px 0 var(--ink) !important; }
+.box .ev, .box .ev.calm { box-shadow: none !important; border-width: 1.5px !important; background: var(--panel2) !important; }
+.box-h h2, .card h2 { color: var(--ink) !important; font-family: var(--disp); font-weight: 800; font-style: italic; font-size: 22px; text-transform: none; letter-spacing: 0; text-shadow: none; }
+.box-h a, .go, .help-link { color: var(--viola) !important; font-weight: 700; }
+.chip small, .chip .muted { color: var(--muted) !important; }
+.chip b { font-family: var(--disp); font-weight: 800; font-style: italic; font-size: 24px; }
+.ev p { color: var(--muted) !important; }
+.choices button { background: var(--panel) !important; border: 2px solid var(--ink) !important; border-radius: 6px !important; color: var(--ink) !important; }
+.row, .pl { border-bottom-color: var(--line) !important; color: var(--ink) !important; }
+.tile-ic { background: var(--viola) !important; color: #fff !important; border: 2px solid var(--ink); border-radius: 50% !important; }
+.tile-t b { font-family: var(--disp); font-weight: 800; font-style: italic; font-size: 18px; }
+.muted, small { color: var(--muted); }
+.pill.warn { background: #ffd166; color: var(--ink); border: 1.5px solid var(--ink); }
+/* tabelle */
+th { color: var(--muted) !important; }
+td, th { border-color: var(--line) !important; }
+tr.mine td { background: rgba(47,209,197,.25) !important; }
+.tlink, .pname { color: var(--ink) !important; font-weight: 700; }
+/* finestre */
+.modal { background: rgba(29,21,48,.55) !important; }
+.modal-box { background: var(--panel) !important; color: var(--ink) !important; border: 2px solid var(--ink) !important; border-radius: 8px !important; box-shadow: 5px 5px 0 var(--ink) !important; }
+.modal-x { color: var(--ink) !important; }
+.modal-box .rows, .happy, .cc-info, .statbox span, .intel-box li, .mk-bond, .lux, .tk-ask { background: var(--panel2) !important; color: var(--ink); }
+.toast, .toast.arc { background: var(--panel) !important; color: var(--ink) !important; border: 2px solid var(--ink) !important; box-shadow: 4px 4px 0 var(--ink) !important; border-radius: 6px !important; }
+.toast.arc b { color: var(--ink) !important; }
+/* "Cosa fare ora" */
+.next-move { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; margin: 14px 0 4px; padding: 12px; background: var(--acqua); color: var(--ink);
+  border: 2px solid var(--ink); border-radius: 6px; box-shadow: 4px 4px 0 var(--ink); font: inherit; }
+.next-move .nm-ic { width: 44px; height: 44px; flex: none; border-radius: 50%; background: var(--accent); color: #fff; border: 2px solid var(--ink); display: grid; place-items: center; }
+.next-move .nm-ic .ic { width: 22px; height: 22px; }
+.next-move .nm-t { flex: 1; min-width: 0; display: grid; gap: 1px; }
+.next-move small { font-family: var(--disp); font-weight: 700; text-transform: uppercase; font-size: 13px; color: var(--viola); }
+.next-move b { font-family: var(--disp); font-weight: 800; font-style: italic; font-size: 21px; line-height: 1.05; }
+.next-move .nm-t > span { font-size: 13.5px; }
+.next-move .go { color: var(--ink) !important; font-size: 24px; }
+/* caselle */
+.al-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; margin-bottom: 18px; }
+.al-tile { position: relative; overflow: hidden; display: flex; flex-direction: column; align-items: flex-start; text-align: left; min-width: 0; min-height: 150px; padding: 0 0 12px;
+  background: var(--panel); border: 2px solid var(--ink); border-radius: 6px; box-shadow: 4px 4px 0 var(--ink); color: var(--ink); font: inherit; }
+.al-tile:active { transform: translate(2px, 2px); box-shadow: 2px 2px 0 var(--ink); }
+.al-tile .band { align-self: stretch; height: 46px; background: var(--c); position: relative; background-image: repeating-linear-gradient(-55deg, rgba(255,255,255,.16) 0 6px, transparent 6px 14px); border-bottom: 2px solid var(--ink); }
+.al-tile .band .ic { position: absolute; left: 12px; bottom: -18px; width: 40px; height: 40px; padding: 8px; background: var(--panel); border: 2px solid var(--ink); border-radius: 50%; color: var(--ink); }
+.al-tile .n { position: absolute; right: 10px; top: 4px; font-family: var(--disp); font-weight: 800; font-style: italic; font-size: 34px; color: #fff; text-shadow: 2px 2px 0 var(--ink); line-height: 1.1; }
+.al-tile b { font-family: var(--disp); font-weight: 800; font-style: italic; font-size: 22px; line-height: 1; margin: 26px 12px 4px; }
+.al-tile small { color: var(--muted); font-size: 13.5px; line-height: 1.25; margin: 0 12px; }
+.al-tile.wide { grid-column: 1 / -1; flex-direction: row; align-items: center; min-height: 0; padding: 10px 12px; gap: 12px; }
+.al-tile.wide > .ic { width: 40px; height: 40px; padding: 8px; border: 2px solid var(--ink); border-radius: 50%; background: var(--c); color: #fff; flex: none; }
+.al-tile.wide .wt { flex: 1; min-width: 0; display: grid; } .al-tile.wide b { margin: 0; font-size: 20px; } .al-tile.wide small { margin: 2px 0 0; }
+.al-tile.wide .wn { font-family: var(--disp); font-weight: 800; font-style: italic; font-size: 28px; }
+.al-pip { position: absolute; top: 9px; left: 62px; min-width: 26px; height: 26px; padding: 0 5px; border-radius: 13px; background: var(--accent); color: #fff; border: 2px solid var(--ink);
+  font-family: var(--disp); font-weight: 800; font-size: 15px; display: grid; place-items: center; }
+.al-tile.wide .al-pip { position: static; }
+/* figurine: bordo della squadra, interno secondo la valutazione */
+.al-cards { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px 12px; }
+.fg { position: relative; padding: 5px; border-radius: 8px; background: var(--t1); border: 2px solid var(--ink); box-shadow: 3px 3px 0 var(--ink); color: var(--ink); font: inherit; text-align: left; min-width: 0; }
+.fg:active { transform: translate(2px, 2px); box-shadow: 1px 1px 0 var(--ink); }
+.fg .in { display: block; border: 3px solid var(--t2); border-radius: 4px; background: var(--tl); overflow: hidden; }
+.fg .ph { position: relative; height: 112px; display: grid; place-items: end center; background-image: repeating-linear-gradient(-55deg, rgba(255,255,255,.14) 0 5px, transparent 5px 12px), var(--tg); }
+.fg .ph svg { width: 92px; height: 92px; display: block; position: relative; z-index: 1; }
+.fg .pos { position: absolute; left: 6px; top: 6px; z-index: 2; width: 30px; height: 30px; border-radius: 50%; background: #fff; border: 2px solid var(--ink); display: grid; place-items: center; font-family: var(--disp); font-weight: 800; font-size: 14px; }
+.fg .dv { position: absolute; left: 6px; bottom: 6px; z-index: 2; font-family: var(--disp); font-weight: 800; font-size: 14px; padding: 0 5px; border-radius: 4px; border: 1.5px solid var(--ink); background: #fff; }
+.fg .dv.up { color: var(--good); } .fg .dv.down { color: var(--bad); }
+.fg .nm { display: block; background: var(--ink); color: #fff; font-family: var(--disp); font-weight: 800; font-style: italic; font-size: 18px; line-height: 1.05; padding: 5px 7px 4px; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fg .row { display: flex !important; align-items: flex-end; justify-content: space-between; padding: 6px 7px 3px; gap: 4px; border: 0 !important; }
+.fg .tm { font-size: 12px; color: #4a4438; line-height: 1.2; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fg .pt { display: grid; text-align: center; } .fg .pt small { font-size: 10px; color: #4a4438; font-weight: 700; } .fg .pt b { font-family: var(--disp); font-weight: 800; font-style: italic; font-size: 20px; line-height: 1; }
+.fg .ag { display: block; font-size: 12px; padding: 0 7px 7px; color: var(--good); font-weight: 700; } .fg .ag.riv { color: #4a4438; font-weight: 500; }
+.fg .ag.mood-good { color: var(--good); } .fg .ag.mood-warn { color: var(--warn); } .fg .ag.mood-bad { color: var(--bad); }
+.fg .bond { display: block; height: 5px; margin: 0 7px 6px; border-radius: 3px; background: rgba(29,21,48,.15); overflow: hidden; } .fg .bond i { display: block; height: 100%; background: var(--accent); }
+.fg .tg { display: flex; flex-wrap: wrap; gap: 4px; padding: 0 6px 7px; } .fg .tg i { font-style: normal; font-size: 11px; font-weight: 700; padding: 1px 6px; border-radius: 4px; background: rgba(29,21,48,.1); }
+.fg .tg i.bad { background: #ffd2cc; color: #9b1c1c; } .fg .tg i.hot { background: #ffd166; }
+.bo { position: absolute; right: 5px; top: 5px; z-index: 2; width: 46px; height: 46px; border-radius: 50%; border: 2px solid var(--ink); display: grid; place-items: center; background: var(--tg);
+  font-family: var(--disp); font-weight: 800; font-style: italic; font-size: 23px; color: var(--tn); -webkit-text-stroke: .6px var(--ink); box-shadow: inset 0 0 0 3px rgba(255,255,255,.5), inset -3px -4px 0 rgba(0,0,0,.18); }
+.fg.t-bronzo { --tg: linear-gradient(135deg, #f0bd8a, #a35b22 60%, #6e3610); --tl: #f6e5d4; --tn: #fff2e4; }
+.fg.t-argento { --tg: linear-gradient(135deg, #ffffff, #b9c2ca 55%, #7d8791); --tl: #eef0f2; --tn: #fff; }
+.fg.t-oro { --tg: linear-gradient(135deg, #fff3a8, #f2c230 50%, #b07a00); --tl: #fff3cf; --tn: #fff8d6; }
+.fg.t-smeraldo { --tg: linear-gradient(135deg, #9af5c8, #18a86a 55%, #075a33); --tl: #daf5e7; --tn: #eafff4; }
+.fg.t-rubino { --tg: linear-gradient(135deg, #ffb0bf, #d81e45 55%, #7c0620); --tl: #fbdfe5; --tn: #fff0f3; }
+.fg.t-diamante { --tg: linear-gradient(135deg, #ffffff, #9fe3ff 40%, #6fb5ff 70%, #c7b5ff); --tl: #e5f6ff; --tn: #fff; }
+.fg.t-opale { --tg: conic-gradient(from 40deg at 40% 40%, #ff9ad5, #ffe28a, #9cffc7, #8fd3ff, #c6a2ff, #ff9ad5); --tl: linear-gradient(90deg, #ffe9f4, #fff8de, #e6fff2, #e4f4ff, #f1e8ff); --tn: #fff; }
+.fg.t-cov { --tg: repeating-linear-gradient(45deg, #d9d4c6 0 6px, #c7c1b0 6px 12px); --tl: #ebe7dc; --tn: #5e5a50; }
+.fg.t-cov .bo { -webkit-text-stroke: 0; font-size: 19px; }
+.fg.t-smeraldo .ph::after, .fg.t-rubino .ph::after, .fg.t-diamante .ph::after, .fg.t-opale .ph::after { content: ''; position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(115deg, transparent 30%, rgba(255,255,255,.6) 45%, transparent 60%); }
+@media (max-width: 359px) { .al-tile b { font-size: 19px; } .al-tile .n { font-size: 28px; } .fg .nm { font-size: 15px; } .fg .ph { height: 96px; } .fg .ph svg { width: 80px; height: 80px; } .bo { width: 38px; height: 38px; font-size: 19px; } h2.pg { font-size: 34px; } }
+html { background: var(--bg); }
+header.top .btn.help { background: none !important; border: 0 !important; box-shadow: none !important; }
+.hero-txt h1, .hero-txt p { color: #fff !important; text-shadow: 2px 2px 0 var(--ink); }
+.hero-txt h1 { font-family: var(--disp); font-weight: 800; font-style: italic; }
+.hero-tag { background: var(--panel) !important; color: var(--ink) !important; border: 2px solid var(--ink) !important; font-weight: 700; }
+/* spiegazioni appoggiate sul fondo: dentro un foglietto, così si leggono bene */
+main > p.small, main > p.muted, main > div > p.small, main > div > p.muted { background: var(--panel); color: var(--ink) !important; border: 2px solid var(--ink); border-radius: 6px;
+  padding: 9px 12px; box-shadow: 3px 3px 0 var(--ink); text-shadow: none; }
+main > p.small b, main > div > p.small b { color: inherit; }
+.tag { background: var(--panel2); color: var(--ink) !important; border: 1.5px solid var(--ink) !important; font-weight: 700; }
+.tag.inj { background: #ffd2cc; } .tag.fa { background: #c9f2d9; } .tag.intel { background: #e5d8ff; } .tag.hot { background: #ffd166; }
+.ovr, .pl-name .ov { background: var(--panel2) !important; color: var(--ink) !important; border: 2px solid var(--ink) !important; font-family: var(--disp); font-weight: 800; font-style: italic; }
+/* playoff e risultati: notte al palazzetto in viola, schede color crema */
+#poview { background: #2b1858 !important; background-image: radial-gradient(rgba(255,255,255,.07) 1.1px, transparent 1.3px) !important; background-size: 7px 7px !important; }
+.po-title { font-family: var(--disp) !important; font-weight: 800 !important; font-style: italic; font-size: 30px !important; color: var(--crema) !important; text-shadow: 2px 2px 0 var(--ink) !important; text-transform: none !important; }
+#poview .po-head p, #poview .po-head small, .po-ch, .po-legend, .po-legend * { color: #e6dcff !important; }
+.po-ch { font-family: var(--disp) !important; font-weight: 700; font-size: 15px !important; }
+.po-game, .po-s, .po-res, .po-note, .po-champ, .po-board { background: var(--panel) !important; color: var(--ink) !important; border: 2px solid var(--ink) !important; box-shadow: 3px 3px 0 var(--ink); }
+.po-gm, .po-stat, .po-note, .po-res small, .po-s small { color: var(--muted) !important; }
+.po-skip { color: #fff !important; background: none !important; border: 0 !important; box-shadow: none !important; }
+.po-me { background: rgba(255,90,54,.15) !important; }
+.po-t.lose, .po-t .ls { opacity: .55; }
+#poview .modal-x, #poview .po-x { color: #fff !important; }
+.po-board, .po-board * { color: var(--ink); }
+/* risultati della settimana e serata del Draft */
+#weekres { background: rgba(29,21,48,.6) !important; }
+.wr-panel { background: var(--panel) !important; color: var(--ink); border: 2px solid var(--ink) !important; box-shadow: 5px 5px 0 var(--ink) !important; }
+.wr-title { font-family: var(--disp) !important; font-weight: 800; font-style: italic; font-size: 28px !important; color: var(--viola) !important; text-shadow: none !important; text-transform: none !important; letter-spacing: 0 !important; }
+.wr-row { background: var(--panel2) !important; border: 1.5px solid var(--ink) !important; color: var(--ink); }
+.wr-row.top { background: #fff3c4 !important; }
+.wr-info b, .wr-info .wr-line { color: var(--ink) !important; } .wr-info span { color: var(--muted) !important; }
+.wr-top { background: #ffd166 !important; border: 2px solid var(--ink) !important; color: var(--ink); animation: none; }
+.wr-go { font-family: var(--disp) !important; font-weight: 800 !important; font-style: italic; font-size: 20px; box-shadow: 3px 3px 0 var(--ink) !important; }
+#weekres a, #weekres .link { color: var(--viola) !important; }
+.po-champ h2, .po-champ b:not(.tap) { font-family: var(--disp) !important; font-weight: 800; font-style: italic; color: var(--ink) !important; text-shadow: none !important; font-size: 34px; }
+#poview .btn.help { background: var(--panel) !important; color: var(--ink) !important; border: 2px solid var(--ink) !important; border-radius: 50% !important; box-shadow: 2px 2px 0 var(--ink) !important; }
+.wr-panel button:not(.btn), .wr-panel a { color: var(--viola) !important; }

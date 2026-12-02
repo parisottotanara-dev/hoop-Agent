@@ -141,6 +141,9 @@ function shownPot(p) {
   return clamp(Math.round(p.pot + p.noise * scoutSD() * k), shownOvr(p), 99);
 }
 const exact = p => isClient(p) || p.scouted || !p.school;
+// rarità della figurina secondo la valutazione
+const RARITY = [[94, 'opale'], [89, 'diamante'], [84, 'rubino'], [78, 'smeraldo'], [70, 'oro'], [60, 'argento'], [0, 'bronzo']];
+const rarity = o => RARITY.find(([m]) => o >= m)[1];
 // valore come lo percepisci tu (per i prospetti si basa sulle stime dello scout)
 const shownValue = p => exact(p) ? marketValue(p) : marketValue({ ...p, ovr: shownOvr(p), pot: shownPot(p) });
 
@@ -2948,13 +2951,13 @@ const UI = {
           <button class="btn primary big ${inbox ? 'blocked' : ''}" id="t-adv" onclick="advance()" ${S.over ? 'disabled' : ''}>${inbox ? `Decidi ${inbox === 1 ? 'l\'imprevisto' : 'gli ' + inbox + ' imprevisti'}` : advLabel}</button>
         </div>
         <nav class="tabs">
-          ${[['home', 'Home', inbox, 'home'], ['clients', 'Clienti', nOffers, 'users'], ['market', 'Mercato', 0, 'search'], ['league', 'Lega', 0, 'trophy'], ['staff', 'Staff', 0, 'building']]
+          ${[['home', 'Home', inbox, 'home'], ['clients', 'Clienti', nOffers, 'users'], ['market', 'Mercato', Object.values(S.players).filter(p => p.school && (p.bond || 0) >= 30 && p.rivalDeadline != null && !p.agency && !isClient(p)).length, 'search'], ['league', 'Lega', 0, 'trophy'], ['staff', 'Staff', 0, 'building']]
             .map(([k, l, b, i]) => `<button id="tab-${k}" class="${this.tab === k ? 'on' : ''}" onclick="UI.go('${k}')">${ic(i)}<span>${l}</span>${b ? `<span class="badge">${b}</span>` : ''}</button>`).join('')}
         </nav>
       </header>
       <main>${this['v_' + this.tab]()}</main>`);
   },
-  go(t) { hideToast(); this.tab = t; this.render(); window.scrollTo(0, 0); },
+  go(t) { hideToast(); this.tab = t; this.sub[t] = null; this.render(); window.scrollTo(0, 0); },
   setGames(on) { S.showGames = on; save(); toast(on ? 'Dopo ogni settimana vedrai i risultati delle partite.' : 'I risultati delle partite non verranno più mostrati.', 'info', on ? 'Risultati accesi' : 'Risultati spenti'); },
   focusEvents(blocked) {
     this.closeModal();
@@ -3046,6 +3049,7 @@ const UI = {
       ${S.cash < 0 ? `<div class="debt-box">${ic('alert')}<div><b>Sei in rosso di ${fmt$(-S.cash)}</b>
         <span>${S.debtWeeks ? `Hai ${4 - S.debtWeeks} settiman${4 - S.debtWeeks > 1 ? 'e' : 'a'} per rientrare, poi ti ritirano la licenza.` : 'Se resti in rosso per 4 settimane ti ritirano la licenza.'}</span>
         ${S.loan ? `<span>Hai già un prestito in corso: la banca non ti dà altro.</span>` : `<button class="btn primary sm" onclick="UI.loanModal()">Chiedi un prestito</button>`}</div></div>` : ''}
+      ${this.nextMove()}
       <div id="t-ev">
       ${poOn() ? this.poHomeCard() : ''}
       <section class="box"><div class="box-h"><h2>Questa settimana</h2>${S.inbox.length ? `<span class="pill warn">${S.inbox.length} da decidere</span>` : ''}</div>
@@ -3138,13 +3142,106 @@ const UI = {
   },
 
   /* ---------- Clienti ---------- */
+  /* ---------- Caselle e figurine (stile album) ---------- */
+  // Ogni scheda mostra prima poche caselle per tema; toccandone una si apre la sua schermata (UI.sub[scheda]).
+  sub: {},
+  open(tab, k) { this.sub[tab] = k; this.render(); window.scrollTo(0, 0); },
+  casella(o) {
+    return `<button class="al-tile${o.wide ? ' wide' : ''}" ${o.id ? `id="${o.id}"` : ''} style="--c:${o.c}" onclick="${o.on}">${o.wide ? ic(o.ic)
+      : `<span class="band">${ic(o.ic)}${o.n != null ? `<span class="n">${o.n}</span>` : ''}</span>`}${o.wide ? `<span class="wt"><b>${o.t}</b><small>${o.s}</small></span>${o.n != null ? `<span class="wn">${o.n}</span>` : ''}`
+      : `<b>${o.t}</b><small>${o.s}</small>`}${o.pip ? `<span class="al-pip">${o.pip}</span>` : ''}</button>`;
+  },
+  caselle(list) {
+    const l = list.filter(Boolean);
+    return `<div class="al-grid">${l.map((o, i) => this.casella(i === l.length - 1 && l.filter(x => !x.wide).length % 2 && !o.wide ? { ...o, wide: true } : o)).join('')}</div>`;
+  },
+  backBar(tab, label) { return `<button class="pv-back" onclick="UI.open('${tab}', null)">‹ ${label}</button>`; },
+  figura(p, mode) {
+    const t = teamOf(p), ex = exact(p), o = shownOvr(p), tier = ex ? rarity(o) : 'cov';
+    const t1 = t ? t.color : p.school ? '#2f4a8a' : '#8b8778';
+    const t2 = t ? (t.color2.toLowerCase() === '#ffffff' ? '#f5f1e6' : t.color2) : p.school ? '#ffd23f' : '#cfc9b8';
+    const where = t ? esc(teamName(t)) : p.school ? esc(p.school) : 'Senza squadra';
+    const tags = [];
+    let foot;
+    if (mode === 'client') {
+      const n = S.offers.filter(x => x.pid === p.id).length;
+      if (n) tags.push(['hot', `${n} offert${n > 1 ? 'e' : 'a'}`]);
+      if (p.tradeReq) tags.push(['bad', 'vuole essere ceduto']);
+      if (p.injury) tags.push(['bad', `fermo ${p.injury} sett.`]);
+      const prom = (p.promises || []).length;
+      if (prom) tags.push(['', `${prom} promess${prom > 1 ? 'e' : 'a'}`]);
+      if (t) { const m = moodOf(happiness(p).tot); foot = `<span class="ag mood-${m[2]}">${m[1]}</span>`; }
+      else foot = `<span class="ag riv">${p.school ? 'Draft ' + projTxt(p) : 'Cerca squadra'}</span>`;
+    } else {
+      const dl = p.rivalDeadline != null && !p.agency ? p.rivalDeadline - S.turn : null;
+      if (dl != null) tags.push(['bad', `${esc(p.rivalWho || 'un rivale')}: ${rivalStage(p)[0]}`]);
+      if (!ex && p.intelPot != null) tags.push(['', 'soffiata sul potenziale']);
+      if (p.bondTip) tags.push(['hot', 'vuole essere seguito']);
+      if (repNeeded(p) > S.rep) tags.push([openChance(p) ? '' : 'bad', `vuole reputazione ${repNeeded(p)}`]);
+      foot = `<span class="ag ${p.agency ? 'riv' : ''}">${p.agency ? esc(p.agency) : 'Nessun agente'}</span>`;
+    }
+    const open = mode === 'offers' ? `UI.negotiation(${p.id})` : `UI.player(${p.id})`;
+    return `<button class="fg t-${tier}" style="--t1:${t1};--t2:${t2}" onclick="${open}"><span class="in">
+      <span class="ph">${avatarSVG(p, 92)}<span class="pos">${p.pos}</span><span class="bo">${ex ? '' : '~'}${o}</span>${p.dev && p.dev.season === S.season && mode === 'client' ? `<span class="dv ${p.dev.d > 0 ? 'up' : 'down'}">${p.dev.d > 0 ? '↑' : '↓'}${Math.abs(p.dev.d)}</span>` : ''}</span>
+      <span class="nm">${esc(p.name)}</span>
+      <span class="row"><span class="tm">${p.age} anni<br>${where}</span><span class="pt"><small>POT</small><b>${ex ? '' : '~'}${shownPot(p)}</b></span></span>
+      ${p.school && mode !== 'client' ? `<span class="bond" title="Legame"><i style="width:${p.bond || 0}%"></i></span>` : ''}
+      ${foot}${tags.length ? `<span class="tg">${tags.slice(0, 2).map(([c, x]) => `<i class="${c}">${x}</i>`).join('')}</span>` : ''}</span></button>`;
+  },
+  figure(list, tab, key, empty, mode) {
+    if (!list.length) return `<div class="card muted">${empty}</div>`;
+    const show = this.mkMore[tab + ':' + key] || 12;
+    return `<div class="al-cards">${list.slice(0, show).map(p => this.figura(p, mode)).join('')}</div>
+      ${list.length > show ? `<button class="btn add-row" onclick="UI.mkMore['${tab}:${key}']=${show + 12};UI.render()">Mostra altri (${list.length - show})</button>` : ''}`;
+  },
+
+  // la prossima mossa sensata, per chi non sa da dove cominciare
+  nextMove() {
+    const cl = clients(), adv = { fa: 'Avanza settimana', reg: 'Gioca settimana', po: 'Vai ai playoff', draft: 'Vai al Draft' }[S.phase];
+    const offer = S.offers[0] && P(S.offers[0].pid), unhappy = cl.find(p => p.tradeReq);
+    const all = Object.values(S.players).filter(p => !p.retired && !isClient(p));
+    const chased = all.find(p => p.school && (p.bond || 0) >= 30 && p.rivalDeadline != null && !p.agency);
+    const toScout = all.filter(p => p.school && !exact(p)).sort((a, b) => shownPot(b) - shownPot(a))[0];
+    let m;
+    if (S.inbox.length) m = ['alert', S.inbox.length > 1 ? `Decidi i ${S.inbox.length} imprevisti` : "Decidi l'imprevisto", 'Prima di andare avanti devi scegliere cosa fare', 'UI.focusEvents()'];
+    else if (S.cash < 0) m = ['coin', 'Sei in rosso', 'Chiedi un prestito o trova clienti più ricchi', 'UI.loanModal()'];
+    else if (offer) m = ['deal', `Leggi l'offerta per ${esc(offer.name)}`, 'Una squadra lo vuole: tratta stipendio e anni', `UI.negotiation(${offer.id})`];
+    else if (unhappy) m = ['alert', `${esc(unhappy.name)} vuole essere ceduto`, 'Proponi uno scambio o rendilo più contento', `UI.player(${unhappy.id})`];
+    else if (chased) m = ['target', `Un rivale vuole ${esc(chased.name)}`, 'Coltiva il legame prima che firmi con loro', `UI.player(${chased.id})`];
+    else if (!cl.length || cl.length < capacity() && S.turn < 4) m = ['users', 'Trova un nuovo cliente', 'Nel Mercato gli svincolati firmano subito', "UI.go('market');UI.open('market','fa')"];
+    else if (cl.length < capacity() && toScout && scoutsLeft() > 0 && S.phase !== 'draft') m = ['eye', `Osserva ${esc(toScout.name)}`, 'Scopri quanto vale davvero un prospetto', `UI.player(${toScout.id})`];
+    else if (cl.length < capacity()) m = ['users', 'Hai ancora posti in agenzia', 'Cerca un cliente nel Mercato', "UI.go('market')"];
+    else m = ['play', adv, 'Tutto in ordine: fai passare la settimana', 'advance()'];
+    return `<button class="next-move" id="t-next" onclick="${m[3]}"><span class="nm-ic">${ic(m[0])}</span><span class="nm-t"><small>Cosa fare ora</small><b>${m[1]}</b><span>${m[2]}</span></span><span class="go">›</span></button>`;
+  },
   v_clients() {
     const cl = clients().sort((a, b) => b.ovr - a.ovr);
-    if (!cl.length) return `<div class="card">Non hai clienti. Vai al <a href="#" onclick="UI.go('market');return false">Mercato</a> per reclutarne.</div>`;
-    return `<h2>I tuoi assistiti (${cl.length}/${capacity()})</h2><div class="grid">${cl.map(p => this.playerCard(p)).join('')}</div>`;
+    if (!cl.length) return `<h2 class="pg">I tuoi clienti</h2><div class="card">Non hai ancora clienti. Vai al <a href="#" onclick="UI.go('market');return false">Mercato</a> per trovarne uno.</div>`;
+    const unhappy = p => p.team != null && (p.tradeReq || moodOf(happiness(p).tot)[2] === 'bad');
+    const G = {
+      all: cl, offers: cl.filter(p => S.offers.some(o => o.pid === p.id)), unhappy: cl.filter(unhappy),
+      team: cl.filter(p => p.team != null), free: cl.filter(p => p.team == null && !p.school), school: cl.filter(p => p.school),
+    };
+    const T = {
+      all: ['users', 'Tutti i clienti', `${cl.length} su ${capacity()} posti in agenzia`, '#4b2c83'],
+      offers: ['deal', 'Offerte da leggere', 'Squadre che vogliono un tuo cliente', '#ff5a36'],
+      unhappy: ['alert', 'Da accontentare', 'Clienti scontenti o che vogliono cambiare', '#1d1530'],
+      team: ['ball', 'In squadra', 'Sotto contratto con una squadra', '#f2b705'],
+      free: ['search', 'Senza squadra', 'Aspettano un contratto', '#19a39b'],
+      school: ['cap', 'Prospetti', 'Ragazzi che aspettano il Draft', '#4b2c83'],
+    };
+    const v = this.sub.clients;
+    if (v && T[v]) {
+      const [, l, s] = T[v];
+      return `${this.backBar('clients', 'Clienti')}<h2 class="pg">${l}</h2><p class="pg-sub">${s}${v === 'offers' ? ' · tocca per trattare' : ''}</p>
+        ${this.figure(G[v], 'clients', v, 'Nessuno, per ora.', v === 'offers' ? 'offers' : 'client')}`;
+    }
+    const c = k => { const [i, l, s, col] = T[k]; return ({ ic: i, t: l, s, c: col, n: G[k].length, on: `UI.open('clients','${k}')`,
+      pip: (k === 'offers' || k === 'unhappy') && G[k].length ? G[k].length : 0 }); };
+    return `<h2 class="pg">I tuoi clienti</h2><p class="pg-sub">${cl.length} su ${capacity()} posti in agenzia.</p>
+      ${this.caselle(['all', 'offers', 'unhappy', 'team', 'free', 'school'].filter(k => k === 'all' || k === 'offers' || G[k].length).map(c))}`;
   },
   mkMore: {},
-  mkShow(cls) { return Math.min(30, this.mkMore[this.mkt + ':' + cls] || 6); },
   ovrClass: o => o >= 85 ? 't1' : o >= 77 ? 't2' : o >= 70 ? 't3' : '',
   playerCard(p) {
     const t = teamOf(p), offers = S.offers.filter(o => o.pid === p.id).length;
@@ -3196,62 +3293,44 @@ const UI = {
 
   /* ---------- Mercato ---------- */
   v_market() {
-    let list = Object.values(S.players).filter(p => !p.retired && !isClient(p));
-    if (this.mkt === 'prospect') list = list.filter(p => p.school);
-    else if (this.mkt === 'fa') list = list.filter(p => p.team == null && !p.school);
-    else list = list.filter(p => p.team != null);
-    if (this.pos) list = list.filter(p => p.pos === this.pos);
-    if (this.q) { const q = this.q.toLowerCase(); list = list.filter(p => p.name.toLowerCase().includes(q)); }
-    const key = { ovr: p => shownOvr(p), pot: p => shownPot(p), age: p => -p.age, val: p => shownValue(p) }[this.sort];
-    list.sort((a, b) => key(b) - key(a));
+    const all = Object.values(S.players).filter(p => !p.retired && !isClient(p));
+    const G = {
+      prospect: all.filter(p => p.school), target: all.filter(p => p.school && (p.bond || 0) >= 30 && p.agency !== S.agency),
+      fa: all.filter(p => p.team == null && !p.school), pro: all.filter(p => p.team != null),
+    };
+    const T = {
+      prospect: ['cap', 'Prospetti del Draft', 'I ragazzi da scoprire prima del Draft', '#4b2c83'],
+      target: ['target', 'I tuoi obiettivi', 'Prospetti con cui hai già un legame', '#ff5a36'],
+      fa: ['users', 'Svincolati', 'Senza squadra: firmano subito', '#1d1530'],
+      pro: ['pen', 'Sotto contratto', 'Da strappare ad altre agenzie', '#f2b705'],
+    };
     const full = clients().length >= capacity();
-    const pros = this.mkt === 'prospect';
-    // gruppi ben separati: i tuoi obiettivi, chi è libero, chi ha già un agente
-    const groups = [];
-    if (pros) groups.push(['🎯 I tuoi obiettivi', 'Prospetti con cui hai già un legame', list.filter(p => (p.bond || 0) >= 30 && p.agency !== S.agency), 'target']);
-    groups.push(['🟢 Senza agente', 'I più facili da convincere', list.filter(p => !p.agency && !(pros && (p.bond || 0) >= 30)), 'free']);
-    groups.push(['🔒 Con altre agenzie', 'Più difficili: devi strapparli a un rivale', list.filter(p => p.agency && !(pros && (p.bond || 0) >= 30)), 'rival']);
-    return `
-      <h2>Mercato</h2>
-      <div class="filters">
-        <div class="seg">${[['prospect', '🎓 Prospetti'], ['fa', '🆓 Free agent'], ['pro', '📝 Sotto contratto']].map(([k, l]) =>
-          `<button class="${this.mkt === k ? 'on' : ''}" onclick="UI.mkt='${k}';UI.render()">${l}</button>`).join('')}</div>
-        <select id="f-pos" onchange="UI.pos=this.value;UI.render()" aria-label="Ruolo"><option value="">Tutti i ruoli</option>${POS.map(x => `<option ${this.pos === x ? 'selected' : ''}>${x}</option>`).join('')}</select>
-        <select id="f-sort" onchange="UI.sort=this.value;UI.render()" aria-label="Ordina">${[['ovr', 'Ordina: OVR'], ['pot', 'Ordina: potenziale'], ['age', 'Ordina: più giovani'], ['val', 'Ordina: valore']].map(([k, l]) => `<option value="${k}" ${this.sort === k ? 'selected' : ''}>${l}</option>`).join('')}</select>
-        <input id="f-q" placeholder="Cerca nome…" value="${esc(this.q)}" onchange="UI.q=this.value;UI.render()" aria-label="Cerca">
-      </div>
-      ${full ? '<div class="note warn">Hai raggiunto il limite di clienti: amplia gli <b>Uffici</b> nella scheda Staff.</div>' : ''}
-      ${pros ? this.intelBox() : ''}
-      <p class="small"><a href="#" class="help-link" onclick="UI.mktHelp();return false">${ic('help')} Come funziona il Mercato</a>${pros ? ` · osservazioni rimaste: <b>${scoutsLeft()}</b>` : ''}</p>
-      ${groups.filter(g => g[2].length).map(([h, sub, g, cls]) => `
-        <section class="mk-group">
-          <div class="mk-head"><h3>${h} <span>${g.length}</span></h3><small>${sub}</small></div>
-          <div class="mk-list">${g.slice(0, this.mkShow(cls)).map(p => this.mkCard(p, cls, full)).join('')}</div>
-          ${g.length > this.mkShow(cls) ? (this.mkShow(cls) < 30 ? `<button class="btn add-row" onclick="UI.mkMore['${this.mkt}:${cls}']=(UI.mkShow('${cls}'))+12;UI.render()">Mostra altri (${g.length - this.mkShow(cls)})</button>` : `<p class="small muted">Mostrati 30 di ${g.length}: usa filtri e ricerca per gli altri.</p>`) : ''}
-        </section>`).join('') || '<div class="card muted">Nessun giocatore con questi filtri.</div>'}`;
-  },
-  mkCard(p, cls, full) {
-    const ex = exact(p), t = teamOf(p), bond = p.bond || 0;
-    const intel = !ex && p.intelPot != null;
-    const deadline = p.rivalDeadline != null && !p.agency ? p.rivalDeadline - S.turn : null;
-    return `<article class="mk ${cls}">
-      <button class="mk-main" onclick="UI.player(${p.id})">
-        ${avatarSVG(p, 48)}
-        <span class="mk-info"><b>${esc(p.name)}${p.gem ? ' ' + ic('gem', 'in gem') : p.academy ? ' ' + ic('cap', 'in') : ''}${p.star || p.vip ? ' ' + ic('star', 'in star') : ''}</b>
-          <span>${p.pos} · ${p.age} anni · ${p.h || (genBody(p), p.h)} cm · ${natName(p)} · ${p.school ? esc(p.school) : t ? esc(teamName(t)) : 'senza squadra'}</span>
-          <span class="${p.agency ? '' : 'good'}">${p.agency ? ic('lock', 'in') + ' ' + esc(p.agency) : '<i class="dot good"></i>nessun agente'}</span>
-          <span class="ti">${(p.traits || []).map(t => TRAITS[t].label).join(' · ')}</span></span>
-        <span class="mk-rat"><span><small>OVR</small><b>${ex ? '' : '~'}${shownOvr(p)}</b></span><span><small>POT</small><b class="pot">${ex ? '' : '~'}${shownPot(p)}</b></span></span>
-      </button>
-      ${p.school ? `<div class="mk-bond"><small>Legame</small><div class="bar"><i style="width:${bond}%;background:${bond >= 70 ? 'var(--good)' : bond >= 30 ? 'var(--accent)' : 'var(--muted)'}"></i></div><b>${bond}</b></div>` : ''}
-      ${intel || p.bondTip || deadline != null ? `<div class="mk-tags">${intel ? '<span class="tag intel">🕵️ soffiata sul potenziale</span>' : ''}${p.bondTip ? '<span class="tag hot">💬 vuole essere seguito</span>' : ''}${deadline != null ? `<span class="tag inj">⏳ ${esc(p.rivalWho || 'un rivale')}: ${rivalStage(p)[0]}${deadline > 1 ? `, ${deadline} sett.` : ''}</span>` : ''}</div>` : ''}
-      <div class="mk-foot"><span class="val">Valore ${ex ? '' : '~'}${fmtM(shownValue(p))}${repNeeded(p) > S.rep ? `<span class="mk-rep ${openChance(p) ? 'warn' : 'bad'}">${ic('lock')} vuole rep. ${repNeeded(p)}</span>` : ''}</span>
-        <span class="mk-act">
-          ${!ex && p.school ? `<button class="btn sm" onclick="UI.doScout(${p.id})" ${scoutsLeft() <= 0 ? 'disabled' : ''} title="Manda uno scout">${ic('eye')} Osserva ${fmt$(scoutCost(p))}</button>` : ''}
-          ${p.school ? `<button class="btn sm" onclick="UI.doCultivate(${p.id})" ${p.lastBond === S.turn ? 'disabled' : ''} title="Costa ${fmt$(cultivateCost(p))}">🤝 Coltiva ${fmt$(cultivateCost(p))}</button>` : ''}
-          <button class="btn primary sm" onclick="UI.pitchModal(${p.id})" ${full ? 'disabled' : ''}>Proponi</button>
-        </span></div>
-    </article>`;
+    const warn = full ? '<div class="note warn">Hai raggiunto il limite di clienti: amplia gli <b>Uffici</b> nello Staff.</div>' : '';
+    const hot = G.target.filter(p => p.rivalDeadline != null && !p.agency).length;
+    const v = this.sub.market;
+    if (v && T[v]) {
+      let list = G[v];
+      if (this.pos) list = list.filter(p => p.pos === this.pos);
+      if (this.q) { const q = this.q.toLowerCase(); list = list.filter(p => p.name.toLowerCase().includes(q)); }
+      const key = { ovr: p => shownOvr(p), pot: p => shownPot(p), age: p => -p.age, val: p => shownValue(p) }[this.sort] || (p => shownOvr(p));
+      list = [...list].sort((a, b) => key(b) - key(a));
+      const [, l, s] = T[v];
+      return `${this.backBar('market', 'Mercato')}<h2 class="pg">${l}</h2><p class="pg-sub">${s} · ${G[v].length} giocatori${v === 'prospect' || v === 'target' ? ` · osservazioni rimaste: <b>${scoutsLeft()}</b>` : ''}</p>${warn}
+        <div class="pv-chips">${['', ...POS].map(x => `<button class="${(this.pos || '') === x ? 'on' : ''}" onclick="UI.pos='${x}';UI.render()">${x || 'Tutti'}</button>`).join('')}</div>
+        <div class="filters">
+          <select id="f-sort" onchange="UI.sort=this.value;UI.render()" aria-label="Ordina">${[['ovr', 'Ordina: valutazione'], ['pot', 'Ordina: potenziale'], ['age', 'Ordina: più giovani'], ['val', 'Ordina: valore']].map(([k, x]) => `<option value="${k}" ${this.sort === k ? 'selected' : ''}>${x}</option>`).join('')}</select>
+          <input id="f-q" placeholder="Cerca nome…" value="${esc(this.q)}" onchange="UI.q=this.value;UI.render()" aria-label="Cerca">
+        </div>
+        ${this.figure(list, 'market', v, v === 'target' ? 'Nessun obiettivo ancora: apri un prospetto e premi <b>Coltiva</b> per creare un legame.' : 'Nessun giocatore con questi filtri.')}`;
+    }
+    const c = k => { const [i, l, s, col] = T[k]; return { ic: i, t: l, s, c: col, n: G[k].length, on: `UI.open('market','${k}')`, pip: k === 'target' ? hot : 0, id: k === 'fa' ? 't-mk-fa' : '' }; };
+    const lv = S.staff.informer || 0;
+    if (lv) pruneIntel();
+    const urgent = lv ? S.intel.filter(r => r.type === 'rival').length : 0;
+    return `<h2 class="pg">Mercato</h2><p class="pg-sub">Scegli dove cercare il tuo prossimo cliente.</p>${warn}
+      ${this.caselle([c('prospect'), c('target'), c('fa'), c('pro'),
+        { wide: true, ic: 'eye', c: '#4b2c83', t: lv ? 'Soffiate dell\'informatore' : 'Nessun informatore', s: lv ? (S.intel.length ? `${S.intel.length} in corso${urgent ? ` · ${urgent} su rivali` : ''}` : 'Nessuna per ora') : 'Assumine uno nello Staff per avere soffiate', on: lv ? 'UI.intelModal()' : "UI.go('staff')", pip: urgent },
+        { wide: true, ic: 'help', c: '#19a39b', t: 'Come funziona il Mercato', s: 'Osservare, coltivare, proporti', on: 'UI.mktHelp()' }])}`;
   },
   intelBox() {
     const lv = S.staff.informer || 0;
@@ -3544,6 +3623,7 @@ const UI = {
           ${!p.school && p.ovr >= 62 ? `<button class="btn" onclick="UI.doSponsor(${p.id});UI.player(${p.id})" ${S.turn - (p.lastSponsorTry ?? -99) < 4 || p.sponsors.length >= 4 ? 'disabled' : ''}>${ic('coin')} Cerca sponsor</button>` : ''}
           <button class="btn bad sm wide" onclick="UI.release(${p.id})">Interrompi rapporto</button>`
           : `<button class="btn primary" onclick="UI.pitchModal(${p.id})">${S.talks[p.id] ? 'Riprendi la trattativa' : 'Proponi agenzia'}</button>
+          ${p.school ? `<button class="btn" onclick="UI.doCultivate(${p.id});UI.player(${p.id})" ${p.lastBond === S.turn ? 'disabled' : ''}>${ic('heart')} Coltiva (${fmt$(cultivateCost(p))})</button>` : ''}
           ${p.school ? `<button class="btn" onclick="UI.recModal(${p.id})">${ic('megaphone')} Consiglia</button>` : ''}
           ${!ex && p.school ? `<button class="btn" onclick="UI.doScout(${p.id});UI.player(${p.id})" ${scoutsLeft() <= 0 ? 'disabled' : ''}>${ic('eye')} Osserva (${fmt$(scoutCost(p))})</button>` : ''}`}
       </div>`;
@@ -3640,13 +3720,18 @@ const UI = {
   v_league() {
     if (!this.lgTab) { const t = clients().map(teamOf).find(Boolean); this.lgTab = t ? confOf(t) : 'E'; }
     const myTeams = new Set(clients().map(p => p.team));
-    const rk = this.agencyRanking();
+    const rk = this.agencyRanking(), v = this.sub.league, agPos = rk.findIndex(r => r.mine) + 1;
+    const myT = clients().map(teamOf).find(Boolean), myPos = myT ? confRank(myT.id) : 0;
     return `
       ${S.po ? `<div class="po-banner ${poOn() ? 'live' : ''}">${ic('trophy')}<div><b>${poOn() ? (S.po.champ != null ? 'Playoff finiti: ' + esc(teamName(S.teams[S.po.champ])) + ' campioni' : 'Playoff in corso: ' + PO_ROUNDS[S.po.round].toLowerCase()) : 'Playoff ' + esc(S.po.season)}</b>
         <small>${!poOn() && S.po.champ != null ? 'Campioni: ' + esc(teamName(S.teams[S.po.champ])) : 'Tabellone, risultati e partite in diretta'}</small></div><button class="btn sm primary" onclick="UI.openPlayoffs()">Tabellone</button></div>` : ''}
-      <div class="subnav">${[['cls', 'Classifiche', 'trophy'], ['top', 'Migliori', 'star'], ['rec', 'Record', 'medal'], ['ag', 'Agenzie', 'building'], ['sp', 'Sponsor', 'deal']].map(([k, l, i]) =>
-        `<button class="${this.lgSec === k ? 'on' : ''}" onclick="UI.lgSec='${k}';UI.render()">${ic(i)}<span>${l}</span></button>`).join('')}</div>
-      ${this.lgSec === 'cls' ? this.lgCls(myTeams) : this.lgSec === 'top' ? this.lgTop() : this.lgSec === 'ag' ? this.lgAg(rk) : this.lgSec === 'sp' ? this.lgSp() : `<div id="t-rec">${this.v_records()}</div>`}`;
+      ${!v ? `<h2 class="pg">Lega</h2><p class="pg-sub">${seasonLabel()} · ${phaseLabel()}</p>${this.caselle([
+        { ic: 'trophy', t: 'Classifiche', s: 'Est, Ovest e power ranking', c: '#4b2c83', n: myPos ? myPos + 'ª' : null, on: "UI.open('league','cls')" },
+        { ic: 'star', t: 'Migliori giocatori', s: 'I 15 più forti della lega', c: '#ff5a36', on: "UI.open('league','top')" },
+        { ic: 'medal', t: 'Record', s: 'Partita, stagione e carriera', c: '#f2b705', on: "UI.open('league','rec')" },
+        { ic: 'building', t: 'Agenzie', s: `Sei la ${agPos}ª per stipendi gestiti`, c: '#1d1530', on: "UI.open('league','ag')" },
+        { wide: true, ic: 'deal', t: 'Sponsor', s: 'Il tuo rapporto con i marchi', c: '#19a39b', on: "UI.open('league','sp')" }])}`
+      : `${this.backBar('league', 'Lega')}${v === 'cls' ? this.lgCls(myTeams) : v === 'top' ? this.lgTop() : v === 'ag' ? this.lgAg(rk) : v === 'sp' ? this.lgSp() : `<div id="t-rec">${this.v_records()}</div>`}`}`;
   },
   lgSec: 'cls',
   lgCls(myTeams) { return `      <h2>Classifiche ${seasonLabel()}</h2>
@@ -3722,9 +3807,15 @@ const UI = {
   /* ---------- Staff ---------- */
   v_staff() {
     const net = weeklyIncomeEstimate() - weeklyCost() - loanRate();
-    const sec = this.stSec || 'str';
-    return `<div class="subnav three">${[['str', 'Strutture', 'building'], ['bank', 'Banca', 'coin'], ['inv', 'Investimenti', 'chart']].map(([k, l, i]) =>
-        `<button class="${sec === k ? 'on' : ''}" onclick="UI.stSec='${k}';UI.render()">${ic(i)}<span>${l}</span></button>`).join('')}</div>
+    const sec = this.sub.staff;
+    if (!sec) {
+      const lv = Object.keys(STAFF).reduce((a, k) => a + (S.staff[k] || 0), 0), nst = Object.keys(S.stakes || {}).length;
+      return `<h2 class="pg">Staff</h2><p class="pg-sub">Fai crescere l'agenzia: persone, sede, soldi.</p>${this.caselle([
+        { ic: 'building', t: 'Staff e strutture', s: `Costi ${fmt$(weeklyCost())} a settimana`, c: '#4b2c83', n: lv, on: "UI.open('staff','str')", id: 't-st-str' },
+        { ic: 'coin', t: 'Banca', s: S.loan ? `Rata ${fmt$(S.loan.perWeek)} a settimana` : 'Nessun prestito', c: '#ff5a36', on: "UI.open('staff','bank')" },
+        { wide: true, ic: 'chart', t: 'Investimenti', s: nst ? `Quote in ${nst} squadr${nst > 1 ? 'e' : 'a'}` : 'Quote delle squadre e fondazione', c: '#19a39b', on: "UI.open('staff','inv')" }])}`;
+    }
+    return `${this.backBar('staff', 'Staff')}
       ${sec === 'str' ? `<h2>Staff e strutture</h2>
       <p class="muted small">Costi fissi attuali: <b>${fmt$(weeklyCost())}</b> a settimana · entrate medie sull'anno <b>${fmt$(weeklyIncomeEstimate())}</b> a settimana (in stagione regolare ${fmt$(weeklyIncomeIn('reg'))}, fuori stagione ${fmt$(weeklyIncomeIn('fa'))}) · saldo medio <b class="${net >= 0 ? 'good' : 'bad'}">${net >= 0 ? '+' : ''}${fmt$(net)}</b>. Ogni livello aumenta le spese settimanali.</p>
       ${net < 0 ? '<div class="note warn">⚠️ Stai spendendo più di quanto incassi: prima di potenziare, trova nuovi clienti o firma contratti più ricchi.</div>' : ''}
@@ -4097,15 +4188,16 @@ const Tutorial = {
     { t: 't-cash', h: 'La tua cassa', x: 'Qui vedi i soldi e quanto guadagni o perdi questa settimana. Le commissioni sugli stipendi arrivano solo durante la stagione regolare: d\'estate le spese corrono e gli incassi no, quindi tieni da parte qualcosa. Ci paghi lo staff, gli incontri con i giocatori e i bonus alla firma. <b>Se resti in rosso per 4 settimane perdi la licenza!</b>' },
     { t: 't-rep', h: 'La reputazione', x: 'È il tuo biglietto da visita. I giocatori forti parlano solo con agenti che hanno un nome: nel Mercato vedi quanta reputazione vuole ognuno. Serve anche per far crescere l\'agenzia: uffici più grandi, sede, accademia. Sale con i contratti ricchi, i premi e le scelte azzeccate; scende con figuracce e clienti persi.' },
     { t: 't-cl', h: 'I posti in agenzia', x: 'Puoi seguire un numero limitato di clienti. Per averne di più, amplia gli <b>Uffici</b> nella scheda Staff.' },
+    { t: 't-next', h: 'Cosa fare ora', x: 'Se non sai da dove cominciare, guarda qui: ti suggerisco la prossima mossa e ti ci porto con un tocco.' },
     { t: 't-ev', h: 'Gli imprevisti', x: 'Ogni tanto qualcuno dei tuoi ne combina una, o arriva una proposta strana. Sotto ogni scelta vedi cosa succede e con che probabilità. Alcune scelte cambiano anche l\'aspetto del giocatore. Più raramente arriva un <b>⚡ colpo di scena</b> che può cambiare una carriera, in bene o in male.' },
     { t: 't-pls', h: 'I tuoi giocatori', x: 'Per ognuno vedi ruolo, prossima partita e il <b>voto dell\'ultima gara</b>. Toccalo per aprire la sua scheda: lì trovi statistiche, storia e tutte le azioni, da <b>Regalo</b> a <b>Scambio</b>.' },
     { t: 't-chal', h: 'Sfide della stagione', x: 'Ogni stagione arrivano 3 sfide nuove, sempre un po\' più difficili, con un premio in soldi e reputazione. Gli <b>obiettivi</b>, nel pulsante accanto, sono traguardi di carriera da raggiungere una volta sola.' },
     { t: null, h: 'Il carattere', x: 'Ogni giocatore ha il suo carattere e la sua storia, e il carattere si vede in quello che combina: un 🎉 <b>festaiolo</b> può fare serata prima di una partita, un 😤 <b>aggressivo</b> finire in una rissa, un 💛 <b>gentile</b> fare beneficenza. Conta anche negli affari: un leale è difficile da portarti via, uno attaccato ai soldi chiede di più.' },
     { t: null, h: 'I rapporti', x: 'Giocatori, squadre e sponsor si ricordano di te. Se li tratti bene accettano più volentieri le tue richieste, pagano di più e hanno più pazienza nelle trattative. Se tiri troppo la corda… si chiudono le porte. Trovi i rapporti nelle schede dei clienti e nella scheda Lega.' },
-    { t: 'tab-clients', h: 'Clienti', x: 'Le schede complete dei tuoi assistiti. Quando una squadra fa un\'offerta compare il pulsante <b>Offerte</b>: tratti stipendio e anni, guardi cosa preferisce il giocatore e puoi giocare la carta dell\'<b>asta</b> (occhio ai bluff). Le offerte scadono! Fagli un <b>Regalo</b> per tenerli contenti, <b>Camp</b> per farli allenare con una leggenda, <b>Cura e immagine</b> per dargli uno staff personale o lanciare una campagna, e <b>Consiglia</b> per proporli a una squadra che cerca proprio il loro ruolo. Per chi ha già un contratto c\'è <b>Scambio</b>: scegli la squadra e chi chiedere in cambio. Se lo scambio funziona, le squadre ti premiano.' },
-    { t: 'tab-market', h: 'Mercato', x: 'Qui trovi nuovi clienti: <b>prospetti</b> del college, <b>free agent</b> e giocatori di altre agenzie. Con <b>🔭 Osserva</b> scopri il loro potenziale, con <b>🤝 Coltiva</b> crei un legame prima del Draft. <b>Proponi</b> chiede un incontro: se accetta inizia una vera trattativa. Tu offri commissione, bonus e <b>promesse</b> da mantenere; lui fa una controfferta e ha una pazienza di 2-5 🏀.' },
+    { t: 'tab-clients', h: 'Clienti', x: 'I tuoi assistiti, divisi in caselle: tutti, chi ha <b>offerte</b> da leggere, chi è da accontentare. Tocca una casella e poi una figurina per aprire la scheda: lì tratti con le squadre (le offerte scadono, occhio ai bluff nell\'<b>asta</b>), fai un <b>Regalo</b>, lo mandi a un <b>Camp</b>, lo <b>consigli</b> a una squadra o proponi uno <b>Scambio</b>.' },
+    { t: 'tab-market', h: 'Mercato', x: 'Qui trovi nuovi clienti: tocca una casella (prospetti del college, svincolati, giocatori di altre agenzie) e vedi le loro figurine. Il bollino è la valutazione, e il colore dice quanto valgono: dal bronzo all\'opale. Nella scheda <b>Osserva</b> scopre il potenziale, <b>Coltiva</b> crea un legame prima del Draft e <b>Proponi</b> chiede un incontro: poi offri commissione, bonus e <b>promesse</b>, e lui ha una pazienza di 2-5 🏀.' },
     { t: null, h: 'Il Draft', x: 'Puoi <b>consigliare</b> un prospetto a una squadra: se ti danno retta, lo sceglieranno al Draft se è ancora libero al loro turno. Più è buono il rapporto con la squadra, più ti ascoltano. E un ragazzo a cui sei molto legato può sceglierti come agente da solo, prima del Draft.' },
-    { t: 'tab-league', h: 'Lega', x: 'Le classifiche di Est e Ovest, il power ranking con il tuo rapporto con ogni squadra, gli sponsor, i migliori giocatori e i record. In ogni conference le prime 6 vanno ai playoff, dalla 7ª alla 10ª passano dal play-in. I playoff li puoi guardare partita per partita.' },
+    { t: 'tab-league', h: 'Lega', x: 'Classifiche di Est e Ovest, power ranking, migliori giocatori, record, agenzie e sponsor: ognuno nella sua casella. In ogni conference le prime 6 vanno ai playoff, dalla 7ª alla 10ª passano dal play-in. I playoff li puoi guardare partita per partita.' },
     { t: 'tab-staff', h: 'Staff', x: 'Investi in scout, avvocati, marketing e uffici. Qui assumi anche l\'<b>🕵️ informatore</b>, ingrandisci la <b>🏙️ sede</b> e apri un\'<b>🎓 accademia</b> che ti porta ogni anno ragazzi già legati a te. Più avanti puoi costruire un <b>centro di allenamento</b> per i tuoi clienti, comprare quote delle squadre e perfino una squadra intera. Ogni livello aumenta le spese settimanali.' },
     { t: 't-help', h: 'Tocca a te!', x: 'Puoi rivedere questo tutorial quando vuoi dal pulsante <b>?</b>. Primo consiglio: vai nel <b>Mercato</b>, chiedi un incontro a un free agent e chiudi la trattativa. In bocca al lupo!' },
   ],
