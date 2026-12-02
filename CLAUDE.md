@@ -27,7 +27,8 @@ Claude Code legge questo file da solo all'inizio di ogni sessione su questo prog
 | File | Cosa contiene |
 |---|---|
 | `index.html` | Pagina, ordine degli script, registrazione del service worker, contatore GoatCounter |
-| `style.css` | Tutto lo stile. In fondo c'è il tema "a riquadri" scelto dall'utente: ogni sezione nel suo riquadro, colori neutri, arancione solo su ciò che si tocca, niente scritte da sala giochi |
+| `style.css` | Tutto lo stile. In fondo c'è il tema "album di figurine anni '90" scelto dall'utente: fondo verde acqua, fascia viola, caselle color crema con bordo d'inchiostro e ombra piena, figurine dei giocatori |
+| `fonts/` | I caratteri Barlow e Barlow Condensed (licenza libera), anche nella lista `APP` di `sw.js`; `tools/build_artifact.py` li mette dentro la copia nella chat |
 | `names.js` | Squadre, sponsor, celebrità e star parodia (`STARS`, `CELEBS`, `TEAMS`…), più `RENAMED`, la mappa dei nomi cambiati |
 | `nations.js` | Nazionalità: nomi, città, frasi sulle origini (`NATIONS`, `STAR_NAT`, `CLUB_NAT`) |
 | `events.js`, `events_extra.js` | Gli oltre 110 imprevisti, compresi quelli rari e quelli dei prospetti |
@@ -49,7 +50,7 @@ Claude Code legge questo file da solo all'inizio di ogni sessione su questo prog
 
 ## Regole da rispettare sempre
 0. **Prima di ogni push aggiorna la mappa della chat e ripubblicala nella pagina privata**: `chatmap.py update`, poi `digest` e le note delle richieste nuove con `annotate` (vedi la skill `chatmap`), poi `chatmap.py privata --esporta` e pubblica con lo strumento Artifact come dice, sullo stesso url. **Mai fare il commit di `.claude/chatmap/`**: il repository è pubblico e l'utente vuole la mappa privata. Se non la ripubblichi, quello che l'utente ha chiesto in questa sessione si perde quando il container viene chiuso.
-1. **Ad ogni rilascio** cambia il numero di `CACHE` in `sw.js` (ora `hoop-agent-v42`), così i telefoni scaricano la versione nuova.
+1. **Ad ogni rilascio** cambia il numero di `CACHE` in `sw.js` (ora `hoop-agent-v43`), così i telefoni scaricano la versione nuova.
 2. **I salvataggi vecchi devono continuare a funzionare.**
    - Lo stato è l'oggetto globale `S`, salvato in localStorage con la chiave `SAVE_KEY = 'superAgenteNBA.save.v2'`. Non cambiare la chiave.
    - Ogni campo nuovo va gestito anche quando manca, nella riga `if (S) { ... }` in fondo a `game.js` e/o con valori predefiniti (`|| 0`).
@@ -67,9 +68,12 @@ Claude Code legge questo file da solo all'inizio di ogni sessione su questo prog
 7. **Le cifre** si inseriscono con i pulsanti − e + oppure scrivendole a mano. Usa la funzione `stepper()`.
 8. **Nomi parodia** con giochi di parole veri, non "aggiungi una o" (es. Wilt Ciambellano, Kyrie Eleison, Jalen Brunchson). Le celebrità non devono mai comparire negli imprevisti insieme a se stesse.
 
-## Grafica (scelta dall'utente il 24/11/2026)
-- **Riquadri** ben separati per ogni sezione (`.box`, `.card`, `.tile`), l'illustrazione del giocatore in Home resta.
-- **Poche informazioni per pagina**: il resto va dietro pulsanti che aprono finestre o sottosezioni (`UI.tile`, `.subnav` in Lega e Staff, linguette nella scheda giocatore, "Mostra altri" nel Mercato). Non riallungare le pagine.
+## Grafica (scelta dall'utente il 02/12/2026, sostituisce i riquadri del 24/11)
+- **Album di figurine anni '90**, perché la grafica di prima "si vedeva che era fatta da Claude". Colori: fondo verde acqua `#13878a`, fascia viola `#4b2c83` con bordo acqua, caselle crema `#fbecc6` con bordo d'inchiostro e ombra piena, pulsante principale arancio-rosso. Niente nero e arancione, niente bianco e blu. Caratteri: Barlow Condensed corsivo per titoli e nomi, Barlow per il testo.
+- **Caselle prima, poi figurine**: Mercato, Clienti, Lega e Staff mostrano poche caselle per tema (`UI.caselle`, `UI.casella`); toccandone una si apre la sua schermata con il tasto per tornare (`UI.sub[scheda]`, `UI.open(scheda, chiave)`, `UI.backBar`). Toccare una scheda in basso torna sempre alle caselle (`UI.go`). Le classifiche restano tabelle; playoff e Draft hanno la stessa organizzazione di prima.
+- **Figurine** (`UI.figura`, `UI.figure` con "Mostra altri"): bordo con i due colori della squadra; dentro, colore e bollino seguono la valutazione (`rarity`: bronzo <60, argento 60-69, oro 70-77, smeraldo 78-83, rubino 84-88, diamante 89-93, opale 94+). Nel bollino solo il numero, mai la scritta. Prospetti non osservati: bollino a righe con la stima (~). Osserva, Coltiva e Proponi stanno nella scheda del giocatore.
+- **Cosa fare ora** in Home (`UI.nextMove`) e **pallini** con il numero sulle caselle e sulle schede in basso dove c'è qualcosa da fare.
+- **Poche informazioni per pagina** resta la regola: il resto va dietro caselle o pulsanti. Per i grandi cambi di grafica prima si mandano anteprime e l'utente sceglie.
 
 ## Come provare le modifiche
 Servono Node e Playwright (`require('playwright')`). Ogni script si lancia da solo, per esempio `node tools/test_phases.js`.

@@ -13,8 +13,10 @@ body = body[body.index('>') + 1:]
 body = re.sub(r'<script.*?</script>', '', body, flags=re.S).replace('</body>', '').replace('</html>', '')
 js = ''.join('<script>\n' + open(os.path.join(D, f), encoding='utf-8').read() + '\n</script>\n' for f in FILES)
 css = open(os.path.join(D, 'style.css'), encoding='utf-8').read()
+# i caratteri dell'album dentro il file, perché la copia nella chat non ha la cartella fonts/
+import base64
+css = re.sub(r"url\('(fonts/[^']+\.woff2)'\)", lambda m: "url('data:font/woff2;base64," + base64.b64encode(open(os.path.join(D, m.group(1)), 'rb').read()).decode() + "')", css)
 html = f'''<!doctype html><html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><title>Hoop Agent</title>
-<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Bungee&display=swap" rel="stylesheet">
 <style>{css}</style></head><body>{body}{js}</body></html>'''
 out = sys.argv[1] if len(sys.argv) > 1 else 'hoop-agent.html'
 open(out, 'w', encoding='utf-8').write(html)
