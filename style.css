@@ -1176,13 +1176,13 @@ tr.mine td { background: rgba(47,209,197,.25) !important; }
 .fg .tg i.bad { background: #ffd2cc; color: #9b1c1c; } .fg .tg i.hot { background: #ffd166; }
 .bo { position: absolute; right: 5px; top: 5px; z-index: 2; width: 46px; height: 46px; border-radius: 50%; border: 2px solid var(--ink); display: grid; place-items: center; background: var(--tg);
   font-family: var(--disp); font-weight: 800; font-style: italic; font-size: 23px; color: var(--tn); -webkit-text-stroke: .6px var(--ink); box-shadow: inset 0 0 0 3px rgba(255,255,255,.5), inset -3px -4px 0 rgba(0,0,0,.18); }
-.fg.t-bronzo { --tg: linear-gradient(135deg, #f0bd8a, #a35b22 60%, #6e3610); --tl: #f6e5d4; --tn: #fff2e4; }
-.fg.t-argento { --tg: linear-gradient(135deg, #ffffff, #b9c2ca 55%, #7d8791); --tl: #eef0f2; --tn: #fff; }
-.fg.t-oro { --tg: linear-gradient(135deg, #fff3a8, #f2c230 50%, #b07a00); --tl: #fff3cf; --tn: #fff8d6; }
-.fg.t-smeraldo { --tg: linear-gradient(135deg, #9af5c8, #18a86a 55%, #075a33); --tl: #daf5e7; --tn: #eafff4; }
-.fg.t-rubino { --tg: linear-gradient(135deg, #ffb0bf, #d81e45 55%, #7c0620); --tl: #fbdfe5; --tn: #fff0f3; }
-.fg.t-diamante { --tg: linear-gradient(135deg, #ffffff, #9fe3ff 40%, #6fb5ff 70%, #c7b5ff); --tl: #e5f6ff; --tn: #fff; }
-.fg.t-opale { --tg: conic-gradient(from 40deg at 40% 40%, #ff9ad5, #ffe28a, #9cffc7, #8fd3ff, #c6a2ff, #ff9ad5); --tl: linear-gradient(90deg, #ffe9f4, #fff8de, #e6fff2, #e4f4ff, #f1e8ff); --tn: #fff; }
+.t-bronzo { --tg: linear-gradient(135deg, #f0bd8a, #a35b22 60%, #6e3610); --tl: #f6e5d4; --tn: #fff2e4; }
+.t-argento { --tg: linear-gradient(135deg, #ffffff, #b9c2ca 55%, #7d8791); --tl: #eef0f2; --tn: #fff; }
+.t-oro { --tg: linear-gradient(135deg, #fff3a8, #f2c230 50%, #b07a00); --tl: #fff3cf; --tn: #fff8d6; }
+.t-smeraldo { --tg: linear-gradient(135deg, #9af5c8, #18a86a 55%, #075a33); --tl: #daf5e7; --tn: #eafff4; }
+.t-rubino { --tg: linear-gradient(135deg, #ffb0bf, #d81e45 55%, #7c0620); --tl: #fbdfe5; --tn: #fff0f3; }
+.t-diamante { --tg: linear-gradient(135deg, #ffffff, #9fe3ff 40%, #6fb5ff 70%, #c7b5ff); --tl: #e5f6ff; --tn: #fff; }
+.t-opale { --tg: conic-gradient(from 40deg at 40% 40%, #ff9ad5, #ffe28a, #9cffc7, #8fd3ff, #c6a2ff, #ff9ad5); --tl: linear-gradient(90deg, #ffe9f4, #fff8de, #e6fff2, #e4f4ff, #f1e8ff); --tn: #fff; }
 .fg.t-cov { --tg: repeating-linear-gradient(45deg, #d9d4c6 0 6px, #c7c1b0 6px 12px); --tl: #ebe7dc; --tn: #5e5a50; }
 .fg.t-cov .bo { -webkit-text-stroke: 0; font-size: 19px; }
 .fg.t-smeraldo .ph::after, .fg.t-rubino .ph::after, .fg.t-diamante .ph::after, .fg.t-opale .ph::after { content: ''; position: absolute; inset: 0; pointer-events: none;
@@ -1225,3 +1225,7 @@ main > p.small b, main > div > p.small b { color: inherit; }
 .po-champ h2, .po-champ b:not(.tap) { font-family: var(--disp) !important; font-weight: 800; font-style: italic; color: var(--ink) !important; text-shadow: none !important; font-size: 34px; }
 #poview .btn.help { background: var(--panel) !important; color: var(--ink) !important; border: 2px solid var(--ink) !important; border-radius: 50% !important; box-shadow: 2px 2px 0 var(--ink) !important; }
 .wr-panel button:not(.btn), .wr-panel a { color: var(--viola) !important; }
+/* righe dei giocatori in Home: striscia con i colori della squadra, valutazione nel colore della rarità */
+.rowlist .pl { position: relative; padding-left: 16px !important; }
+.rowlist .pl::before { content: ''; position: absolute; left: 0; top: 10px; bottom: 10px; width: 8px; border-radius: 3px; background: linear-gradient(var(--t1) 0 60%, var(--t2) 60%); border: 1.5px solid var(--ink); }
+.pl-name .ov[class*="t-"] { background: var(--tg) !important; color: var(--tn) !important; -webkit-text-stroke: .5px var(--ink); border: 2px solid var(--ink) !important; min-width: 34px; text-align: center; font-size: 16px; padding: 1px 6px !important; }

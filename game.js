@@ -3364,9 +3364,10 @@ const UI = {
     else if (!t) { const n = S.offers.filter(o => o.pid === p.id).length; meta = `🆓 Senza squadra${n ? ` · <b>${n} offert${n > 1 ? 'e' : 'a'}</b>` : ''}`; }
     else meta = `${roleLabel(depthChart(t.id, true).get(p.id), null)}${ng ? ` · ${esc(ng)}` : ''}`;
     const stats = '';
-    return `<button class="pl" onclick="UI.player(${p.id})">
+    const c1 = t ? t.color : p.school ? '#2f4a8a' : '#8b8778', c2 = t ? (t.color2.toLowerCase() === '#ffffff' ? '#f5f1e6' : t.color2) : p.school ? '#ffd23f' : '#cfc9b8';
+    return `<button class="pl" style="--t1:${c1};--t2:${c2}" onclick="UI.player(${p.id})">
       ${avatarSVG(p, 44)}
-      <span class="pl-main"><span class="pl-name"><b>${esc(p.name)}</b><span class="ov ${this.ovrClass(p.ovr)}">${p.ovr}</span>${p.dev && p.dev.season === S.season ? `<span class="dv ${p.dev.d > 0 ? 'up' : 'down'}">${p.dev.d > 0 ? '↑' : '↓'}${Math.abs(p.dev.d)}</span>` : ''}</span>
+      <span class="pl-main"><span class="pl-name"><b>${esc(p.name)}</b><span class="ov t-${rarity(p.ovr)}">${p.ovr}</span>${p.dev && p.dev.season === S.season ? `<span class="dv ${p.dev.d > 0 ? 'up' : 'down'}">${p.dev.d > 0 ? '↑' : '↓'}${Math.abs(p.dev.d)}</span>` : ''}</span>
         <span class="pl-sub">${p.pos} · ${p.age} anni${t ? ` · ${esc(t.name)}` : ''}${t && p.gp ? ` · ${r1(avg(p, 'pts'))} pt a partita` : ''}</span>
         <span class="pl-meta">${meta}</span>${stats}</span>
       ${L && t ? `<span class="pl-last"><span class="grade ${gradeClass(L.grade)}">${L.grade}</span><small>ultima</small></span>` : ''}
