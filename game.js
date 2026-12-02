@@ -478,11 +478,13 @@ function repayLoan() {
   addNews(`🏦 Hai chiuso in anticipo il prestito pagando ${fmt$(cost)}.`, 'good');
   return { msg: `Prestito chiuso con ${fmt$(cost)}.`, type: 'good' };
 }
-// quanto entra in una settimana di questa fase: le commissioni sugli stipendi arrivano solo in stagione regolare
+// quanto entra in una settimana: le commissioni sugli stipendi sono divise su tutte le settimane dell'anno,
+// anche quelle di mercato, così d'estate non si va in rosso come se non si avessero giocatori
+const weeklyComm = p => p.team != null ? p.salary * 1e6 * p.comm / 100 / TURNS_PER_YEAR : 0;
 function weeklyIncomeIn(phase) {
   let inc = 0;
   for (const p of clients()) {
-    if (phase === 'reg' && p.team != null) inc += p.salary * 1e6 * p.comm / 100 / REG_WEEKS;
+    inc += weeklyComm(p);
     for (const sp of p.sponsors) inc += sp.value * 1e6 * SPONSOR_CUT / TURNS_PER_YEAR;
   }
   return inc;
@@ -491,7 +493,7 @@ const weeklyNetIn = phase => weeklyIncomeIn(phase) - weeklyCost() - loanRate();
 function weeklyIncomeEstimate() {
   let inc = 0;
   for (const p of clients()) {
-    if (p.team != null) inc += p.salary * 1e6 * p.comm / 100 / REG_WEEKS * (REG_WEEKS / TURNS_PER_YEAR);
+    inc += weeklyComm(p);
     for (const sp of p.sponsors) inc += sp.value * 1e6 * SPONSOR_CUT / TURNS_PER_YEAR;
   }
   return inc;
@@ -2304,6 +2306,7 @@ function advance() {
   payLoanWeek();
   S.rep = r1(S.rep * (0.997 + (S.staff.hq || 0) * 0.0005)); // la fama va mantenuta (una bella sede aiuta)
   for (const p of clients()) for (const sp of p.sponsors) earn(sp.value * 1e6 * SPONSOR_CUT / TURNS_PER_YEAR);
+  for (const p of clients()) earn(weeklyComm(p));
 
   if (S.phase === 'fa') {
     aiFreeAgency(0.35);
@@ -2320,7 +2323,6 @@ function advance() {
   } else if (S.phase === 'reg') {
     powerSnapshot();
     simWeekGames(); played = true;
-    for (const p of clients()) if (p.team != null) earn(p.salary * 1e6 * p.comm / 100 / REG_WEEKS);
     for (const p of Object.values(S.players)) {
       if (p.injury) p.injury--;
       else if (p.injDebt) { p.injDebt--; p.ovr = Math.min(99, p.ovr + 1); p.pot = Math.max(p.pot, p.ovr); if (!p.injDebt && isClient(p)) addNews(`💪 <b>${esc(p.name)}</b> è di nuovo al top della forma: valutazione ${p.ovr}.`, 'good'); } // torna in forma un punto a settimana
@@ -3234,7 +3236,7 @@ const UI = {
         ${hp ? `<button class="hero-tag" onclick="UI.player(${hp.id})">⭐ ${esc(hp.name)} · #${hp.num}${hpT ? ` · ${esc(hpT.name)}` : ''}${hp.team != null ? ` · ${fmtM(hp.salary)}` : ''}</button>` : ''}
       </div>
       <div class="chips">
-        <div class="chip" id="t-cash"><small>💰 Cassa</small><b class="${S.cash < 0 ? 'bad' : ''}">${fmt$(S.cash)}</b><span class="${netNow >= 0 ? 'good' : 'bad'}">${netNow >= 0 ? '+' : ''}${fmt$(netNow)}/sett.</span>${S.phase !== 'reg' ? `<small class="cash-note">in stagione ${netSeason >= 0 ? '+' : ''}${fmt$(netSeason)}</small>` : ''}</div>
+        <div class="chip" id="t-cash"><small>💰 Cassa</small><b class="${S.cash < 0 ? 'bad' : ''}">${fmt$(S.cash)}</b><span class="${netNow >= 0 ? 'good' : 'bad'}">${netNow >= 0 ? '+' : ''}${fmt$(netNow)}/sett.</span></div>
         <div class="chip" id="t-rep"><small>Reputazione</small><b>${S.rep.toFixed(0)}</b><span class="stars">${'★'.repeat(stars)}${'☆'.repeat(5 - stars)}</span></div>
         <div class="chip" id="t-cl"><small>👥 Clienti</small><b>${cl.length} / ${capacity()}</b><span class="muted">${myPos}ª agenzia</span></div>
       </div>
@@ -4081,7 +4083,7 @@ const UI = {
     }
     return `${this.backBar('staff', 'Staff')}
       ${sec === 'str' ? `<h2>Staff e strutture</h2>
-      <p class="muted small">Costi fissi attuali: <b>${fmt$(weeklyCost())}</b> a settimana · entrate medie sull'anno <b>${fmt$(weeklyIncomeEstimate())}</b> a settimana (in stagione regolare ${fmt$(weeklyIncomeIn('reg'))}, fuori stagione ${fmt$(weeklyIncomeIn('fa'))}) · saldo medio <b class="${net >= 0 ? 'good' : 'bad'}">${net >= 0 ? '+' : ''}${fmt$(net)}</b>. Ogni livello aumenta le spese settimanali.</p>
+      <p class="muted small">Costi fissi attuali: <b>${fmt$(weeklyCost())}</b> a settimana · entrate medie sull'anno <b>${fmt$(weeklyIncomeEstimate())}</b> a settimana, tutto l'anno · saldo medio <b class="${net >= 0 ? 'good' : 'bad'}">${net >= 0 ? '+' : ''}${fmt$(net)}</b>. Ogni livello aumenta le spese settimanali.</p>
       ${net < 0 ? '<div class="note warn">⚠️ Stai spendendo più di quanto incassi: prima di potenziare, trova nuovi clienti o firma contratti più ricchi.</div>' : ''}
       <div class="grid">${Object.entries(STAFF).map(([k, s]) => {
         const lvl = S.staff[k] || 0, cost = upgradeCost(lvl, k);
@@ -4467,7 +4469,7 @@ const Tutorial = {
   steps: [
     { t: null, h: 'Benvenuto, agente!', x: 'Sono <b>Coach Gigi</b>. Fai il procuratore: scopri giocatori, li porti nella tua agenzia e guadagni una parte dei loro <b>stipendi</b> e dei loro <b>sponsor</b>. Più crescono loro, più cresci tu.' },
     { t: 't-adv', h: 'Gioca la settimana', x: 'Ogni tocco è una settimana: si giocano le partite, incassi e paghi lo staff. Se qualcuno dei tuoi ne combina una, prima decidi cosa fare: sotto ogni scelta vedi cosa può succedere.' },
-    { t: 't-cash', h: 'Soldi e reputazione', x: 'Qui vedi cassa, <b>reputazione</b> e posti in agenzia. Le commissioni arrivano solo in stagione, quindi d\'estate tieni da parte qualcosa. I campioni parlano solo con agenti che hanno un nome.' },
+    { t: 't-cash', h: 'Soldi e reputazione', x: 'Qui vedi cassa, <b>reputazione</b> e posti in agenzia. Le commissioni sugli stipendi arrivano ogni settimana, anche d\'estate. I campioni parlano solo con agenti che hanno un nome.' },
     { t: 't-next', h: 'Cosa fare ora', x: 'Non sai da dove cominciare? Qui ti suggerisco la prossima mossa e ti ci porto con un tocco.' },
     { t: 'tab-market', h: 'Mercato', x: 'Qui trovi i nuovi clienti. Tocca una casella e poi una figurina: il bollino è la valutazione, il colore dice quanto vale, dal bronzo all\'opale. Nella scheda puoi <b>osservarlo</b>, <b>coltivare</b> un legame o <b>proporti</b> come agente.' },
     { t: 'tab-clients', h: 'Clienti', x: 'I tuoi giocatori. Quando una squadra li vuole arriva un\'<b>offerta</b>: tratti stipendio e anni prima che scada. Tienili contenti, o chiederanno di andarsene.' },
