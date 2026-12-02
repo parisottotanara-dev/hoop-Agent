@@ -1243,3 +1243,12 @@ main > p.small b, main > div > p.small b { color: inherit; }
 #tut.mission .spot { transition: none; }
 /* gli avvisi di pericolo (giallo e rosso) restavano visibili: l'animazione di comparsa teneva ferma l'opacità */
 .toast.arc.hidden, .toast.arc.warn.hidden, .toast.arc.bad.hidden { animation: none !important; opacity: 0 !important; pointer-events: none; }
+/* cercare una squadra: sondaggio e affondo */
+.sv-h { display: block; font-family: var(--disp); font-weight: 800; font-style: italic; font-size: 18px; margin: 12px 0 6px; }
+.sv-res, .sv-list { display: grid; gap: 6px; }
+.sv-row, .sv-pick { display: flex; align-items: center; gap: 10px; background: var(--panel2); border: 1.5px solid var(--ink); border-radius: 6px; padding: 8px 10px; }
+.sv-pick.off { opacity: .55; }
+.sv-pick input { width: 22px; height: 22px; flex: none; accent-color: var(--viola); }
+.sv-t { flex: 1; min-width: 0; display: grid; gap: 2px; } .sv-t small { font-size: 12.5px; color: var(--muted); }
+.sv-lv, .sv-j { font-weight: 700; } .sv-lv.good, .sv-j.good { color: var(--good); } .sv-lv.warn, .sv-j.warn { color: var(--warn); } .sv-lv.bad, .sv-j.bad { color: var(--bad); }
+.sv-go { position: sticky; bottom: 0; background: var(--panel); padding-top: 8px; }
