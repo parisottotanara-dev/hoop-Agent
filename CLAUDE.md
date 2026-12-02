@@ -42,6 +42,7 @@ Claude Code legge questo file da solo all'inizio di ogni sessione su questo prog
 | `.claude/chatmap/` | Copia di lavoro della mappa privata delle chat (`CHAT_MAP.md`, `graph.json`, `notes.json`, `graph.html`). Git la ignora: non va mai nel repository |
 | `.claude/chatmap.json` | Nome del progetto e indirizzo della pagina privata con la mappa |
 | `.claude/skills/chatmap/` | La skill che costruisce e interroga la mappa (sul modello di graphify) |
+| `.claude/skills/grill-me/` | La skill "grill me": domande una alla volta, ognuna con una risposta consigliata, finché la richiesta è chiara; poi un riepilogo da confermare prima di lavorare |
 | `.claude/settings.json` | Hook: aggiornano la mappa prima della compattazione e all'avvio ricordano come scaricarla |
 
 **Ordine degli script** in `index.html` e in `tools/build_artifact.py`: names, nations, events, events_extra, traits, tuning, records_data, art, game. Se aggiungi un file JS, mettilo in tutti e due i posti e anche nella lista `APP` di `sw.js`.
