@@ -4306,6 +4306,8 @@ const Mission = {
   start(key) {
     if (!S) return;
     if (key === 'first') {
+      // solo la prima volta è vera; i ripassi sono una prova: alla fine tutto torna com'era
+      this.practice = !!S.missionsDone; this.snap = this.practice ? JSON.stringify(S) : null;
       const p = this.pick();
       if (!p || clients().length >= capacity()) { toast('Per ora non ci sono svincolati liberi o posti in agenzia: le missioni le trovi nel pulsante ?.', 'info', 'Coach Gigi'); return; }
       this.pid = p.id; missionEasy = p.id;
@@ -4343,7 +4345,7 @@ const Mission = {
   },
   show() {
     const m = this.M[this.on], st = this.step(), n = m.steps.length, k = this.on === 'first' ? 1 : 2;
-    document.getElementById('tut-bubble').innerHTML = deEmo(`<div class="who">Coach Gigi · missione ${k} di 2: ${m.title} · ${this.i + 1}/${n}</div><h4>${st.h}</h4><p>${st.x}</p>
+    document.getElementById('tut-bubble').innerHTML = deEmo(`<div class="who">Coach Gigi · ${this.practice ? 'ripasso, alla fine torna tutto com\'era' : `missione ${k} di 2`}: ${m.title} · ${this.i + 1}/${n}</div><h4>${st.h}</h4><p>${st.x}</p>
       <div class="nav"><button class="skip" onclick="Mission.end(false)">Salta la missione</button>${st.next ? `<span class="btns"><button class="next" onclick="Mission.next()">${st.next}</button></span>` : '<span></span>'}</div>`);
     const tg = st.t && st.t();
     if (tg && !tg.closest('#modal') && !tg.closest('nav') && !tg.closest('header')) {
@@ -4377,6 +4379,12 @@ const Mission = {
     const mb = document.querySelector('#modal .modal-box'); if (mb) mb.style.paddingTop = '';
     if (Tutorial.el) { Tutorial.el.hidden = true; Tutorial.el.classList.remove('mission'); }
     document.documentElement.classList.remove('tut-on');
+    if (this.practice && this.snap) {
+      // ripasso: il giocatore firmato, i soldi spesi e le offerte spariscono
+      S = JSON.parse(this.snap); this.snap = null; this.practice = false;
+      S.missionsDone = true; save(); UI.closeModal(); UI.go('home');
+      return toast('Era solo un ripasso: la tua partita è tornata com\'era.', 'info', 'Coach Gigi');
+    }
     if (S) { S.missionsDone = true; save(); }
     if (done) toast('Buon lavoro, agente! Se ti serve, il pulsante "?" ti rimette con me.', 'good', 'Coach Gigi');
   },

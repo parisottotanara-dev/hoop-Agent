@@ -46,6 +46,18 @@ require('fs').mkdirSync(OUT, { recursive: true });
     await pg.waitForTimeout(400);
   }
   const fine = await pg.evaluate(() => { const p = P(Mission.pid); return { on: Mission.on, cliente: isClient(p), squadra: p.team != null ? teamName(S.teams[p.team]) : null }; });
-  console.log('fine missioni:', JSON.stringify(fine), '| errori:', errs);
+  console.log('fine missioni:', JSON.stringify(fine));
+  // il ripasso dal pulsante ?: si gioca uguale, ma alla fine la partita torna com'era (niente giocatori gratis)
+  const prima = await pg.evaluate(() => { Mission.start('first'); return JSON.stringify({ c: clients().length, cash: S.cash }); });
+  for (let k = 0; k < 30 && await pg.evaluate(() => !!Mission.on); k++) {
+    await pg.waitForTimeout(350);
+    const st = await pg.evaluate(() => { const s = Mission.step(), t = s.t && s.t(); if (t) t.scrollIntoView({ block: 'center' }); return { next: !!s.next, t: !!t }; });
+    if (st.next) { await pg.click('#tut-bubble .next'); continue; }
+    if (!st.t) break;
+    const box = await pg.evaluate(() => { const r = Mission.step().t().getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; });
+    await pg.mouse.click(box[0], box[1]); await pg.waitForTimeout(300);
+  }
+  const dopo = await pg.evaluate(() => JSON.stringify({ c: clients().length, cash: S.cash }));
+  console.log('ripasso: prima', prima, 'dopo', dopo, dopo === prima ? '· tutto come prima' : '· CAMBIATO', '| errori:', errs);
   await b.close();
 })();
