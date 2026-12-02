@@ -1183,7 +1183,7 @@ tr.mine td { background: rgba(47,209,197,.25) !important; }
 .t-rubino { --tg: linear-gradient(135deg, #ffb0bf, #d81e45 55%, #7c0620); --tl: #fbdfe5; --tn: #fff0f3; }
 .t-diamante { --tg: linear-gradient(135deg, #ffffff, #9fe3ff 40%, #6fb5ff 70%, #c7b5ff); --tl: #e5f6ff; --tn: #fff; }
 .t-opale { --tg: conic-gradient(from 40deg at 40% 40%, #ff9ad5, #ffe28a, #9cffc7, #8fd3ff, #c6a2ff, #ff9ad5); --tl: linear-gradient(90deg, #ffe9f4, #fff8de, #e6fff2, #e4f4ff, #f1e8ff); --tn: #fff; }
-.fg.t-cov { --tg: repeating-linear-gradient(45deg, #d9d4c6 0 6px, #c7c1b0 6px 12px); --tl: #ebe7dc; --tn: #5e5a50; }
+.t-cov { --tg: repeating-linear-gradient(45deg, #d9d4c6 0 6px, #c7c1b0 6px 12px); --tl: #ebe7dc; --tn: #5e5a50; }
 .fg.t-cov .bo { -webkit-text-stroke: 0; font-size: 19px; }
 .fg.t-smeraldo .ph::after, .fg.t-rubino .ph::after, .fg.t-diamante .ph::after, .fg.t-opale .ph::after { content: ''; position: absolute; inset: 0; pointer-events: none;
   background: linear-gradient(115deg, transparent 30%, rgba(255,255,255,.6) 45%, transparent 60%); }
@@ -1229,3 +1229,8 @@ main > p.small b, main > div > p.small b { color: inherit; }
 .rowlist .pl { position: relative; padding-left: 16px !important; }
 .rowlist .pl::before { content: ''; position: absolute; left: 0; top: 10px; bottom: 10px; width: 8px; border-radius: 3px; background: linear-gradient(var(--t1) 0 60%, var(--t2) 60%); border: 1.5px solid var(--ink); }
 .pl-name .ov[class*="t-"] { background: var(--tg) !important; color: var(--tn) !important; -webkit-text-stroke: .5px var(--ink); border: 2px solid var(--ink) !important; min-width: 34px; text-align: center; font-size: 16px; padding: 1px 6px !important; }
+/* valutazione nel colore della rarità anche in Lega, rose delle squadre e scheda */
+.ovb { display: inline-grid; place-items: center; min-width: 34px; padding: 1px 6px; border-radius: 6px; background: var(--tg) !important; color: var(--tn) !important;
+  -webkit-text-stroke: .5px var(--ink); border: 2px solid var(--ink) !important; font-family: var(--disp); font-weight: 800; font-style: italic; font-size: 16px; line-height: 1.2; }
+.ovr.ovb { min-width: 52px; height: 52px; border-radius: 50% !important; font-size: 24px; padding: 0; }
+.t-cov.ovb { -webkit-text-stroke: 0; }

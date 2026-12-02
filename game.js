@@ -144,6 +144,8 @@ const exact = p => isClient(p) || p.scouted || !p.school;
 // rarità della figurina secondo la valutazione
 const RARITY = [[94, 'opale'], [89, 'diamante'], [84, 'rubino'], [78, 'smeraldo'], [70, 'oro'], [60, 'argento'], [0, 'bronzo']];
 const rarity = o => RARITY.find(([m]) => o >= m)[1];
+// la valutazione nel colore della rarità (coperta se è solo una stima)
+const ovrTier = p => exact(p) ? rarity(shownOvr(p)) : 'cov';
 // valore come lo percepisci tu (per i prospetti si basa sulle stime dello scout)
 const shownValue = p => exact(p) ? marketValue(p) : marketValue({ ...p, ovr: shownOvr(p), pot: shownPot(p) });
 
@@ -3601,7 +3603,7 @@ const UI = {
         <div class="pc-ht"><div class="pc-name">${esc(p.name)} ${mine ? '<span class="tag fa">tuo cliente</span>' : ''}</div>
         <div class="pc-sub">${POS_IT[p.pos]} · ${p.age} anni · potenziale ${ex ? '' : '~'}${shownPot(p)}</div>
         <div class="phase">${careerPhase(p).join(' ')}${p.injDebt ? ` · forma −${p.injDebt}` : ''}</div></div>
-        <div class="ovr ${this.ovrClass(p.ovr)}">${ex ? '' : '~'}${shownOvr(p)}</div></div>
+        <div class="ovr ovb t-${ovrTier(p)}">${ex ? '' : '~'}${shownOvr(p)}</div></div>
       <div class="seg ptabs">${[['info', 'Sintesi'], ['car', 'Statistiche'], ['story', 'Storia']].map(([k, l]) => `<button class="${T === k ? 'on' : ''}" onclick="UI.player(${pid}, '${k}')">${l}</button>`).join('')}</div>`;
     let body = '';
     if (T === 'info') body = `<dl class="rows">
@@ -3669,7 +3671,7 @@ const UI = {
         <span class="tm-i"><b>${esc(p.name)}${isClient(p) ? ' <span class="tag fa">tuo</span>' : ''}${p.star || p.vip ? ' ' + ic('star', 'in star') : ''}</b>
           <small>${p.injury ? `<span class="bad">infortunato ${p.injury} sett.</span> · ` : ''}${roleLabel(e, p)}${e && e.min ? ` · ~${e.min} min` : ''}</small>
           <small>${p.age} anni · ${fmtM(p.salary)} per ${p.years} ann${p.years > 1 ? 'i' : 'o'}${p.gp ? ` · ${r1(avg(p, 'pts'))} pt` : ''}</small></span>
-        <span class="tm-o"><small>OVR</small><b>${p.ovr}</b></span></button>`;
+        <span class="tm-o"><small>OVR</small><b class="ovb t-${ovrTier(p)}">${p.ovr}</b></span></button>`;
     };
     const order = { start: 0, bench: 1, third: 2, deep: 3 };
     const groups = POS_LIST.map(pos => [pos, roster.filter(p => (dc.get(p.id) || {}).pos === pos && (dc.get(p.id) || {}).slot !== 'deep')
@@ -3751,7 +3753,7 @@ const UI = {
   lgTop() { return `      <h2>Migliori giocatori</h2>
       <div class="tbl-wrap"><table><tr><th>Giocatore</th><th>Squadra</th><th class="num">OVR</th><th>Statistiche</th><th class="num">Stipendio</th></tr>
         ${Object.values(S.players).filter(p => p.team != null && !p.retired).sort((a, b) => playerScore(b) - playerScore(a)).slice(0, 15)
-          .map(p => `<tr class="${isClient(p) ? 'mine' : ''}"><td><a class="pname" href="#" onclick="UI.player(${p.id});return false">${avatarSVG(p, 28)}${esc(p.name)}${p.star || p.vip ? ' ' + ic('star', 'in star') : ''}</a></td><td>${teamOf(p).abbr}</td><td class="num">${p.ovr}</td><td>${statLine(p)}</td><td class="num">${fmtM(p.salary)}</td></tr>`).join('')}
+          .map(p => `<tr class="${isClient(p) ? 'mine' : ''}"><td><a class="pname" href="#" onclick="UI.player(${p.id});return false">${avatarSVG(p, 28)}${esc(p.name)}${p.star || p.vip ? ' ' + ic('star', 'in star') : ''}</a></td><td>${teamOf(p).abbr}</td><td class="num"><span class="ovb t-${ovrTier(p)}">${p.ovr}</span></td><td>${statLine(p)}</td><td class="num">${fmtM(p.salary)}</td></tr>`).join('')}
       </table></div>
 `; },
 
