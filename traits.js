@@ -7,7 +7,7 @@
 'use strict';
 
 const TRAITS = {
-  festaiolo: { label: 'Festaiolo', icon: '🎉', desc: 'Conosce il DJ di ogni città NBA. La sveglia, invece, non l\'ha mai conosciuta.',
+  festaiolo: { label: 'Festaiolo', icon: '🎉', desc: 'Conosce il DJ di ogni città della lega. La sveglia, invece, non l\'ha mai conosciuta.',
     boost: ['vacanza', 'paparazzi', 'tiktok', 'auto', 'catena', 'sonno', 'trasferta', 'matrimonio'], dampen: ['scacchi', 'scuola', 'yoga'] },
   aggressivo: { label: 'Aggressivo', icon: '😤', desc: 'Difende forte anche ai videogiochi. Gli arbitri lo chiamano per nome, e non per affetto.',
     boost: ['tecnico', 'rivalita', 'coach_lite', 'maschera', 'dente', 'mascotte'], dampen: ['bambino', 'ospedale', 'yoga'] },
@@ -92,7 +92,7 @@ const STORY = {
     'Si allenava di notte sotto un lampione, con un canestro senza retina.',
     'Ha iniziato perché alla mensa della scuola il cestista più bravo mangiava gratis.',
     'Il suo primo allenatore era un ex giocatore italiano che urlava solo in dialetto.',
-    'A 10 anni ha scritto una lettera al suo idolo NBA. Gli ha risposto, e da lì non ha più smesso.',
+    'A 10 anni ha scritto una lettera al suo idolo del basket. Gli ha risposto, e da lì non ha più smesso.',
     'Ha imparato il tiro in sospensione da un tutorial guardato duecento volte.',
     'Faceva il raccattapalle per la squadra della città e di nascosto tirava durante l\'intervallo.',
     'Ha giocato la prima partita ufficiale in pigiama: aveva dimenticato la divisa.',
@@ -124,7 +124,7 @@ const STORY = {
     'Sogna di vincere l\'MVP e di essere ricordato. Possibilmente non per le scarpe che indossa.',
     'Vuole una statua davanti al palazzetto. Ha già scelto la posa e ha chiesto che sia più alta di lui.',
     'Vuole entrare nella Hall of Fame e fare il discorso più corto della storia: "Grazie, ciao".',
-    'Sogna di battere un record NBA. Uno qualsiasi, dice. Anche quello dei falli tecnici.',
+    'Sogna di battere un record della lega. Uno qualsiasi, dice. Anche quello dei falli tecnici.',
     'Vuole giocare finché ha 40 anni. Il suo ginocchio sinistro non è d\'accordo.',
     'Sogna di comprare una casa ai genitori. Loro vorrebbero solo che rispondesse al telefono.',
     'Vuole diventare attore dopo il ritiro. Ha già girato un film: 12 visualizzazioni, 10 sono sue.',

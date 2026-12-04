@@ -31,7 +31,7 @@ const OUT = process.argv[2] || null;
     osservare: /osserva/i, prospetti: /prospett/i, Draft: /\bDraft\b/, 'Free Agency': /Free Agency/i, 'monte ingaggi': /monte ingaggi|tetto salariale|salary cap/i,
     'valore di mercato': /valore/i, valutazione: /valutazion/i, 'rarità e colori': /colore dice|bollino/i, umore: /umore|scontent|felice/i, imprevisti: /imprevist/i,
     sponsor: /sponsor/i, scambi: /scambi/i, 'scelte al Draft': /scelt[ae] al Draft|giro \d{4}/i, sondaggio: /senti fino|sondagg|squadre scelte/i, affondo: /affond/i,
-    asta: /cita questa offerta|asta|bluff/i, staff: /\bstaff\b/i, 'posti in agenzia': /posti in agenzia|posti/i, prestito: /prestit/i, camp: /\bcamp\b/i,
+    asta: /cita questa offerta|\basta\b|bluff/i, staff: /\bstaff\b/i, 'posti in agenzia': /posti in agenzia|posti/i, prestito: /prestit/i, camp: /\bcamp\b/i,
     informatore: /informator|soffiat/i, rivali: /rival/i, accademia: /accademia/i, quote: /quot[ae] (delle|dei|societ)/i, 'incontro di lusso': /lusso|jet privato/i,
     'anni di contratto': /\banni\b/i, conference: /conference|Est e Ovest/i, playoff: /playoff/i, 'power ranking': /power ranking/i, infortuni: /infortun/i, potenziale: /potenzial/i };
   const seen = {}, collect = async (where) => {
@@ -72,6 +72,8 @@ const OUT = process.argv[2] || null;
     await pg.waitForTimeout(300); await collect('settimane 1-3');
   }
   R.concetti = seen;
+  // da qui in poi si misurano tocchi e schermate di chi ha già sbloccato tutto (scambi, camp, asta, promesse...)
+  await pg.evaluate(() => { if (S.unl) for (const u of UNLOCKS) S.unl[u.k] = true; S.unlNew = []; });
 
   /* ---------- 3. Tocchi veri per le altre azioni ---------- */
   await pg.evaluate(() => { S.cash = 5e6; S.rep = 60; UI.closeModal(); UI.go('home'); document.getElementById('toast').style.display = 'none'; });

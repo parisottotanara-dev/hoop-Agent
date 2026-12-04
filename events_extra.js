@@ -1,7 +1,7 @@
 /* Hoop Agent — imprevisti speciali.
    rare: true    → capitano raramente, ma possono cambiare una carriera (in bene o in male).
    college: true → solo per i prospetti al college, prima del Draft.
-   {TD} = una squadra NBA che segue il prospetto. */
+   {TD} = una squadra della lega che segue il prospetto. */
 'use strict';
 
 EVENTS.push(
@@ -86,7 +86,7 @@ EVENTS.push(
     cond: { ncaa: true },
     choices: [{ label: 'Lascialo godere il momento', fx: { hype: 15, draftBoost: 4, mor: 6 } }] },
   { id: 'college_infortunio', college: true, ico: '🩹', title: 'Infortunio al college',
-    text: '{P} si è fatto male alla spalla. Gli osservatori NBA sono preoccupati.',
+    text: '{P} si è fatto male alla spalla. Gli osservatori delle squadre sono preoccupati.',
     choices: [
       { label: 'Visite specialistiche e comunicato ($10k)', fx: { cash: -10, draftBoost: -1 } },
       { label: 'Nascondi tutto', fx: { odds: [0.6, {}, { draftBoost: -6, rep: -1 }] } },
@@ -99,7 +99,7 @@ EVENTS.push(
       { label: 'Sostieni la famiglia: resta un anno', fx: { stayCollege: true, mor: 8, pot: 2 } },
     ] },
   { id: 'combine', college: true, ico: '📏', title: '{P} alla Combine',
-    text: 'Tre giorni di test davanti a tutte le squadre NBA: salto, velocità, misure e colloqui. Molti prospetti saltano le prove atletiche per non rischiare.',
+    text: 'Tre giorni di test davanti a tutte le squadre della lega: salto, velocità, misure e colloqui. Molti prospetti saltano le prove atletiche per non rischiare.',
     cond: { phases: ['po'] },
     choices: [
       { label: 'Fa tutti i test', fx: { odds: [0.55, { draftBoost: 4, hype: 6 }, { draftBoost: -2 }] } },
@@ -191,6 +191,16 @@ for (const [id, a] of Object.entries(AGE_RULES)) {
   const e = EVENTS.find(x => x.id === id);
   if (e && a) e.cond = { ...(e.cond || {}), minAge: a };
 }
+// In cima tira vento: un'agenzia rivale punta un tuo campione con il contratto in scadenza.
+// manual: true → non esce a caso, lo lancia il gioco (rivalAssaultWeek in game.js) quando sei tra le agenzie più forti.
+EVENTS.push({ id: 'assalto', manual: true, ico: '🦈', title: '{R} punta {P}',
+  text: 'Sei l\'agenzia da battere e {R} lo sa: ha invitato {P} sul suo yacht e gli ha promesso una commissione da saldo. Il suo contratto scade a fine stagione e lui ci sta pensando.',
+  choices: [
+    { label: 'Abbassagli la commissione di mezzo punto', fx: { comm: -0.5, mor: 15 } },
+    { label: 'Bonus fedeltà', ask: 'player', fx: { cash: -150, scale: true, odds: [0.75, { mor: 15 }, { leave: true }] } },
+    { label: 'Fidati di lui', ask: 'player', fx: { odds: [0.45, { mor: 5 }, { leave: true }] } },
+  ] });
+
 // Imprevisti che hanno senso solo per chi gioca in una squadra
 for (const id of ['vacanza', 'trasferta', 'immobili', 'allenamento_estivo', 'gara_schiacciate', 'tiro_da_tre', 'copertina']) {
   const e = EVENTS.find(x => x.id === id);

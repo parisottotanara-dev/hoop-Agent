@@ -33,7 +33,7 @@ const MID_LEVEL = 12;     // eccezione per squadre sopra il cap
 const MAX_SAL = 50;
 const REG_WEEKS = 20, FA_WEEKS = 3;
 const TURNS_PER_YEAR = FA_WEEKS + REG_WEEKS + 2;
-const SPONSOR_CUT = 0.15; // percentuale dell'agente sugli sponsor
+const SPONSOR_CUT = 0.30; // percentuale dell'agente sugli sponsor (era 0.15: pesavano troppo poco, scelta dell'utente del 04/12/2026)
 const POS = ['PG', 'SG', 'SF', 'PF', 'C'];
 const POS_IT = { PG: 'Playmaker', SG: 'Guardia', SF: 'Ala piccola', PF: 'Ala grande', C: 'Centro' };
 
@@ -218,6 +218,9 @@ function newGame(agencyName, agentName) {
   kid.school = schoolFor(kid);
   S.players[kid.id] = kid; S.clients.push(kid.id);
 
+  // prima stagione: il ragazzo esplode a metà stagione e un colpo di scena arriva entro la decima settimana
+  S.first = { kid: kid.id, rareAt: randi(5, 9) };
+  S.unl = {}; S.unlNew = [];
   addNews(`🏢 Nasce <b>${esc(S.agency)}</b>! Primi clienti: ${esc(vet.name)} e il giovane ${esc(kid.name)}.`, 'gold');
   addNews('📋 È iniziata la Free Agency: sfoglia il <b>Mercato</b> per firmare nuovi assistiti.');
   makeOffersForClientFAs();
@@ -1254,11 +1257,12 @@ function genWeeklyEvents() {
   const p3 = active && k >= 12 ? 0.04 : 0;
   const n = chance(p1) ? 1 + (chance(p2) ? 1 : 0) + (chance(p3) ? 1 : 0) : 0;
   // colpo di scena: raro, una volta sola per giocatore e per tipo
-  if (active && k && chance(0.008 + 0.002 * Math.min(k, 12))) {
+  const forceRare = S.first && !S.first.rare && S.turn >= S.first.rareAt;
+  if (active && k && (forceRare || chance(0.008 + 0.002 * Math.min(k, 12)))) {
     const cand = shuffle(clients().filter(p => !p.retired && !S.inbox.some(x => x.pid === p.id)));
     for (const p of cand) {
       const pool = EVENTS.filter(e => e.rare && condOk(e, p) && !(p.rareSeen || []).includes(e.id));
-      if (pool.length) { const e = pick(pool); p.rareSeen = [...(p.rareSeen || []), e.id]; createEvent(e, p); break; }
+      if (pool.length) { const e = pick(pool); p.rareSeen = [...(p.rareSeen || []), e.id]; createEvent(e, p); if (S.first) S.first.rare = true; break; }
     }
   }
   for (let i = 0; i < n; i++) {
@@ -1268,7 +1272,7 @@ function genWeeklyEvents() {
     for (let tries = 0; tries < 6 && !pool.length; tries++) {
       p = free.length && !chance(0.1) ? pick(free) : null;
       if (p && p.morale < 35 && p.giftLoyal !== S.season && chance(hasTrait(p, 'leale') ? 0.15 : 0.5)) pool = EVENTS.filter(e => e.id === 'rivale');
-      else pool = EVENTS.filter(e => !e.rare && (!e.trait || hasTrait(p, e.trait)) && condOk(e, p) && !S.recentEv.includes(e.id));
+      else pool = EVENTS.filter(e => !e.rare && !e.manual && (!e.trait || hasTrait(p, e.trait)) && condOk(e, p) && !S.recentEv.includes(e.id));
     }
     if (pool.length) createEvent(pickByTrait(pool, p), p);
   }
@@ -1281,7 +1285,7 @@ const LOOK_TXT = {
   mask: () => 'maschera protettiva', headband: () => 'fascia in testa', number: v => 'maglia numero ' + v,
   chain: () => 'catena d\'oro', tooth: () => 'dente scheggiato',
 };
-const gain = (f, inst) => f.cash > 0 ? Math.round(f.cash * (inst ? inst.data.mult || 1 : 1)) : f.cash;
+const gain = (f, inst) => f.cash > 0 || f.scale ? Math.round(f.cash * (inst ? inst.data.mult || 1 : 1)) : f.cash;
 // Testo breve degli effetti di una scelta, mostrato sotto il pulsante e nel risultato.
 function fxText(f, inst) {
   const o = [];
@@ -1388,7 +1392,7 @@ function resolveEvent(instId, idx) {
   const e = EVENTS.find(x => x.id === inst.ev), ch = e && e.choices[idx];
   if (!ch) { S.inbox = S.inbox.filter(x => x.id !== instId); UI.render(); return; }
   const p = inst.pid != null ? P(inst.pid) : null;
-  const cost = Math.max(0, -(ch.fx.cash || 0)) * 1000;
+  const cost = Math.max(0, -(ch.fx.cash ? gain(ch.fx, inst) : 0)) * 1000;
   if (cost && S.cash < cost) return toast(`Servono ${fmt$(cost)}: non hai abbastanza contanti.`);
   const f = { ...ch.fx }, pr = choiceProb(ch, inst, p);
   // cambia il rapporto con squadra e sponsor in base alla scelta
@@ -1812,10 +1816,10 @@ function projTxt(p) {
 }
 /* Ogni settimana al college: partite buone e cattive, voci, osservatori. La proiezione si muove. */
 const PROSPECT_NEWS = [
-  { ph: ['reg'], b: 4, t: '{N} ({S}) segna 38 punti contro una delle migliori difese del campionato. Gli osservatori NBA prendono appunti.' },
+  { ph: ['reg'], b: 4, t: '{N} ({S}) segna 38 punti contro una delle migliori difese del campionato. Gli osservatori delle squadre prendono appunti.' },
   { ph: ['reg'], b: 3, t: 'Tripla doppia per {N} ({S}) in diretta nazionale. Il suo nome sale nelle liste di molte squadre.' },
-  { ph: ['reg'], b: -3, t: 'Serata da dimenticare per {N} ({S}): 2 su 15 al tiro con venti osservatori NBA in tribuna.' },
-  { ph: ['reg'], b: -5, inj: true, t: '{N} ({S}) si rompe il polso: stagione finita. Le squadre NBA aspettano le visite mediche.' },
+  { ph: ['reg'], b: -3, t: 'Serata da dimenticare per {N} ({S}): 2 su 15 al tiro con venti osservatori in tribuna.' },
+  { ph: ['reg'], b: -5, inj: true, t: '{N} ({S}) si rompe il polso: stagione finita. Le squadre della lega aspettano le visite mediche.' },
   { ph: ['reg'], b: -3, t: '{N} ({S}) sospeso per tre partite dopo una lite con il suo allenatore.' },
   { ph: ['reg'], b: 2, t: '{N} ({S}) è cresciuto di 3 centimetri in un anno. Alcuni scout lo vedono in un ruolo nuovo.', h: 3 },
   { ph: ['reg', 'po'], b: 4, ncaa: true, t: '{N} ({S}) trascina il suo college nel torneo di marzo con 27 punti di media.' },
@@ -1824,7 +1828,7 @@ const PROSPECT_NEWS = [
   { ph: ['po'], b: -4, t: 'Alla Combine i medici trovano un problema al ginocchio di {N}. Alcune squadre lo tolgono dalla lista.' },
   { ph: ['po', 'draft'], b: -3, t: 'Colloquio disastroso di {N} con un GM: è arrivato in ritardo e ha parlato solo di macchine.' },
   { ph: ['po', 'draft'], b: 2, t: 'Provino privato perfetto per {N}: si dice che una squadra della lotteria lo voglia a tutti i costi.' },
-  { ph: ['fa', 'reg'], b: -2, t: 'Spuntano vecchi post di {N} di quando aveva 15 anni. La sua squadra lo difende, ma qualche squadra NBA si raffredda.' },
+  { ph: ['fa', 'reg'], b: -2, t: 'Spuntano vecchi post di {N} di quando aveva 15 anni. La sua squadra lo difende, ma qualche squadra si raffredda.' },
 ];
 // gioca in un college americano (non all'estero, non in G-League)
 const isNcaa = p => !!p.school && !/\(|G-League/.test(p.school);
@@ -1871,6 +1875,7 @@ function recommend(pid, tid) {
   if (p.team === tid) return { msg: `${p.name} gioca già nei ${t.name}.`, type: 'warn' };
   // per chi ha già una squadra si propone uno scambio (i bot scelgono la contropartita migliore)
   if (p.team != null && !p.school) { const c = tradeCands(p, tid)[0]; return c ? proposeTrade(pid, tid, c.x ? c.x.id : null) : { msg: 'Nessuno scambio possibile con quella squadra.', type: 'warn' }; }
+  if (p.school && p.promise === tid) return { msg: `I ${t.name} l'hanno già messo nella loro lista.`, type: 'warn' };
   p.lastRec = S.turn;
   const ok = chance(recChance(p, tid));
   if (!ok) {
@@ -1879,8 +1884,10 @@ function recommend(pid, tid) {
   }
   changeTeamRel(tid, 1);
   if (p.school) {
-    p.promise = tid; p.draftBoost = (p.draftBoost || 0) + 4;
-    if (!isClient(p)) p.bond = clamp((p.bond || 0) + 10, 0, 100);
+    // la spinta nelle previsioni e il legame arrivano solo la prima volta: dopo si può solo cambiare squadra
+    const first = !p.recBoost;
+    p.promise = tid;
+    if (first) { p.recBoost = true; p.draftBoost = (p.draftBoost || 0) + 4; if (!isClient(p)) p.bond = clamp((p.bond || 0) + 10, 0, 100); }
     addNews(`📣 I ${esc(teamName(t))} hanno messo ${esc(p.name)} nella loro lista: se è libero al loro turno, lo sceglieranno.`, 'good');
     return { msg: `I ${t.name} lo sceglieranno se è ancora libero alla loro scelta (oggi la #${draftSlot(tid)}).`, type: 'good' };
   }
@@ -1948,7 +1955,7 @@ function survey(pid, tids) {
   p.sv = { turn: S.turn, res: { ...svRes(p), ...res } };
   const n = Object.values(res).filter(r => r.oid).length;
   if (n) addNews(`📨 ${n} squadr${n > 1 ? 'e hanno' : 'a ha'} fatto un'offerta per <b>${esc(p.name)}</b> dopo il tuo sondaggio.`);
-  return { msg: n ? `${n} offert${n > 1 ? 'e' : 'a'} per ${p.name}: guarda chi ha risposto e, con chi è tiepido, puoi affondare.` : `Per ora nessuna offerta per ${p.name}: prova ad affondare o riprova la settimana prossima.`, type: n ? 'good' : 'info' };
+  return { msg: n ? `${n} offert${n > 1 ? 'e' : 'a'} per ${p.name}: guarda chi ha risposto${unl('asta') ? ' e, con chi è tiepido, puoi affondare' : ''}.` : `Per ora nessuna offerta per ${p.name}: ${unl('asta') ? 'prova ad affondare o ' : ''}riprova la settimana prossima.`, type: n ? 'good' : 'info' };
 }
 // affondo: proponi tu il contratto; più chiedi poco rispetto al suo valore, più è facile che dicano sì
 const pushCost = p => Math.max(10000, Math.round(marketValue(p) * 1e6 * 0.01 / 1000) * 1000);
@@ -2056,8 +2063,50 @@ const CHAL_TYPES = {
   loyal: { t: () => 'Non perdere nessun cliente per colpa delle agenzie rivali', n: () => 1 },
 };
 const chalReward = () => { const i = S.season - 2026; return { cash: Math.min(900, 100 + i * 50), rep: 1 }; };
+/* ---------- Novità: le cose avanzate arrivano un po' alla volta ----------
+   Si parte con l'essenziale (trovare clienti, trattare, offerte, imprevisti, sponsor). Il resto si sblocca strada facendo
+   e Coach Gigi lo presenta in Home con due righe. Le partite iniziate prima di questa novità hanno già tutto (S.unl assente). */
+// stagioni finite per chi gioca: la nuova comincia con la Free Agency, dopo la serata del Draft
+const seasonsDone = () => S.history.length - (S.phase === 'draft' ? 1 : 0);
+const UNLOCKS = [
+  { k: 'scambi', when: () => seasonsDone() >= 1 || (S.phase === 'reg' && S.week >= 3) || clients().some(p => p.tradeReq), h: 'Gli scambi',
+    x: 'Da oggi puoi proporre uno <b>scambio</b> per un cliente sotto contratto: dalla sua scheda scegli la squadra e cosa chiedere in cambio. Il mercato degli scambi chiude alla settimana 14.' },
+  { k: 'asta', when: () => seasonsDone() >= 1, h: 'Asta e affondo',
+    x: 'Nuova Free Agency, nuove armi. Con l\'<b>asta</b> dici a una squadra che hai un\'offerta migliore (occhio al bluff); con l\'<b>affondo</b> proponi tu il contratto a chi è tiepido.' },
+  { k: 'cura', when: () => seasonsDone() >= 1, h: 'Camp e cura dei clienti',
+    x: 'Da quest\'estate puoi mandare i clienti al <b>camp</b> con una leggenda e curarne fisico e immagine con preparatori e campagne. Trovi tutto nella loro scheda.' },
+  { k: 'promesse', when: () => seasonsDone() >= 2 || (seasonsDone() >= 1 && S.phase === 'reg'), h: 'Promesse e incontro di lusso',
+    x: 'Per i giocatori più difficili ora hai due carte: le <b>promesse</b> in trattativa, da mantenere entro fine stagione, e l\'<b>incontro di lusso</b>, con jet privato e cena con la famiglia.' },
+  { k: 'sede', when: () => S.rep >= 20, h: 'Una sede vera',
+    x: 'Cominci ad avere un nome: nello Staff puoi prendere una <b>sede</b>. Fa colpo sui giocatori e aiuta a tenere alta la reputazione.' },
+  { k: 'informatore', when: () => S.rep >= 25, h: 'L\'informatore',
+    x: 'Qualcuno vuole lavorare per te: nello Staff puoi assumere un <b>informatore</b>. Ti passa soffiate sui prospetti e sulle agenzie rivali che li corteggiano.' },
+  { k: 'centro', when: () => S.rep >= staffRepReq('center', 0), h: 'Il centro di allenamento',
+    x: 'Ora puoi costruire un <b>centro di allenamento</b> tutto tuo: i clienti si fanno male meno spesso e da veterani calano più piano. Costa tanto, si trova nello Staff.' },
+  { k: 'accademia', when: () => S.rep >= ACADEMY_REP, h: 'L\'accademia',
+    x: 'Le famiglie ti affidano i figli: nello Staff puoi aprire un\'<b>accademia</b>. Ogni estate forma ragazzi che arrivano al Draft già legati a te.' },
+  { k: 'traguardi', when: () => S.rep >= 60 || seasonsDone() >= 6, h: 'Traguardi da leggenda',
+    x: 'Hai fatto tanta strada. Negli <b>Obiettivi</b> ora trovi i traguardi più grandi: la Hall of Fame della tua agenzia, le dinastie, i record. Roba per pochi.' },
+  { k: 'assalti', when: () => S.rep >= 80 || UI.agencyRanking().findIndex(r => r.mine) <= 1, h: 'In cima tira vento',
+    x: 'Sei tra le agenzie più forti e le rivali se ne sono accorte: da ora proveranno a portarti via i campioni con il contratto in scadenza. Tienili contenti.' },
+  { k: 'investimenti', when: () => S.cash >= 1.5e6 || seasonsDone() >= 3, h: 'Investimenti',
+    x: 'Hai messo da parte un bel gruzzolo: nello Staff puoi comprare <b>quote delle squadre</b> o aprire una fondazione benefica.' },
+];
+const unl = k => !S.unl || !!S.unl[k];
+const STAFF_UNL = { hq: 'sede', informer: 'informatore', center: 'centro', academy: 'accademia' };
+function checkUnlocks() {
+  if (!S.unl) return;
+  for (const u of UNLOCKS) if (!S.unl[u.k] && u.when()) {
+    S.unl[u.k] = true; (S.unlNew = S.unlNew || []).push(u.k);
+    addNews(`🆕 Novità: <b>${esc(u.h)}</b>. ${u.x}`, 'gold');
+  }
+}
+const CHAL_BIG = { cash: 150, rep: 3 }; // premio della sfida facile della prima stagione
 function newChallenges() {
-  S.chal = { season: S.season, list: shuffle(Object.keys(CHAL_TYPES)).slice(0, 3).map(id => ({ id, n: CHAL_TYPES[id].n(S.season - 2026), prog: 0, done: false, failed: false })) };
+  // nella prima stagione una delle tre è facile e ha un premio speciale: trovare il primo sponsor
+  const first = S.first && !S.history.length;
+  const ids = first ? ['sponsors', ...shuffle(Object.keys(CHAL_TYPES).filter(k => k !== 'sponsors')).slice(0, 2)] : shuffle(Object.keys(CHAL_TYPES)).slice(0, 3);
+  S.chal = { season: S.season, list: ids.map((id, i) => ({ id, n: CHAL_TYPES[id].n(S.season - 2026), prog: 0, done: false, failed: false, ...(first && !i ? { big: true } : {}) })) };
 }
 function chalUpdate(id, v, mode = 'add') {
   if (!S.chal) return;
@@ -2070,7 +2119,7 @@ function chalUpdate(id, v, mode = 'add') {
 }
 function completeChal(c) {
   c.done = true;
-  const r = chalReward();
+  const r = c.big ? CHAL_BIG : chalReward();
   earn(r.cash * 1000); changeRep(r.rep);
   const txt = `${CHAL_TYPES[c.id].t(c.n)} · Premio: ${fmt$(r.cash * 1000)} e +${r.rep} reputazione`;
   addNews(`🎯 Sfida completata: <b>${esc(CHAL_TYPES[c.id].t(c.n))}</b>! Premio ${fmt$(r.cash * 1000)}.`, 'gold');
@@ -2120,7 +2169,7 @@ function academyClass() {
 }
 
 /* ================================================================== */
-/* Investimenti di lungo periodo: quote di una squadra NBA, fondazione */
+/* Investimenti di lungo periodo: quote di una squadra della lega, fondazione */
 /* ================================================================== */
 const stakePrice = t => Math.round((10 + t.market * 20) * 1e6); // prezzo di un 5%
 const stakeOf = tid => (S.stakes || {})[tid] || 0;
@@ -2257,7 +2306,7 @@ function recSeason() {
   }
 }
 function recNews(p, what, allTime) {
-  addNews(allTime ? `📜 <b>RECORD DI SEMPRE!</b> ${esc(p.name)}: ${esc(what)}. Battuto un primato della storia NBA!`
+  addNews(allTime ? `📜 <b>RECORD DI SEMPRE!</b> ${esc(p.name)}: ${esc(what)}. Battuto un primato della storia della lega!`
     : `📜 Migliore prestazione dal 2026: ${esc(p.name)}, ${esc(what)}.`, isClient(p) || allTime ? 'gold' : '');
   if (isClient(p)) { const m = [`${p.name}: ${what}${allTime ? ' · record di sempre!' : ' · il migliore dal 2026'}`, 'goal', allTime ? 'Record storico!' : 'Record!']; if (UI.advancing) UI.goalQueue.push(m); else toast(...m); }
 }
@@ -2337,6 +2386,8 @@ function advance() {
     }
     if (S.week === 10) allStar();
     if (S.week === 12) extensionOffers();
+    if (S.week === 8 && S.first && !S.first.boom) firstBoom();
+    rivalAssaultWeek();
     tradeWeek();
     aiTradeWeek();
     if (S.week === TRADE_DEADLINE) addNews('⏰ Chiude il mercato degli scambi: fino all\'estate le rose restano queste.');
@@ -2370,6 +2421,7 @@ function advance() {
   } else S.debtWeeks = 0;
 
   checkGoals();
+  checkUnlocks();
   save(); UI.render();
   if (S.over) { UI.advancing = false; return UI.gameOver(); }
   const after = () => {
@@ -2393,6 +2445,32 @@ function advance() {
   else if (played && S.showGames !== false) UI.showWeek(after); else after();
 }
 
+// In cima tira vento: chi guida la classifica delle agenzie si vede puntare i campioni con il contratto in scadenza
+function rivalAssaultWeek() {
+  if (S.phase !== 'reg' || S.week < 3 || S.week > 16 || !unl('assalti')) return;
+  const rank = UI.agencyRanking().findIndex(r => r.mine) + 1;
+  const heat = rank === 1 ? 1 : rank === 2 ? 0.6 : S.rep >= 80 ? 0.5 : 0;
+  const e = heat && EVENTS.find(x => x.id === 'assalto');
+  if (!e) return;
+  for (const p of shuffle(clients())) {
+    if (p.ovr < 80 || p.team == null || p.years !== 1 || p.assault === S.season || S.inbox.some(x => x.pid === p.id)) continue;
+    if (!chance(0.09 * heat)) continue;
+    p.assault = S.season; createEvent(e, p);
+    return;
+  }
+}
+// prima stagione: il giovane con cui si comincia ha la sua esplosione a metà campionato
+function firstBoom() {
+  S.first.boom = true;
+  const p = P(S.first.kid);
+  if (!p || p.retired || !isClient(p)) return;
+  const d = Math.min(4, p.pot - 2 - p.ovr);
+  if (d < 2) return;
+  p.ovr += d; if (p.school) p.draftBoost = (p.draftBoost || 0) + 2;
+  p.dev = { season: S.season, d }; p.hype = Math.min(100, (p.hype || 0) + 10);
+  addNews(`🚀 <b>${esc(p.name)}</b> è esploso: ${p.school ? `al college segna più di tutti e` : 'in allenamento è un altro giocatore e'} la sua valutazione sale a <b>${p.ovr}</b> (+${d}).${p.school ? ' Le squadre cominciano a parlare di lui per il Draft.' : ''}`, 'gold');
+  UI.goalQueue.push([`${p.name} +${d}: ora vale ${p.ovr}${p.school ? ' e sale nelle previsioni del Draft' : ''}`, 'goal', `${p.name} è cresciuto!`]);
+}
 function allStar() {
   const all = Object.values(S.players).filter(p => p.team != null && !p.retired).sort((a, b) => playerScore(b) - playerScore(a)).slice(0, 24);
   const mine = all.filter(isClient);
@@ -2401,6 +2479,8 @@ function allStar() {
   chalUpdate('allstar', mine.length, 'set');
   addNews(`⭐ All-Star Game: ${mine.length ? 'tra i convocati i tuoi ' + mine.map(p => '<b>' + esc(p.name) + '</b>').join(', ') : 'nessun tuo cliente convocato'}.`, mine.length ? 'gold' : '');
   if (mine.length) checkGoal('allstar', true);
+  ag().allstars = { season: S.season, n: mine.length };
+  checkGoal('allstar5', mine.length >= 5);
 }
 function extensionOffers() {
   for (const p of clients()) {
@@ -2650,6 +2730,11 @@ function poFinish() {
   const fin = poRound(5)[0];
   addNews(`🏆 <b>Finali</b>: i ${esc(teamName(S.teams[champ]))} battono i ${esc(teamName(S.teams[poLoser(fin)]))} ${Math.max(fin.wa, fin.wb)}-${Math.min(fin.wa, fin.wb)}! Campioni ${seasonLabel()}.`, 'gold');
   const playoffTeams = new Set(po.series.filter(s => s.round >= 2).flatMap(s => [s.a, s.b]));
+  if (clients().some(p => p.team === champ)) {
+    const a = ag(); if (!a.titles.includes(S.season)) a.titles.push(S.season);
+    checkGoal('titles5', a.titles.length >= 5);
+    checkGoal('dynasty', [0, 1, 2].every(i => a.titles.includes(S.season - i)));
+  }
   for (const p of clients()) {
     if (p.team === champ) {
       p.career.titles++; p.hype = clamp(p.hype + 12, 0, 100); p.morale = clamp(p.morale + 15, 0, 100);
@@ -2662,7 +2747,7 @@ function poFinish() {
   if (mvp) {
     mvp.career.mvp++; mvp.hype = clamp(mvp.hype + 30, 0, 100);
     addNews(`🥇 MVP della stagione: <b>${esc(mvp.name)}</b> (${esc(teamName(teamOf(mvp)))}, ${statLine(mvp)}).`, 'gold');
-    if (isClient(mvp)) { changeRep(6); checkGoal('mvp', true); }
+    if (isClient(mvp)) { changeRep(6); checkGoal('mvp', true); ag().mvps++; checkGoal('mvp3', ag().mvps >= 3); }
   }
   const rookies = pool.filter(p => p.rookieSeason === S.season).sort((a, b) => avg(b, 'pts') - avg(a, 'pts'));
   if (rookies[0]) {
@@ -2675,6 +2760,9 @@ function poFinish() {
   changeRep(tot / 90 - 0.5);
   S.history.push({ season: seasonLabel(), income: S.seasonIncome, expense: S.seasonExpense, rep: S.rep, clients: S.clients.length });
   checkGoal('million', S.seasonIncome >= 1e6);
+  checkGoal('income10', S.seasonIncome >= 1e7);
+  const asg = ag().allstars;
+  agRecords({ income: S.seasonIncome, stars: clients().filter(p => p.ovr >= 85).length, allstars: asg && asg.season === S.season ? asg.n : 0, clients: S.clients.length });
 }
 
 /* ---------- Telecronaca: la partita raccontata canestro per canestro ---------- */
@@ -2942,6 +3030,7 @@ function offseason() {
       const c = p.career, bonus = c.titles * 2 + c.allstar * 0.8 + c.mvp * 4 + c.seasons * 0.2;
       changeRep(bonus);
       addNews(`🎖️ Il tuo cliente <b>${esc(p.name)}</b> si ritira dopo ${c.seasons} stagioni (${c.titles} titoli, ${c.allstar} All-Star).`, 'gold');
+      hofCheck(p);
       S.clients = S.clients.filter(id => id !== p.id);
     }
   }
@@ -2993,11 +3082,21 @@ const GOALS = [
   ['rep50', 'Reputazione 50'],
   ['rich', 'Patrimonio di $10M'],
   ['legend', 'Reputazione 100: agente leggendario'],
-  ['owner', 'Diventa socio di una squadra NBA'],
+  ['owner', 'Diventa socio di una squadra'],
   ['majority', 'Compra il 51% di una squadra: sei il presidente'],
-  ['fullowner', 'Compra un\'intera squadra NBA'],
+  ['fullowner', 'Compra un\'intera squadra'],
   ['homegrown', 'Crea un campione: un ragazzo della tua accademia arriva a 90'],
+  // traguardi da leggenda: si vedono dopo la novità "traguardi"
+  ['hof', 'Un tuo cliente entra nella Hall of Fame dell\'agenzia'],
+  ['allstar5', 'Cinque clienti all\'All-Star Game nella stessa stagione'],
+  ['stars10', 'Dieci clienti da 85 in su nello stesso momento'],
+  ['income10', 'Incassa $10M in una stagione'],
+  ['mvp3', 'Tre MVP vinti dai tuoi clienti'],
+  ['titles5', 'Cinque stagioni con un tuo cliente campione'],
+  ['dynasty', 'Dinastia: un tuo cliente campione per tre stagioni di fila'],
+  ['hof5', 'Cinque clienti nella Hall of Fame dell\'agenzia'],
 ];
+const LONG_GOALS = new Set(['hof', 'allstar5', 'stars10', 'income10', 'mvp3', 'titles5', 'dynasty', 'hof5']);
 // Ricompense degli obiettivi: più è difficile, più si vince
 const GOAL_REWARDS = {
   five: { cash: 50 },
@@ -3015,7 +3114,44 @@ const GOAL_REWARDS = {
   majority: { cash: 2000, badge: true },
   fullowner: { rep: 5 },
   homegrown: { cash: 1500, rep: 5, star: true },
+  // traguardi da leggenda: premi in soldi contenuti, a quel punto della carriera contano di più titoli e reputazione
+  hof: { cash: 300, rep: 3 },
+  allstar5: { cash: 750, rep: 3 },
+  stars10: { cash: 1000, rep: 3 },
+  income10: { rep: 3, brandRel: 10 },
+  mvp3: { cash: 1000, rep: 5 },
+  titles5: { cash: 1500, rep: 5 },
+  dynasty: { cash: 1500, rep: 5, dynasty: true },
+  hof5: { cash: 1500, rep: 5, hofBadge: true },
 };
+/* ---------- Storia dell'agenzia: Hall of Fame, titoli, MVP e record ---------- */
+const ag = () => (S.ag = S.ag || { titles: [], mvps: 0, hof: [], best: {} });
+// a fine carriera un cliente con una grande carriera entra nella Hall of Fame della tua agenzia
+function hofCheck(p) {
+  const c = p.career;
+  if (!(c.allstar >= 3 || c.mvp >= 1 || c.titles >= 2)) return;
+  const a = ag();
+  a.hof.push({ name: p.name, pos: p.pos, season: seasonLabel(), allstar: c.allstar, mvp: c.mvp, titles: c.titles, seasons: c.seasons });
+  changeRep(2);
+  addNews(`🏛️ <b>${esc(p.name)}</b> entra nella Hall of Fame della tua agenzia: ${c.titles} titoli, ${c.allstar} All-Star, ${c.mvp} MVP.`, 'gold');
+  checkGoal('hof', true); checkGoal('hof5', a.hof.length >= 5);
+}
+// record dell'agenzia: a fine stagione, se ne batti uno lo festeggi
+const AG_RECORDS = [['income', 'Commissioni in una stagione', v => fmt$(v)], ['stars', 'Clienti da 85 in su', v => v], ['allstars', 'Clienti all\'All-Star nella stessa stagione', v => v], ['clients', 'Clienti in agenzia', v => v]];
+function agRecords(vals) {
+  const a = ag(), news = [];
+  for (const [k, l, f] of AG_RECORDS) {
+    const v = vals[k] || 0, old = a.best[k];
+    if (old == null || v > old.v) {
+      if (old && old.v > 0 && S.history.length >= 3) news.push(`${l}: ${f(v)} (prima ${f(old.v)})`);
+      a.best[k] = { v, season: seasonLabel() };
+    }
+  }
+  if (news.length) {
+    addNews(`📈 Nuovo record dell'agenzia: ${esc(news.join(' · '))}.`, 'gold');
+    if (UI.goalQueue) UI.goalQueue.push([news.join(' · '), 'goal', news.length > 1 ? 'Nuovi record dell\'agenzia!' : 'Record dell\'agenzia!']);
+  }
+}
 function rewardText(r) {
   const o = [];
   if (r.cash) o.push(fmt$(r.cash * 1000));
@@ -3026,6 +3162,8 @@ function rewardText(r) {
   if (r.title) o.push('🏆 titolo di Agente leggendario');
   if (r.badge) o.push('👑 titolo di Presidente');
   if (r.star) o.push('🌟 titolo di Scopritore di talenti');
+  if (r.dynasty) o.push('👑 titolo di Re delle dinastie');
+  if (r.hofBadge) o.push('🏛️ titolo di Casa dei campioni');
   return o.join(' · ');
 }
 function giveReward(k) {
@@ -3044,6 +3182,8 @@ function giveReward(k) {
   if (r.title) S.legend = true;
   if (r.badge) S.president = true;
   if (r.star) S.talentScout = true;
+  if (r.dynasty) S.dynasty = true;
+  if (r.hofBadge) S.hofBadge = true;
   return txt;
 }
 function checkGoal(k, cond) {
@@ -3060,6 +3200,7 @@ function checkGoals() {
   checkGoal('rep50', S.rep >= 50);
   checkGoal('rich', S.cash >= 1e7);
   checkGoal('legend', S.rep >= 100);
+  checkGoal('stars10', clients().filter(p => p.ovr >= 85).length >= 10);
 }
 
 /* ================================================================== */
@@ -3138,7 +3279,7 @@ const UI = {
     app.innerHTML = deEmo(`
       <header class="top">
         <div class="top-row">
-          <div class="brand">${ic('ball', 'logo')} <span>${esc(S.agency)}</span>${S.legend ? ` <span class="legend" title="Agente leggendario">${ic('trophy')}</span>` : ''}${S.president ? ` <span class="legend" title="Presidente">${ic('crown')}</span>` : ''}${S.talentScout ? ` <span class="legend" title="Scopritore di talenti">${ic('star')}</span>` : ''}</div>
+          <div class="brand">${ic('ball', 'logo')} <span>${esc(S.agency)}</span>${S.legend ? ` <span class="legend" title="Agente leggendario">${ic('trophy')}</span>` : ''}${S.president ? ` <span class="legend" title="Presidente">${ic('crown')}</span>` : ''}${S.talentScout ? ` <span class="legend" title="Scopritore di talenti">${ic('star')}</span>` : ''}${S.dynasty ? ` <span class="legend" title="Re delle dinastie">${ic('ring')}</span>` : ''}${S.hofBadge ? ` <span class="legend" title="Casa dei campioni">${ic('medal')}</span>` : ''}</div>
           <div class="spacer"></div>
           <div class="cash-pill ${S.cash < 0 ? 'bad' : ''}" id="t-cash2">${fmt$(S.cash)}</div>
           <button class="btn help" id="t-feedback" onclick="openFeedback()" aria-label="Dai un parere">${ic('chat')}</button>
@@ -3170,7 +3311,7 @@ const UI = {
     return `<div class="start">
       <div class="start-hero">${heroSVG(null)}</div>
       <h1>Hoop <span>Agent</span></h1>
-      <p>Un telefono, due clienti e trecentomila dollari per arrivare in cima alla NBA.</p>
+      <p>Un telefono, due clienti e trecentomila dollari per diventare l'agente più potente della lega.</p>
       ${UI.installHint()}
       <form onsubmit="event.preventDefault(); UI.start(this)">
         <label>Il tuo nome<input id="f-agent" name="agent" maxlength="30" placeholder="Es. Marco Rossi" required></label>
@@ -3244,6 +3385,7 @@ const UI = {
       ${S.cash < 0 ? `<div class="debt-box">${ic('alert')}<div><b>Sei in rosso di ${fmt$(-S.cash)}</b>
         <span>${S.debtWeeks ? `Hai ${4 - S.debtWeeks} settiman${4 - S.debtWeeks > 1 ? 'e' : 'a'} per rientrare, poi ti ritirano la licenza.` : 'Se resti in rosso per 4 settimane ti ritirano la licenza.'}</span>
         ${S.loan ? `<span>Hai già un prestito in corso: la banca non ti dà altro.</span>` : `<button class="btn primary sm" onclick="UI.loanModal()">Chiedi un prestito</button>`}</div></div>` : ''}
+      ${this.unlCard()}
       ${this.nextMove()}
       <div id="t-ev">
       ${poOn() ? this.poHomeCard() : ''}
@@ -3284,13 +3426,23 @@ const UI = {
     return `<div class="item ${n.cls}"><i>${ic(m ? emoIcon(m[1]) : 'ball')}</i><div>${m ? n.text.slice(m[0].length) : n.text}<small>${esc(n.when)}</small></div></div>`;
   },
   chalModal() {
-    this.openModal(`<h3>Sfide della stagione</h3><p class="small muted">Premio di ${fmt$(chalReward().cash * 1000)} per ognuna.</p>
-      <div class="chals">${S.chal.list.map(c => `<div class="chal ${c.done ? 'done' : c.failed ? 'failed' : ''}"><b>${esc(CHAL_TYPES[c.id].t(c.n))}</b><small>${esc(chalProgressTxt(c))}</small></div>`).join('')}</div>`);
+    this.openModal(`<h3>Sfide della stagione</h3><p class="small muted">Premio di ${fmt$(chalReward().cash * 1000)} e +${chalReward().rep} reputazione per ognuna${S.chal.list.some(c => c.big) ? ', di più per quella speciale' : ''}.</p>
+      <div class="chals">${S.chal.list.map(c => `<div class="chal ${c.done ? 'done' : c.failed ? 'failed' : ''}"><b>${esc(CHAL_TYPES[c.id].t(c.n))}</b><small>${c.big && !c.done ? `Premio speciale: ${fmt$(CHAL_BIG.cash * 1000)} e +${CHAL_BIG.rep} reputazione · ` : ''}${esc(chalProgressTxt(c))}</small></div>`).join('')}</div>`);
   },
   goalsModal() {
-    this.openModal(`<h3>Obiettivi</h3><p class="small muted">${Object.keys(S.goals).length} raggiunti su ${GOALS.length}. Ognuno ha la sua ricompensa.</p>
-      <div class="goals">${GOALS.map(([k, l]) => `<div class="goal ${S.goals[k] ? 'done' : ''}"><span class="gi">${S.goals[k] ? ic('check') : '<i class="box"></i>'}</span>
-        <span class="gt"><b>${esc(l)}</b><small>${S.goals[k] ? `Ricompensa ottenuta (${S.goals[k]}): ` : '🎁 '}${esc(rewardText(GOAL_REWARDS[k]))}</small></span></div>`).join('')}</div>`);
+    const long = unl('traguardi'), G = GOALS.filter(([k]) => !LONG_GOALS.has(k) || long || S.goals[k]), a = ag();
+    const row = ([k, l]) => `<div class="goal ${S.goals[k] ? 'done' : ''}"><span class="gi">${S.goals[k] ? ic('check') : '<i class="box"></i>'}</span>
+        <span class="gt"><b>${esc(l)}</b><small>${S.goals[k] ? `Ricompensa ottenuta (${S.goals[k]}): ` : '🎁 '}${esc(rewardText(GOAL_REWARDS[k]))}</small></span></div>`;
+    const done = G.filter(([k]) => S.goals[k]).length;
+    this.openModal(`<h3>Obiettivi</h3><p class="small muted">${done} raggiunti su ${G.length}. Ognuno ha la sua ricompensa.</p>
+      <div class="goals">${G.filter(([k]) => !LONG_GOALS.has(k)).map(row).join('')}</div>
+      ${long ? `<h3 style="margin-top:16px">Traguardi da leggenda</h3><div class="goals">${G.filter(([k]) => LONG_GOALS.has(k)).map(row).join('')}</div>
+      <h3 style="margin-top:16px">Hall of Fame dell'agenzia</h3>
+      ${a.hof.length ? `<div class="goals">${a.hof.map(h => `<div class="goal done"><span class="gi">${ic('crown')}</span><span class="gt"><b>${esc(h.name)}</b><small>${h.pos} · ritirato nel ${h.season} · ${h.titles} titoli, ${h.allstar} All-Star, ${h.mvp} MVP</small></span></div>`).join('')}</div>`
+        : '<p class="small muted">Ci entra chi chiude la carriera con te dopo almeno 3 All-Star, un MVP o 2 titoli.</p>'}
+      <h3 style="margin-top:16px">Record dell'agenzia</h3>
+      <div class="goals">${AG_RECORDS.map(([k, l, f]) => `<div class="goal"><span class="gi">${ic('medal')}</span><span class="gt"><b>${esc(l)}: ${a.best[k] ? f(a.best[k].v) : '-'}</b><small>${a.best[k] ? `stagione ${a.best[k].season}` : 'ancora nessuno'}</small></span></div>`).join('')}
+        <div class="goal"><span class="gi">${ic('trophy')}</span><span class="gt"><b>Stagioni con un cliente campione: ${a.titles.length}</b><small>MVP dei tuoi clienti: ${a.mvps}</small></span></div></div>` : ''}`);
   },
   historyModal() {
     this.openModal(`<h3>Storico stagioni</h3><div class="tbl-wrap"><table><tr><th>Stagione</th><th class="num">Entrate</th><th class="num">Spese</th><th class="num">Clienti</th><th class="num">Rep.</th></tr>
@@ -3372,11 +3524,12 @@ const UI = {
       if (dl != null) tags.push(['bad', `${esc(p.rivalWho || 'un rivale')}: ${rivalStage(p)[0]}`]);
       if (!ex && p.intelPot != null) tags.push(['', 'soffiata sul potenziale']);
       if (p.bondTip) tags.push(['hot', 'vuole essere seguito']);
-      if (repNeeded(p) > S.rep) tags.push([openChance(p) ? '' : 'bad', `vuole reputazione ${repNeeded(p)}`]);
+      if (repNeeded(p) > S.rep) tags.push(openChance(p) ? ['', `vuole reputazione ${repNeeded(p)}`] : ['bad', `${ic('lock')}reputazione ${repNeeded(p)}`]);
       foot = `<span class="ag ${p.agency ? 'riv' : ''}">${p.agency ? esc(p.agency) : 'Nessun agente'}</span>`;
     }
     const open = mode === 'offers' ? `UI.negotiation(${p.id})` : `UI.player(${p.id})`;
-    return `<button class="fg t-${tier}" style="--t1:${t1};--t2:${t2}" onclick="${open}"><span class="in">
+    const locked = mode !== 'client' && mode !== 'offers' && !isClient(p) && openChance(p) === 0;
+    return `<button class="fg t-${tier}${locked ? ' locked' : ''}" style="--t1:${t1};--t2:${t2}" onclick="${open}"><span class="in">
       <span class="ph">${avatarSVG(p, 92)}<span class="pos">${p.pos}</span><span class="bo">${ex ? '' : '~'}${o}</span>${p.dev && p.dev.season === S.season && mode === 'client' ? `<span class="dv ${p.dev.d > 0 ? 'up' : 'down'}">${p.dev.d > 0 ? '↑' : '↓'}${Math.abs(p.dev.d)}</span>` : ''}</span>
       <span class="nm">${esc(p.name)}</span>
       <span class="row"><span class="tm">${p.age} anni<br>${where}</span><span class="pt"><small>POT</small><b>${ex ? '' : '~'}${shownPot(p)}</b></span></span>
@@ -3392,6 +3545,14 @@ const UI = {
       ${list.length > show ? `<button class="btn add-row" onclick="UI.mkMore['${tab}:${key}']=${show + 12};UI.render()">Mostra altri (${list.length - show})</button>` : ''}`;
   },
 
+  // le novità appena sbloccate, raccontate da Coach Gigi
+  unlCard() {
+    const list = (S.unlNew || []).map(k => UNLOCKS.find(u => u.k === k)).filter(Boolean);
+    if (!list.length) return '';
+    return `<div class="gigi-new"><span class="gn-coach">${COACH_SVG}</span><div class="gn-txt"><small>Coach Gigi · ${list.length > 1 ? 'novità' : 'una novità'}</small>
+      ${list.map(u => `<b>${u.h}</b><p>${u.x}</p>`).join('')}<button class="btn sm primary" onclick="UI.unlSeen()">Ho capito</button></div></div>`;
+  },
+  unlSeen() { S.unlNew = []; save(); this.render(); },
   // la prossima mossa sensata, per chi non sa da dove cominciare
   nextMove() {
     const cl = clients(), adv = { fa: 'Avanza settimana', reg: 'Gioca settimana', po: 'Vai ai playoff', draft: 'Vai al Draft' }[S.phase];
@@ -3399,6 +3560,8 @@ const UI = {
     const all = Object.values(S.players).filter(p => !p.retired && !isClient(p));
     const chased = all.find(p => p.school && (p.bond || 0) >= 30 && p.rivalDeadline != null && !p.agency);
     const toScout = all.filter(p => p.school && !exact(p)).sort((a, b) => shownPot(b) - shownPot(a))[0];
+    const big = S.chal && S.chal.list.find(c => c.big && !c.done);
+    const bigSp = big && S.cash >= 10000 && cl.filter(p => !p.school && p.ovr >= 62 && p.sponsors.length < 4 && S.turn - (p.lastSponsorTry ?? -99) >= 4).sort((a, b) => b.ovr - a.ovr)[0];
     let m;
     if (S.inbox.length) m = ['alert', S.inbox.length > 1 ? `Decidi i ${S.inbox.length} imprevisti` : "Decidi l'imprevisto", 'Prima di andare avanti devi scegliere cosa fare', 'UI.focusEvents()'];
     else if (S.cash < 0) m = ['coin', 'Sei in rosso', 'Chiedi un prestito o trova clienti più ricchi', 'UI.loanModal()'];
@@ -3407,6 +3570,7 @@ const UI = {
     else if (unhappy) m = ['alert', `${esc(unhappy.name)} vuole essere ceduto`, 'Proponi uno scambio o rendilo più contento', `UI.player(${unhappy.id})`];
     else if (chased) m = ['target', `Un rivale vuole ${esc(chased.name)}`, 'Coltiva il legame prima che firmi con loro', `UI.player(${chased.id})`];
     else if (!cl.length || cl.length < capacity() && S.turn < 4) m = ['users', 'Trova un nuovo cliente', 'Nel Mercato gli svincolati firmano subito', "UI.go('market');UI.open('market','fa')"];
+    else if (bigSp) m = ['star', `Sfida: trova uno sponsor a ${esc(bigSp.name)}`, `Premio speciale: ${fmt$(CHAL_BIG.cash * 1000)} e +${CHAL_BIG.rep} reputazione`, `UI.player(${bigSp.id})`];
     else if (cl.length < capacity() && toScout && scoutsLeft() > 0 && S.phase !== 'draft') m = ['eye', `Osserva ${esc(toScout.name)}`, 'Scopri quanto vale davvero un prospetto', `UI.player(${toScout.id})`];
     else if (cl.length < capacity()) m = ['users', 'Hai ancora posti in agenzia', 'Cerca un cliente nel Mercato', "UI.go('market')"];
     else m = ['play', adv, 'Tutto in ordine: fai passare la settimana', 'advance()'];
@@ -3511,7 +3675,9 @@ const UI = {
       if (this.pos) list = list.filter(p => p.pos === this.pos);
       if (this.q) { const q = this.q.toLowerCase(); list = list.filter(p => p.name.toLowerCase().includes(q)); }
       const key = { ovr: p => shownOvr(p), pot: p => shownPot(p), age: p => -p.age, val: p => shownValue(p) }[this.sort] || (p => shownOvr(p));
-      list = [...list].sort((a, b) => key(b) - key(a));
+      // prima chi accetterebbe di parlarti, poi (con il lucchetto) chi per ora vuole un agente più famoso
+      const shut = new Map(list.map(p => [p.id, openChance(p) === 0]));
+      list = [...list].sort((a, b) => shut.get(a.id) - shut.get(b.id) || key(b) - key(a));
       const [, l, s] = T[v];
       return `${this.backBar('market', 'Mercato')}<h2 class="pg">${l}</h2><p class="pg-sub">${s} · ${G[v].length} giocatori${v === 'prospect' || v === 'target' ? ` · osservazioni rimaste: <b>${scoutsLeft()}</b>` : ''}</p>${warn}
         <div class="pv-chips">${['', ...POS].map(x => `<button class="${(this.pos || '') === x ? 'on' : ''}" onclick="UI.pos='${x}';UI.render()">${x || 'Tutti'}</button>`).join('')}</div>
@@ -3527,7 +3693,7 @@ const UI = {
     const urgent = lv ? S.intel.filter(r => r.type === 'rival').length : 0;
     return `<h2 class="pg">Mercato</h2><p class="pg-sub">Scegli dove cercare il tuo prossimo cliente.</p>${warn}
       ${this.caselle([c('prospect'), c('target'), c('fa'), c('pro'),
-        { wide: true, ic: 'eye', c: '#4b2c83', t: lv ? 'Soffiate dell\'informatore' : 'Nessun informatore', s: lv ? (S.intel.length ? `${S.intel.length} in corso${urgent ? ` · ${urgent} su rivali` : ''}` : 'Nessuna per ora') : 'Assumine uno nello Staff per avere soffiate', on: lv ? 'UI.intelModal()' : "UI.go('staff')", pip: urgent },
+        ...(unl('informatore') || lv ? [{ wide: true, ic: 'eye', c: '#4b2c83', t: lv ? 'Soffiate dell\'informatore' : 'Nessun informatore', s: lv ? (S.intel.length ? `${S.intel.length} in corso${urgent ? ` · ${urgent} su rivali` : ''}` : 'Nessuna per ora') : 'Assumine uno nello Staff per avere soffiate', on: lv ? 'UI.intelModal()' : "UI.go('staff')", pip: urgent }] : []),
         { wide: true, ic: 'help', c: '#19a39b', t: 'Come funziona il Mercato', s: 'Osservare, coltivare, proporti', on: 'UI.mktHelp()' }])}`;
   },
   intelBox() {
@@ -3638,15 +3804,15 @@ const UI = {
       return this.openModal(`
         <div class="tk-head">${avatarSVG(p, 64)}<div><h3>${esc(p.name)}</h3><p class="muted small">${p.pos} · ${p.age} anni · OVR ${exact(p) ? '' : '~'}${shownOvr(p)} · POT ${exact(p) ? '' : '~'}${shownPot(p)}<br>${p.agency ? '🔒 assistito da ' + esc(p.agency) : '🟢 senza agente'}${p.school ? ` · legame ${p.bond || 0}/100` : ''}</p></div></div>
         <p>Prima di tutto deve credere che tu possa rappresentarlo. Se accetta l'incontro, si apre una trattativa: tu offri, lui fa la sua controfferta.</p>
-        ${repNeeded(p) > S.rep ? `<div class="rep-need ${c ? 'warn' : 'bad'}">${ic('lock')}<span>Lavora con agenti di reputazione <b>${repNeeded(p)}</b> o più, tu hai <b>${Math.round(S.rep)}</b>. ${c ? 'Sei vicino: può darti una possibilità, ma è dura.' : luxChance(p) ? 'Con le chiamate normali non ti risponde: solo un incontro di lusso può fargli cambiare idea.' : 'Per ora non ti risponde nemmeno.'}${p.school ? ' Coltivare il legame abbassa le sue pretese.' : ''}</span></div>` : ''}
+        ${repNeeded(p) > S.rep ? `<div class="rep-need ${c ? 'warn' : 'bad'}">${ic('lock')}<span>Lavora con agenti di reputazione <b>${repNeeded(p)}</b> o più, tu hai <b>${Math.round(S.rep)}</b>. ${c ? 'Sei vicino: può darti una possibilità, ma è dura.' : luxChance(p) && unl('promesse') ? 'Con le chiamate normali non ti risponde: solo un incontro di lusso può fargli cambiare idea.' : 'Per ora non ti risponde nemmeno.'}${p.school ? ' Coltivare il legame abbassa le sue pretese.' : ''}</span></div>` : ''}
         <div class="tk-odds"><span>Probabilità che accetti di incontrarti</span><b class="${c > .6 ? 'good' : c > .3 ? 'warn' : 'bad'}">${Math.round(c * 100)}%</b></div>
         <p class="small muted">Organizzare l'incontro costa ${fmt$(cost)}. Contano la tua reputazione, il legame con lui e se ha già un agente.</p>
         ${blocked ? `<p class="bad">${blocked}</p>` : ''}
         <div class="actions"><button class="btn primary" onclick="UI.doStartTalk(${pid})" ${blocked || !c ? 'disabled' : ''}>Chiedi un incontro (${fmt$(cost)})</button>
         <button class="btn" onclick="UI.closeModal()">Annulla</button></div>
-        <div class="lux"><b>Incontro di lusso</b><span class="small muted">Lo vai a prendere con un jet privato e lo porti a cena in un resort con la famiglia.</span>
+        ${unl('promesse') ? `<div class="lux"><b>Incontro di lusso</b><span class="small muted">Lo vai a prendere con un jet privato e lo porti a cena in un resort con la famiglia.</span>
           <div class="tk-odds"><span>Probabilità che accetti</span><b class="${luxChance(p) > .6 ? 'good' : luxChance(p) > .3 ? 'warn' : 'bad'}">${Math.round(luxChance(p) * 100)}%</b></div>
-          <button class="btn sm" onclick="UI.doStartTalk(${pid}, true)" ${blocked || !luxChance(p) || S.cash < luxCost(p) ? 'disabled' : ''}>Organizza (${fmt$(luxCost(p))})</button></div>`);
+          <button class="btn sm" onclick="UI.doStartTalk(${pid}, true)" ${blocked || !luxChance(p) || S.cash < luxCost(p) ? 'disabled' : ''}>Organizza (${fmt$(luxCost(p))})</button></div>` : ''}`);
     }
     const hearts = '<i class="pip"></i>'.repeat(Math.max(0, t.patience)) + '<i class="pip off"></i>'.repeat(Math.max(0, t.max - t.patience));
     const sug = { comm: Math.min(4, t.ask.comm + 0.5), bonus: Math.max(0, Math.round(t.ask.bonus * 0.8 / 5) * 5) };
@@ -3659,8 +3825,8 @@ const UI = {
         <label>Commissione che chiedi: <b id="tk-cv">${sug.comm}%</b><input id="tk-c" type="range" min="1" max="4" step="0.5" value="${sug.comm}" oninput="document.getElementById('tk-cv').textContent=this.value+'%'"></label>
         <div class="lbl">Bonus alla firma che offri${stepper('tk-b', sug.bonus, 5, 0, Math.max(100, Math.ceil(t.ask.bonus * 2 / 5) * 5), 'k')}<small>tocca − e + (passi di $5k, tieni premuto per andare veloce) oppure tocca la cifra e scrivila</small></div>
       </div>
-      <div class="promises"><b>🤝 Promesse</b> <span class="small muted">possono convincerlo, ma poi vanno mantenute entro fine stagione regolare</span>
-        ${Object.entries(PROMISES).filter(([k]) => promiseFeasible(p, k)).map(([k, pr]) => `<label class="pr-row"><input type="checkbox" id="tk-pr-${k}"><span>${pr.label}${pr.likes.some(t => hasTrait(p, t)) ? ' <span class="good small">· gli piace molto</span>' : ''}</span></label>`).join('')}</div>
+      ${unl('promesse') ? `<div class="promises"><b>🤝 Promesse</b> <span class="small muted">possono convincerlo, ma poi vanno mantenute entro fine stagione regolare</span>
+        ${Object.entries(PROMISES).filter(([k]) => promiseFeasible(p, k)).map(([k, pr]) => `<label class="pr-row"><input type="checkbox" id="tk-pr-${k}"><span>${pr.label}${pr.likes.some(t => hasTrait(p, t)) ? ' <span class="good small">· gli piace molto</span>' : ''}</span></label>`).join('')}</div>` : ''}
       <p class="small muted">Più commissione chiedi, più guadagni ogni anno, ma più si irrita. Un bonus alla firma generoso lo rende più disponibile. Se tiri troppo si offende e chiede di più. Un'agenzia rivale può sempre intromettersi: non tirarla per le lunghe.</p>
       <div class="actions">
         <button class="btn primary" onclick="UI.doTalkOffer(${pid})">Fai l'offerta</button>
@@ -3695,13 +3861,13 @@ const UI = {
     const late = S.phase === 'reg' ? `<p class="small warn">La stagione è iniziata: le squadre offrono un po' meno ogni settimana, e dopo la ${SV_REG_WEEKS}ª non cercano più nessuno.</p>` : '';
     const done = Object.entries(res);
     this.openModal(`<h3>${ic('search')} Cerca una squadra per ${esc(p.name)}</h3>
-      <p class="small">Senti fino a ${SV_MAX} squadre alla volta: vedi quanto sono interessate e cosa ne pensa lui. Chi è molto interessato offre subito, chi lo è meno offre meno. Con chi è tiepido puoi <b>affondare</b>.</p>${late}
+      <p class="small">Senti fino a ${SV_MAX} squadre alla volta: vedi quanto sono interessate e cosa ne pensa lui. Chi è molto interessato offre subito, chi lo è meno offre meno.${unl('asta') ? ' Con chi è tiepido puoi <b>affondare</b>.' : ''}</p>${late}
       <div class="pref">${PREFS[prefOf(p)][0]} Per lui conta soprattutto <b>${PREFS[prefOf(p)][1]}</b>.</div>
       ${offers.length ? `<div class="actions"><button class="btn primary" onclick="UI.negotiation(${pid})">Vai alle offerte (${offers.length})</button></div>` : ''}
       ${done.length ? `<div class="sv-res"><b class="sv-h">Chi ha risposto questa settimana</b>${done.map(([tid, r]) => { const t = S.teams[tid], j = playerJudge(p, +tid);
         return `<div class="sv-row"><span class="sv-t"><b>${esc(teamName(t))}</b><small><span class="sv-lv ${SV_LV[r.lvl][1]}">${SV_LV[r.lvl][0]} · ${r.c}%</span> <span class="sv-j ${j.cls}">${j.word}</span></small>
           <small>${r.oid && S.offers.some(o => o.id === r.oid) ? `Offerta: <b>${fmtM(S.offers.find(o => o.id === r.oid).salary)}</b>` : r.lvl === 'basso' ? 'Per ora non offrono niente' : r.oid ? 'Offerta non più valida' : 'Non hanno spazio nel monte ingaggi'}</small></span>
-          ${r.lvl !== 'alto' && !r.pushed ? `<button class="btn sm" onclick="UI.pushModal(${pid}, ${tid})">Affonda</button>` : r.pushed ? '<small class="muted">già affondato</small>' : ''}</div>`; }).join('')}</div>` : ''}
+          ${r.lvl !== 'alto' && !r.pushed && unl('asta') ? `<button class="btn sm" onclick="UI.pushModal(${pid}, ${tid})">Affonda</button>` : r.pushed ? '<small class="muted">già affondato</small>' : ''}</div>`; }).join('')}</div>` : ''}
       ${teams.length ? `<b class="sv-h">${done.length ? 'Senti altre squadre' : 'Scegli chi sentire'}</b>
       <div class="sv-list">${teams.map(({ t, room, j }) => `<label class="sv-pick${room < MIN_SAL ? ' off' : ''}"><input type="checkbox" class="sv-c" value="${t.id}" ${pre.has(t.id) ? 'checked' : ''} ${room < MIN_SAL ? 'disabled' : ''} onchange="UI.svCount(this)">
         <span class="sv-t"><b>${esc(teamName(t))}</b><span class="needs">${needChips(t.id, p.pos)}</span>
@@ -3758,7 +3924,7 @@ const UI = {
     teams.sort((a, b) => b.c - a.c || b.need - a.need || a.slot - b.slot);
     const done = p.lastRec === S.turn;
     const intro = p.school
-      ? `Consiglia ${esc(p.name)} a una squadra: se ti ascoltano, lo sceglieranno al Draft se è ancora libero al loro turno, e sale nelle classifiche. Oggi è proiettato alla <b>#${draftProjection(p)}</b>.`
+      ? `Consiglia ${esc(p.name)} a una squadra: se ti ascoltano, lo sceglieranno al Draft se è ancora libero al loro turno.${p.recBoost ? ` Una squadra lo ha già messo in lista${p.promise != null ? ` (i ${esc(S.teams[p.promise].name)})` : ''}: puoi spostarlo da un'altra, ma nelle previsioni non salirà di più.` : ' La prima volta che ti ascoltano sale anche nelle previsioni.'} Oggi è proiettato alla <b>#${draftProjection(p)}</b>.`
       : p.team == null ? `Consiglia ${esc(p.name)} a una squadra: se ti ascoltano, gli fanno un'offerta.`
         : `Proponi ${esc(p.name)} a un'altra squadra: se ti ascoltano, organizzano uno scambio.`;
     this.openModal(`<h3>${ic('megaphone')} Consiglia ${esc(p.name)}</h3><p class="small">${intro}</p>
@@ -3813,7 +3979,7 @@ const UI = {
         <button class="btn primary" onclick="UI.doCounter(${pid}, ${sel.id})" ${sel.final ? 'disabled' : ''}>Controproposta</button>
         <button class="btn bad" onclick="UI.doReject(${pid}, ${sel.id})">Rifiuta</button>
       </div>
-      ${sel.lev || sel.final ? '' : `<div class="lev">
+      ${sel.lev || sel.final || !unl('asta') ? '' : `<div class="lev">
         <b>📢 Gioca la carta dell'asta</b>
         <p class="small muted">Dì ai ${esc(S.teams[sel.teamId].name)} che hai un'offerta più alta: possono rilanciare, fermarsi o ritirarsi. ${best ? `La tua offerta migliore vera è <b>${fmtM(best)}</b>.` : 'Non hai altre offerte: sarebbe un bluff.'} Se bluffi e ti scoprono, ritirano l'offerta. Una volta sola per squadra.</p>
         <div class="lev-row">${stepper('claim', r1(best > sel.salary ? best : sel.salary * 1.15), 0.5, MIN_SAL, MAX_SAL, 'M')}<button class="btn sm" onclick="UI.doLeverage(${pid}, ${sel.id})">Cita questa offerta</button></div>
@@ -3882,9 +4048,9 @@ const UI = {
       <div class="act-grid">
         ${mine ? `${offers ? `<button class="btn primary" onclick="UI.negotiation(${p.id})">Offerte (${offers})</button>` : ''}
           <button class="btn" onclick="UI.giftModal(${p.id})" ${p.lastContact === S.turn ? 'disabled' : ''}>${ic('heart')} Regalo</button>
-          <button class="btn" onclick="UI.careModal(${p.id})">${ic('star')} Cura e immagine</button>
-          <button class="btn" onclick="UI.recModal(${p.id})">${p.team != null && !p.school ? ic('swap') + ' Scambio' : p.team == null && !p.school ? ic('search') + ' Cerca squadra' : ic('megaphone') + ' Consiglia'}</button>
-          <button class="btn" onclick="UI.campModal(${p.id})" ${p.campSeason === S.season ? 'disabled' : ''}>${ic('dumbbell')} Camp</button>
+          ${unl('cura') ? `<button class="btn" onclick="UI.careModal(${p.id})">${ic('star')} Cura e immagine</button>` : ''}
+          ${p.team != null && !p.school && !unl('scambi') ? '' : `<button class="btn" onclick="UI.recModal(${p.id})">${p.team != null && !p.school ? ic('swap') + ' Scambio' : p.team == null && !p.school ? ic('search') + ' Cerca squadra' : ic('megaphone') + ' Consiglia'}</button>`}
+          ${unl('cura') ? `<button class="btn" onclick="UI.campModal(${p.id})" ${p.campSeason === S.season ? 'disabled' : ''}>${ic('dumbbell')} Camp</button>` : ''}
           ${!p.school && p.ovr >= 62 ? `<button class="btn" onclick="UI.doSponsor(${p.id});UI.player(${p.id})" ${S.turn - (p.lastSponsorTry ?? -99) < 4 || p.sponsors.length >= 4 ? 'disabled' : ''}>${ic('coin')} Cerca sponsor</button>` : ''}
           <button class="btn bad sm wide" onclick="UI.release(${p.id})">Interrompi rapporto</button>`
           : `<button class="btn primary" onclick="UI.pitchModal(${p.id})">${S.talks[p.id] ? 'Riprendi la trattativa' : 'Proponi agenzia'}</button>
@@ -4062,7 +4228,7 @@ const UI = {
       }).join('')}</div>`;
     }
     return `<h2>Record della lega</h2>
-      <p class="small muted">Sono i record veri della storia NBA, con i nomi del gioco. Le classifiche di carriera mettono insieme le leggende del passato e chi gioca oggi: i tuoi clienti possono scalarle stagione dopo stagione.</p>
+      <p class="small muted">Sono i grandi record della storia della lega. Le classifiche di carriera mettono insieme le leggende del passato e chi gioca oggi: i tuoi clienti possono scalarle stagione dopo stagione.</p>
       <div class="filters"><div class="seg">${[['game', 'Partita'], ['season', 'Stagione'], ['po', 'Playoff'], ['career', 'Carriera'], ['awards', 'Premi']].map(([k, l]) =>
         `<button class="${tab === k ? 'on' : ''}" onclick="UI.recTab='${k}';UI.tab='league';UI.render();document.getElementById('t-rec').scrollIntoView()">${l}</button>`).join('')}</div></div>
       ${body}`;
@@ -4079,17 +4245,18 @@ const UI = {
       return `<h2 class="pg">Staff</h2><p class="pg-sub">Fai crescere l'agenzia: persone, sede, soldi.</p>${this.caselle([
         { ic: 'building', t: 'Staff e strutture', s: `Costi ${fmt$(weeklyCost())} a settimana`, c: '#4b2c83', n: lv, on: "UI.open('staff','str')", id: 't-st-str' },
         { ic: 'coin', t: 'Banca', s: S.loan ? `Rata ${fmt$(S.loan.perWeek)} a settimana` : 'Nessun prestito', c: '#ff5a36', on: "UI.open('staff','bank')" },
-        { wide: true, ic: 'chart', t: 'Investimenti', s: nst ? `Quote in ${nst} squadr${nst > 1 ? 'e' : 'a'}` : 'Quote delle squadre e fondazione', c: '#19a39b', on: "UI.open('staff','inv')" }])}`;
+        ...(unl('investimenti') || nst ? [{ wide: true, ic: 'chart', t: 'Investimenti', s: nst ? `Quote in ${nst} squadr${nst > 1 ? 'e' : 'a'}` : 'Quote delle squadre e fondazione', c: '#19a39b', on: "UI.open('staff','inv')" }] : [])])}`;
     }
     return `${this.backBar('staff', 'Staff')}
       ${sec === 'str' ? `<h2>Staff e strutture</h2>
       <p class="muted small">Costi fissi attuali: <b>${fmt$(weeklyCost())}</b> a settimana · entrate medie sull'anno <b>${fmt$(weeklyIncomeEstimate())}</b> a settimana, tutto l'anno · saldo medio <b class="${net >= 0 ? 'good' : 'bad'}">${net >= 0 ? '+' : ''}${fmt$(net)}</b>. Ogni livello aumenta le spese settimanali.</p>
       ${net < 0 ? '<div class="note warn">⚠️ Stai spendendo più di quanto incassi: prima di potenziare, trova nuovi clienti o firma contratti più ricchi.</div>' : ''}
-      <div class="grid">${Object.entries(STAFF).map(([k, s]) => {
+      <div class="grid">${Object.entries(STAFF).filter(([k]) => !STAFF_UNL[k] || unl(STAFF_UNL[k]) || S.staff[k]).map(([k, s]) => {
         const lvl = S.staff[k] || 0, cost = upgradeCost(lvl, k);
         return `<div class="card"><h3>${s.icon} ${s.name}</h3><div class="muted small">${s.desc}</div>
           <p>${k === 'informer' ? `<b>${INFORMER_LV[lvl]}</b>` : `Livello <b>${lvl}</b> / 5`} ${'★'.repeat(lvl)}${'☆'.repeat(5 - lvl)}</p>
-          ${lvl < 5 && net - staffStep(k) < 0 ? `<p class="small bad">Con questo livello andresti in perdita di ${fmt$(staffStep(k) - net)} a settimana.</p>` : ''}
+          ${lvl < 5 ? (() => { const after = net - staffStep(k), out = weeklyCost() + loanRate() + staffStep(k), left = S.cash - cost;
+            return `<p class="small ${after < 0 ? 'bad' : 'muted'}">Dopo questo acquisto spendi ${fmt$(out)} a settimana e ne incassi ${fmt$(weeklyIncomeEstimate())}${after < 0 ? `: vai sotto di ${fmt$(-after)} a settimana${left < out * 10 ? `, e in cassa ti resterebbero ${fmt$(Math.max(0, left))}` : ''}` : ''}.</p>`; })() : ''}
           ${lvl < 5 && S.rep < staffRepReq(k) ? `<p class="small warn">${ic('lock', 'in')} Per il livello ${lvl + 1} serve una reputazione di almeno ${staffRepReq(k)} (tu hai ${Math.round(S.rep)}): ${STAFF_WHY[k]}.</p>` : ''}
           ${lvl < 5 ? `<button class="btn primary sm" onclick="UI.upgrade('${k}')" ${S.cash < cost || S.rep < staffRepReq(k) ? 'disabled' : ''}>${k === 'informer' && !lvl ? 'Assumi' : k === 'center' && !lvl ? 'Costruiscilo' : 'Potenzia'} (${fmt$(cost)})</button>` : '<span class="good">Al massimo!</span>'}</div>`;
       }).join('')}</div>
@@ -4553,7 +4720,7 @@ const Mission = {
       { h: 'La sua scheda', x: 'Qui vedi chi è: ruolo, età, carattere, cosa gli interessa. Per portarlo da te tocca <b>Proponi agenzia</b>.', t: () => Mission.btn(`pitchModal(${Mission.pid})`), ok: () => !!Mission.btn(`doStartTalk(${Mission.pid})`) || !!S.talks[Mission.pid] },
       { h: 'Chiedi un incontro', x: 'Prima deve accettare di vederti: qui vedi la probabilità e quanto costa. I campioni non rispondono a chi ha poca reputazione. Stavolta ci penso io: accetterà. Tocca <b>Chiedi un incontro</b>.',
         t: () => Mission.btn(`doStartTalk(${Mission.pid})`), ok: () => !!S.talks[Mission.pid] },
-      { h: 'Si tratta!', x: 'In alto la sua richiesta e la <b>pazienza</b>: ogni offerta che non gli piace gliene toglie. Tu scegli la <b>commissione</b> (più alta, più soldi per te, ma lo irriti), il <b>bonus</b> alla firma e le <b>promesse</b>, che poi vanno mantenute. Poi tocca <b>Fai l\'offerta</b>.',
+      { h: 'Si tratta!', x: 'In alto la sua richiesta e la <b>pazienza</b>: ogni offerta che non gli piace gliene toglie. Tu scegli la <b>commissione</b> (più alta, più soldi per te, ma lo irriti) e il <b>bonus</b> alla firma. Poi tocca <b>Fai l\'offerta</b>.',
         t: () => Mission.btn(`doTalkOffer(${Mission.pid})`), area: '#modal .modal-box', ok: () => isClient(P(Mission.pid)) || ((S.talks[Mission.pid] || {}).log || []).length > 1, top: true },
       { h: 'La controfferta', x: 'Ti ha risposto con una controfferta: avvicinati un po\' o tocca <b>Accetta la sua richiesta</b>. Fuori dalle missioni, se tiri troppo la corda si offende e se ne va.',
         t: () => Mission.btn(`doTalkOffer(${Mission.pid})`), area: '#modal .modal-box', ok: () => isClient(P(Mission.pid)), top: true },
@@ -4567,13 +4734,13 @@ const Mission = {
       { h: 'Cerca una squadra', x: 'Da qui senti le squadre per lui. Tocca <b>Cerca squadra</b>.', t: () => Mission.btn(`recModal(${Mission.pid})`), ok: () => !!Mission.btn(`doSurvey(${Mission.pid})`) },
       { h: 'Il sondaggio', x: 'Ho già scelto 5 squadre che cercano il suo ruolo. Accanto a ognuna c\'è il <b>suo giudizio</b>: dove gli piacerebbe andare, secondo quello che conta per lui. Puoi cambiare le scelte, poi tocca <b>Senti le squadre</b>.',
         t: () => Mission.btn(`doSurvey(${Mission.pid})`), area: '#modal .modal-box', ok: () => !!(P(Mission.pid).sv && P(Mission.pid).sv.turn === S.turn), top: true },
-      { h: 'Chi ha risposto', x: 'Chi è <b>molto interessato</b> offre subito il massimo, chi lo è meno offre meno. Con chi è tiepido puoi <b>affondare</b>: proponi tu il contratto e, se vuoi, paghi una cena al GM. Ogni settimana puoi sentirne altre. Ora tocca <b>Vai alle offerte</b>.',
+      { h: 'Chi ha risposto', x: 'Chi è <b>molto interessato</b> offre subito il massimo, chi lo è meno offre meno, chi è freddo per ora non offre. Ogni settimana puoi sentirne altre. Ora tocca <b>Vai alle offerte</b>.',
         t: () => Mission.btn(`negotiation(${Mission.pid})`), area: '#modal .modal-box', ok: () => !!Mission.btn('doAccept('), top: true },
-      { h: 'Ogni riquadro è un\'offerta', x: 'Stipendio, anni, il ruolo che avrebbe e la pazienza del GM. Le offerte si fanno concorrenza: con l\'<b>asta</b> dici a una squadra che ne hai una migliore. Le offerte <b>scadono</b>.',
+      { h: 'Ogni riquadro è un\'offerta', x: 'Stipendio, anni, il ruolo che avrebbe e la pazienza del GM. Le offerte <b>scadono</b>: non aspettare troppo.',
         t: () => Mission.$('#modal .offer.sel') || Mission.$('#modal .offer'), area: '#modal .modal-box', next: 'Avanti ›' },
       { h: 'Chiudi l\'affare', x: 'Puoi chiedere di più con una <b>Controproposta</b>, ma se esageri il GM si ritira. Quando ti va bene, tocca <b>Accetta</b>.',
         t: () => Mission.btn('doAccept('), area: '#modal .modal-box', ok: () => P(Mission.pid).team != null, top: true },
-      { h: 'Ce l\'hai fatta!', x: 'Ora sai trattare con i giocatori e con le squadre. Ricorda: hai pochi <b>posti in agenzia</b> (si ampliano nello Staff), le promesse vanno <b>mantenute</b> e i campioni vogliono <b>reputazione</b>. Le missioni le rivedi dal pulsante <b>?</b>.',
+      { h: 'Ce l\'hai fatta!', x: 'Ora sai trattare con i giocatori e con le squadre. Ricorda: hai pochi <b>posti in agenzia</b> (si ampliano nello Staff) e i campioni vogliono <b>reputazione</b>. Le cose più avanzate te le presento io strada facendo. Le missioni le rivedi dal pulsante <b>?</b>.',
         next: 'Gioca!', done: () => Mission.end(true) },
     ] },
   },
@@ -4640,10 +4807,28 @@ const Mission = {
     spot.classList.remove('none');
     Object.assign(spot.style, { left: Math.max(4, r.left - pad) + 'px', top: r.top - pad + 'px', width: Math.min(innerWidth - 8, r.width + pad * 2) + 'px', height: r.height + pad * 2 + 'px' });
     const bh = coach.getBoundingClientRect().height || 220, tr = tg.getBoundingClientRect();
-    coach.className = 'coach ' + (st.top || (innerHeight - tr.bottom < bh + 24 && tr.top > bh + 24) ? 'top' : 'bottom');
+    // il fumetto va dove c'è spazio; se non ce n'è né sopra né sotto, dalla parte più larga
+    const below = innerHeight - tr.bottom, above = tr.top;
+    const top = st.top || (below < bh + 24 && (above >= bh + 24 || above > below));
+    coach.className = 'coach ' + (top ? 'top' : 'bottom');
     // il fumetto in alto non deve coprire l'inizio della finestra: le lascio spazio sopra
     const mb = document.querySelector('#modal .modal-box');
     if (mb) mb.style.paddingTop = area && coach.classList.contains('top') ? Math.max(14, coach.getBoundingClientRect().bottom - mb.getBoundingClientRect().top + 10) + 'px' : '';
+    // e non deve mai coprire il pulsante da toccare: se lo copre, sposto la pagina quel tanto che basta.
+    // Nelle finestre da compilare lo faccio una volta sola, per non disturbare chi scorre.
+    const key = this.on + this.i;
+    if (!area || this.fitted !== key) { this.unhide(tg, coach); this.fitted = key; }
+  },
+  unhide(tg, coach) {
+    if (tg.closest('header')) return;
+    const c = coach.getBoundingClientRect(), r = tg.getBoundingClientRect(), m = 12, inModal = !!tg.closest('#modal');
+    const head = document.querySelector('header.top'), hb = !inModal && head ? head.getBoundingClientRect().bottom : 0;
+    const isTop = coach.classList.contains('top'), box = inModal && tg.closest('.modal-box'), br = box ? box.getBoundingClientRect() : { top: 0, bottom: innerHeight };
+    const lo = Math.max(isTop ? Math.max(c.bottom, hb) + m : hb + m, br.top + 4), hi = Math.min(isTop ? innerHeight - m : c.top - m, br.bottom - 4);
+    if (r.top >= lo && r.bottom <= hi) return;
+    if (hi - lo < Math.min(r.height, 44)) return;
+    const d = r.top < lo || r.height > hi - lo ? r.top - lo : r.bottom - hi;
+    if (box) box.scrollTop += d; else window.scrollBy(0, d);
   },
   next() { const st = this.step(); if (st.done) return st.done(); this.i++; this.show(); },
   end(done) {

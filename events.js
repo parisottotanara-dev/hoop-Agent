@@ -20,7 +20,7 @@ const EVENTS = [
       { label: 'Rifiuta', fx: { mor: -4 } },
     ] },
   { id: 'reality', ico: '📺', title: 'Un reality show vuole {P}',
-    text: '"Isola dei Cestisti" cerca un concorrente NBA per la puntata speciale. Pagano bene, ma la dignità…',
+    text: '"Isola dei Cestisti" cerca un cestista famoso per la puntata speciale. Pagano bene, ma la dignità…',
     choices: [
       { label: 'Firma il contratto', fx: { cash: 60, hype: 15, rep: -1 } },
       { label: 'Solo come ospite di una puntata', fx: { cash: 15, hype: 5 } },
@@ -67,7 +67,7 @@ const EVENTS = [
       { label: 'Solo poche puntate', fx: { cash: 30, hype: 8 } },
       { label: 'No', fx: {} },
     ] },
-  { id: 'copertina', ico: '🎮', title: 'Copertina del videogioco "NBA Dunk 27"',
+  { id: 'copertina', ico: '🎮', title: 'Copertina del videogioco "Schiacciata Totale 27"',
     text: 'La casa del videogioco vuole {P} in copertina. Si dice che chi va in copertina abbia una stagione sfortunata…', cond: { ovr: 76 },
     choices: [
       { label: 'Accetta (alla faccia della maledizione)', fx: { cash: 100, hype: 20 }, risk: { p: 0.25, fx: { inj: 3 }, note: 'la maledizione della copertina esiste?' } },
@@ -678,7 +678,7 @@ const EVENTS = [
       { label: 'Fallo stare zitto', fx: { mor: -4 } },
     ] },
   { id: 'gemello', ico: '👯', title: 'Il gemello segreto',
-    text: 'Salta fuori che {P} ha un gemello. Vuole giocare anche lui nella NBA. Non sa palleggiare.',
+    text: 'Salta fuori che {P} ha un gemello. Vuole giocare anche lui tra i professionisti. Non sa palleggiare.',
     choices: [
       { label: 'Rappresentalo per amicizia', fx: { mor: 10, rep: -0.5 } },
       { label: 'Gentilmente no', fx: { mor: -3 } },

@@ -1174,6 +1174,8 @@ tr.mine td { background: rgba(47,209,197,.25) !important; }
 .fg .bond { display: block; height: 5px; margin: 0 7px 6px; border-radius: 3px; background: rgba(29,21,48,.15); overflow: hidden; } .fg .bond i { display: block; height: 100%; background: var(--accent); }
 .fg .tg { display: flex; flex-wrap: wrap; gap: 4px; padding: 0 6px 7px; } .fg .tg i { font-style: normal; font-size: 11px; font-weight: 700; padding: 1px 6px; border-radius: 4px; background: rgba(29,21,48,.1); }
 .fg .tg i.bad { background: #ffd2cc; color: #9b1c1c; } .fg .tg i.hot { background: #ffd166; }
+.fg .tg i .ic { width: 11px; height: 11px; vertical-align: -1px; margin-right: 3px; }
+.fg.locked .ph, .fg.locked .nm, .fg.locked .row { opacity: .6; }
 .bo { position: absolute; right: 5px; top: 5px; z-index: 2; width: 46px; height: 46px; border-radius: 50%; border: 2px solid var(--ink); display: grid; place-items: center; background: var(--tg);
   font-family: var(--disp); font-weight: 800; font-style: italic; font-size: 23px; color: var(--tn); -webkit-text-stroke: .6px var(--ink); box-shadow: inset 0 0 0 3px rgba(255,255,255,.5), inset -3px -4px 0 rgba(0,0,0,.18); }
 .t-bronzo { --tg: linear-gradient(135deg, #f0bd8a, #a35b22 60%, #6e3610); --tl: #f6e5d4; --tn: #fff2e4; }
@@ -1241,6 +1243,17 @@ main > p.small b, main > div > p.small b { color: inherit; }
 #tut.mission .bubble .who { color: var(--viola); font-weight: 700; }
 .mis-target { outline: 4px solid var(--acqua); outline-offset: 3px; position: relative; z-index: 1; }
 #tut.mission .spot { transition: none; }
+/* telefoni piccoli (iPhone SE): fumetto di Gigi più compatto, così lascia vedere il pulsante da toccare */
+@media (max-width: 340px), (max-height: 600px) {
+  .coach { gap: 4px; left: 6px; right: 6px; }
+  .coach svg { width: 40px; height: 50px; }
+  .bubble { font-size: 13.5px; line-height: 1.38; padding: 9px 11px; }
+  .bubble h4 { font-size: 15px; margin: 1px 0 2px; }
+  .bubble .nav { margin-top: 6px; }
+  .bubble button { padding: 6px 11px; }
+  .coach.bottom { bottom: calc(8px + env(safe-area-inset-bottom, 0px)); }
+  .coach.top { top: calc(6px + env(safe-area-inset-top, 0px)); }
+}
 /* gli avvisi di pericolo (giallo e rosso) restavano visibili: l'animazione di comparsa teneva ferma l'opacità */
 .toast.arc.hidden, .toast.arc.warn.hidden, .toast.arc.bad.hidden { animation: none !important; opacity: 0 !important; pointer-events: none; }
 /* cercare una squadra: sondaggio e affondo */
@@ -1280,3 +1293,12 @@ button.pk.on { background: var(--acqua); font-weight: 800; }
 .dn-info b { color: var(--ink); } .dn-info span, .dn-proj { color: var(--muted) !important; }
 .dn-proj.good { color: var(--good) !important; font-weight: 700; } .dn-proj.bad { color: var(--bad) !important; font-weight: 700; }
 .dn-sum { color: var(--ink); } .dn-sum small { color: var(--muted); }
+/* novità sbloccate: due righe di Coach Gigi in Home */
+.gigi-new { display: flex; gap: 10px; align-items: flex-start; margin: 14px 0 4px; padding: 12px; background: var(--panel); color: var(--ink);
+  border: 2px solid var(--ink); border-radius: 8px; box-shadow: 4px 4px 0 var(--ink); }
+.gigi-new .gn-coach svg { width: 46px; height: 56px; flex: none; }
+.gigi-new .gn-txt { flex: 1; min-width: 0; }
+.gigi-new small { font-family: var(--disp); font-weight: 700; text-transform: uppercase; font-size: 13px; color: var(--viola); }
+.gigi-new b { display: block; font-family: var(--disp); font-style: italic; font-weight: 800; font-size: 18px; margin-top: 4px; }
+.gigi-new p { margin: 2px 0 6px; font-size: 14.5px; line-height: 1.4; }
+.gigi-new p b { display: inline; font: inherit; font-weight: 700; margin: 0; }

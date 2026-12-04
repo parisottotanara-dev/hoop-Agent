@@ -1,10 +1,11 @@
-// Controlla che ogni passo del tutorial indichi qualcosa di visibile e che il fumetto non lo copra. Uso: node tools/test_tutorial.js (richiede Playwright)
+// Controlla che ogni passo del tutorial indichi qualcosa di visibile e che il fumetto non lo copra.
+// Uso: node tools/test_tutorial.js [telefono, per esempio "iPhone SE"] (richiede Playwright; senza telefono usa iPhone 13)
 const { chromium, devices } = require('playwright');
 const OUT = require('os').tmpdir() + '/hoop-tut/';
 require('fs').mkdirSync(OUT, { recursive: true });
 (async () => {
   const b = await chromium.launch();
-  const pg = await (await b.newContext({ ...devices['iPhone 13'] })).newPage();
+  const pg = await (await b.newContext({ ...devices[process.argv[2] || 'iPhone 13'] })).newPage();
   const errs = []; pg.on('pageerror', e => errs.push(e.message));
   await pg.goto('file://' + require('path').resolve(__dirname, '..', 'index.html'));
   await pg.fill('#f-agent', 'T'); await pg.fill('#f-agency', 'Miami beach'); await pg.click('form button');
