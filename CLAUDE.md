@@ -87,6 +87,12 @@ Servono Node e Playwright (`require('playwright')`). Ogni script si lancia da so
 - `tools/test_playoff.js`: tabellone, partita in diretta (il risultato della telecronaca deve tornare con il tabellino), simulazioni e campioni.
 - `tools/audit.js 50`: simula 50 stagioni e controlla che la lega resti sana (stipendi, rose, talento, promesse mantenibili). **Da lanciare dopo ogni cambio di bilanciamento.**
 - `tools/exploit.js 12 [strategia]`: 11 bot con strategie diverse (camp, accademia, prestiti, bluff, avidità, investimenti, spendaccione…) cercano meccaniche troppo forti. I risultati cambiano molto da una partita all'altra: guarda le tendenze, non il singolo numero.
+- `tools/simula.js <profilo> [partite] [stagioni] [file.json]`: tante partite con un tipo di giocatore. I profili sono `principiante` (segue "Cosa fare ora"), `impaziente` (compra subito tutto lo staff) ed `esperto`, più 13 cercatori di trucchi (affondo, sondaggio, scambi, camp, accademia, prestiti, avido, bonus, bluff, consigli, quote, imprevisti, lusso).
+  - Misura quando arriva il primo cliente da 80, 85 e 90+, i fallimenti, cassa e reputazione per stagione, le settimane senza niente da fare, i momenti forti, da dove arrivano soldi e reputazione.
+  - Non disegna la pagina e non salva a ogni settimana: 20 stagioni durano 10-20 secondi. Per tante partite lancia più processi in parallelo, con 4 alla volta.
+- `tools/semplicita.js [file.json] [telefono]`: misura la semplicità.
+  - Conta i tocchi veri per le azioni principali, i pulsanti e le parole di ogni schermata e le cose nuove da capire nelle prime 3 settimane.
+  - Controlla che il fumetto di Gigi non copra il pulsante da toccare. Da provare con "iPhone SE" e "iPhone 15".
 
 ## Sistemi principali (per orientarsi in `game.js`)
 - **Tutorial e missioni di Coach Gigi:** il tutorial (`Tutorial.steps`) è di 7 passi brevi; finito, partono due missioni guidate nella partita vera (`Mission`): "Firma il primo cliente" (Mercato, Svincolati, figurina, Proponi, incontro, trattativa) e "Trova una squadra" (Clienti, Senza squadra, figurina, Cerca squadra, sondaggio, offerte, Accetta). Durante una missione si tocca solo quello che indica Gigi (`Mission.guard`), c'è sempre "Salta la missione"; la prima firma è garantita (`missionEasy`, in `startTalk` e `talkOffer`). Solo la prima volta è vera: rifatte dal pulsante ? sono un ripasso (`Mission.practice`) e alla fine la partita torna com'era, così non si prendono giocatori gratis. `tools/test_tutorial.js` le percorre tutte come un giocatore.
