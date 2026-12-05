@@ -337,6 +337,24 @@ function addEuTeams() {
     for (const b of EU_SLOTS) euPlayer(t, b + boost + gauss() * 3.5);
     t.budget = r2(payroll(t.id) * 1.2 + 0.4);
   });
+  for (const [lg] of EU_LEAGUES) for (let i = 0; i < 2; i++) makeEuFlag(pick(euTeams(lg).filter(t => !rosterOf(t.id).some(p => p.euLoyal))), null);
+}
+/* Bandiere d'Europa: giocatori forti abbastanza per la lega americana che scelgono di restare a casa */
+function makeEuFlag(t, p) {
+  if (!t) return null;
+  if (!p) { p = euPlayer(t, randi(70, 77)); setNat(p, EU_NAT[t.lg]); p.age = randi(24, 30); p.career.seasons = p.age - 20; p.pot = p.age >= 28 ? p.ovr : Math.max(p.ovr, Math.min(p.pot, p.ovr + 3, 82)); }
+  p.pot = Math.max(p.pot, p.ovr); p.euLoyal = true; p.salary = clamp(rs(euValue(p) * 1.15, t.id), EU_MIN, EU_MAX); t.budget = r2((t.budget || 0) + 0.5);
+  return p;
+}
+// a ogni estate, se le bandiere sono poche, un europeo forte del suo paese diventa una nuova bandiera
+function euFlagsSeason() {
+  const flags = euTeams().flatMap(t => rosterOf(t.id)).filter(p => p.euLoyal && p.ovr >= 68 && p.age <= 32); // quelle calate restano legate all'Europa ma non contano più
+  for (let k = flags.length; k < 9; k++) {
+    const c = euTeams().flatMap(t => rosterOf(t.id)).filter(p => !p.euLoyal && !isClient(p) && p.age <= 30 && p.ovr >= 64 && EU_NAT[teamOf(p).lg] === p.nat).sort((a, b) => b.ovr - a.ovr)[0];
+    if (!c) break;
+    if (c.ovr < 70) c.ovr = Math.min(c.ovr + randi(3, 6), 76); // la bandiera nasce da chi è esploso in casa sua
+    makeEuFlag(teamOf(c), c);
+  }
 }
 function euFreeAgents(n) {
   for (let i = 0; i < n; i++) {
@@ -869,7 +887,7 @@ function preferredYears(p) {
   return p.age <= 24 ? randi(3, 5) : p.age <= 29 ? randi(2, 4) : p.age <= 32 ? randi(1, 3) : randi(1, 2);
 }
 // la lega americana guarda i giocatori europei solo se sono davvero forti, e i tuoi clienti solo quando ti conosce
-const lgWants = p => (!isClient(p) || lgOpen()) && (inEu(p) ? p.ovr >= 66 && chance(clamp((p.ovr - 64) / 10, 0, 0.9)) : p.ovr >= LG_FLOOR);
+const lgWants = p => !p.euLoyal && (!isClient(p) || lgOpen()) && (inEu(p) ? p.ovr >= 66 && chance(clamp((p.ovr - 64) / 10, 0, 0.9)) : p.ovr >= LG_FLOOR);
 function makeOffersFor(p, n, fromTeam = null, ext = fromTeam != null) {
   const existing = new Set(S.offers.filter(o => o.pid === p.id).map(o => o.teamId));
   const sz = rosterSizes(), free = t => sz[t.id] < (t.lg ? EU_ROSTER : 15) && !existing.has(t.id);
@@ -1003,7 +1021,7 @@ function aiFreeAgency(prob) {
         .filter(c => c.n < 15 && c.room >= Math.min(val * 0.8, MID_LEVEL) || (c.n < 13 && c.room >= MIN_SAL));
       if (cands.length) { cands.sort((a, b) => a.n - b.n + rand(-2, 2)); c = cands[0]; c.sal = Math.max(MIN_SAL, Math.min(val * rand(0.85, 1.05), c.room)); }
     }
-    if (!c && p.ovr < EU_CEIL) {
+    if (!c && (p.ovr < EU_CEIL || p.euLoyal)) {
       const val = euValue(p);
       const cands = euTeams().map(t => ({ t, room: roomOf(t), n: n[t.id] }))
         .filter(c => c.n < EU_ROSTER && c.room >= val * 0.8 || c.n < EU_ROSTER_MIN);
@@ -1019,7 +1037,7 @@ function fillRosters() {
   for (const t of S.teams) {
     const eu = isEuT(t);
     while (n[t.id] < (eu ? EU_ROSTER_MIN : 13)) {
-      const fa = Object.values(S.players).filter(p => p.team == null && !p.school && !p.retired && !isClient(p) && (eu ? p.ovr < EU_CEIL - 4 : true))
+      const fa = Object.values(S.players).filter(p => p.team == null && !p.school && !p.retired && !isClient(p) && (eu ? p.ovr < EU_CEIL - 4 || p.euLoyal : true))
         .sort((a, b) => b.ovr - a.ovr)[0];
       if (fa) signContract(fa, t.id, eu ? euValue(fa) * 0.8 : MIN_SAL, 1);
       else if (eu) { const p = euPlayer(t, randi(40, 50)); p.years = 1; }
@@ -1299,15 +1317,17 @@ function happiness(p) {
   const cr = eu ? euRank(t.id) : confRank(t.id), early = t.w + t.l < 8;
   const winS = early ? clamp((teamStrength(t.id) - (eu ? 68 : 74)) / 4, -1, 1) : eu ? (cr <= 3 ? 1 : cr <= 6 ? 0.4 : cr <= 9 ? -0.3 : -1) : cr <= 4 ? 1 : cr <= 8 ? 0.4 : cr <= 11 ? -0.3 : -1;
   const cityS = t.market >= 0.75 ? 1 : t.market >= 0.5 ? 0.3 : t.market >= 0.3 ? -0.3 : -0.8;
-  const place = pr === 'citta' ? cityS : pr === 'vincere' ? winS : winS * 0.6 + cityS * 0.4;
+  const euS = eu ? (EU_NAT[t.lg] === p.nat ? 1 : 0.5) : -1;
+  const place = pr === 'europa' ? euS : pr === 'citta' ? cityS : pr === 'vincere' ? winS : winS * 0.6 + cityS * 0.4;
   const roleTxtShort = roleLabel(e, p) + (e.min ? `, circa ${e.min} minuti` : '');
   const rows = [
     { k: 'min', label: 'Minuti', v: mins, main: pr === 'minuti',
       txt: mins >= 0.3 ? `${roleTxtShort}: è il ruolo che si aspettava.` : mins >= -0.3 ? `${roleTxtShort}: gli va bene, ma non di più.` : `${roleTxtShort}: si sente da almeno ${want} minuti a partita.` },
     { k: 'pay', label: 'Stipendio', v: pay, main: pr === 'soldi',
       txt: pay >= 0.3 ? `Prende ${fmtM(p.salary)} e si sente pagato bene.` : pay >= -0.3 ? `Prende ${fmtM(p.salary)}: giusto, niente di più.` : `Prende ${fmtM(p.salary)}, ma pensa di valerne almeno ${fmtM(Math.round(mv * 10) / 10)}.` },
-    { k: 'place', label: 'Squadra', v: place, main: pr === 'vincere' || pr === 'citta',
-      txt: pr === 'citta' ? (cityS >= 0.3 ? `Gli piace vivere a ${t.city}.` : `${t.city} gli sta stretta: sogna una grande città.`)
+    { k: 'place', label: 'Squadra', v: place, main: pr === 'vincere' || pr === 'citta' || pr === 'europa',
+      txt: pr === 'europa' ? (euS >= 1 ? `Gioca a casa sua e non lo cambierebbe con niente.` : euS > 0 ? `È in Europa, dove vuole stare.` : `Gli manca l'Europa: qui non si sente a casa.`)
+        : pr === 'citta' ? (cityS >= 0.3 ? `Gli piace vivere a ${t.city}.` : `${t.city} gli sta stretta: sogna una grande città.`)
         : winS >= 0.4 ? `I ${t.name} sono ${early ? 'una delle rose migliori' : eu ? `${cr}º nel ${lgName(t.lg).toLowerCase()}` : `${cr}ª a ${CONF_NAME[confOf(t)]}`}: si sente in una squadra vincente.`
         : winS >= -0.3 ? `I ${t.name} sono a metà classifica: spera in qualcosa di più.` : `I ${t.name} perdono troppo e lui ne soffre.` },
   ];
@@ -1317,7 +1337,7 @@ function happiness(p) {
   if (worst.v >= 0.2) wish = 'Sta bene dov\'è: non toccare niente.';
   else if (worst.k === 'min') wish = `Vuole più spazio: una squadra che cerca ${POS_ART[p.pos]} potrebbe farlo giocare di più. Puoi proporgli uno scambio.`;
   else if (worst.k === 'pay') wish = p.years <= 1 ? 'Vuole un aumento: il contratto scade a fine stagione, al rinnovo punta in alto.' : `Vuole guadagnare di più: tra ${p.years} anni, al rinnovo, punterà in alto. Uno sponsor lo aiuterebbe ad aspettare.`;
-  else wish = pr === 'citta' ? 'Vuole cambiare aria e andare in una grande città.' : 'Vuole giocare in una squadra che punta ai playoff.';
+  else wish = pr === 'europa' ? 'Vuole tornare a giocare in Europa.' : pr === 'citta' ? 'Vuole cambiare aria e andare in una grande città.' : 'Vuole giocare in una squadra che punta ai playoff.';
   return { rows, tot, wish, pref: pr };
 }
 const MOODS = [[0.55, 'Felicissimo', 'good'], [0.2, 'Felice', 'good'], [-0.2, 'Neutro', 'warn'], [-0.5, 'Scontento', 'bad'], [-9, 'Molto scontento', 'bad']];
@@ -1325,7 +1345,7 @@ const moodOf = tot => MOODS.find(m => tot >= m[0]);
 // il motivo, come in trattativa: quello che per lui conta e che qui non trova
 function moodReason(p, h) {
   const worst = [...h.rows].sort((a, b) => (a.v * (a.main ? 2 : 1)) - (b.v * (b.main ? 2 : 1)))[0];
-  return worst.k === 'min' ? 'vuole giocare più minuti' : worst.k === 'pay' ? 'vuole i soldi che pensa di meritare' : h.pref === 'citta' ? 'vuole vivere in una grande città' : 'vuole vincere';
+  return worst.k === 'min' ? 'vuole giocare più minuti' : worst.k === 'pay' ? 'vuole i soldi che pensa di meritare' : h.pref === 'europa' ? 'vuole tornare in Europa' : h.pref === 'citta' ? 'vuole vivere in una grande città' : 'vuole vincere';
 }
 // chi è molto scontento chiede di essere ceduto; la richiesta resta finché non lo scambi o non torna sereno
 function tradeRequests() {
@@ -2204,8 +2224,9 @@ function pushOffer(pid, tid, salary, years, lavish) {
 /* ================================================================== */
 /* Mercato con le squadre: preferenze, valore stimato, asta e bluff    */
 /* ================================================================== */
-const PREFS = { soldi: ['💰', 'i soldi'], vincere: ['🏆', 'vincere'], citta: ['🌆', 'una grande città'], minuti: ['⏱️', 'giocare tanti minuti'] };
+const PREFS = { soldi: ['💰', 'i soldi'], vincere: ['🏆', 'vincere'], citta: ['🌆', 'una grande città'], minuti: ['⏱️', 'giocare tanti minuti'], europa: ['🏠', 'restare in Europa'] };
 function prefOf(p) {
+  if (p.euLoyal) return 'europa';
   if (!p.pref) {
     p.pref = hasTrait(p, 'avido') ? 'soldi' : hasTrait(p, 'ambizioso') || hasTrait(p, 'leader') ? 'vincere'
       : hasTrait(p, 'vanitoso') || hasTrait(p, 'festaiolo') ? 'citta' : hasTrait(p, 'professionista') || hasTrait(p, 'permaloso') ? 'minuti'
@@ -2216,6 +2237,7 @@ function prefOf(p) {
 // Quanto gli piace una squadra, da -1 a +1, e perché
 function teamFit(p, tid, salary) {
   const t = S.teams[tid], pr = prefOf(p);
+  if (pr === 'europa') return isEuT(t) ? (EU_NAT[t.lg] === p.nat ? [1, 'giocherebbe a casa sua'] : [0.5, 'resterebbe in Europa']) : [-1, 'dovrebbe lasciare l\'Europa'];
   if (pr === 'soldi') { const r = salary / marketValue(p, tid); return [clamp((r - 0.9) * 3, -1, 1), r >= 1 ? 'lo pagano bene' : 'lo pagano poco']; }
   if (pr === 'vincere' && isEuT(t)) {
     const early = t.w + t.l < 8;
@@ -3130,7 +3152,7 @@ function runDraft() {
       picks.push({ n, round, tid, via: tid !== orig ? orig : null, pid: p.id, name: p.name, pos: p.pos, school: p.school, nat: p.nat, mine: isClient(p), proj: p.projWas || null, sal, promised: pi >= 0 && pi <= 14 && p.promise === tid });
       p.school = null; p.eclub = null; p.team = tid; p.salary = sal; p.years = round === 1 ? 4 : 2; p.rookieSeason = S.season + 1;
       p.draftPick = n; p.promise = null; p.draftBoost = 0; p.draftForm = 0; p.projWas = null;
-      if (round === 2 && p.ovr < LG_FLOOR - 2 && !isClient(p)) { // ancora acerbo: lo mandano a farsi le ossa in Europa
+      if (p.ovr < LG_FLOOR - 2 && !isClient(p)) { // ancora acerbo: lo mandano a farsi le ossa in Europa
         const club = shuffle(euTeams()).find(t => rosterOf(t.id).length < EU_ROSTER);
         if (club) { p.team = club.id; p.fz = 'E'; p.salary = clamp(rs(euValue(p), club.id), EU_MIN, EU_MAX); p.years = 2; }
       }
@@ -3312,7 +3334,7 @@ function offseason() {
         // i club europei tengono volentieri i loro giocatori (i tuoi clienti no: decidi tu)
         const t = S.teams[p.team];
         // chi è da lega americana prova il salto quando scade il contratto
-        if (isEuT(t) && !isClient(p) && p.age < 33 && chance(p.ovr >= 70 ? 0.2 : 0.6)) { p.years = randi(1, 3); p.salary = clamp(rs(euValue(p) * rand(0.9, 1.1), t.id), EU_MIN, EU_MAX); }
+        if (isEuT(t) && !isClient(p) && p.age < 33 && chance(p.euLoyal ? 0.95 : p.ovr >= 70 ? 0.2 : 0.6)) { p.years = randi(1, 3); p.salary = clamp(rs(euValue(p) * rand(0.9, 1.1), t.id), EU_MIN, EU_MAX); }
         else toFA(p);
       }
     }
@@ -3346,6 +3368,7 @@ function offseason() {
   // i club europei aggiornano il budget ai soldi che girano davvero
   // il budget dipende dalla città, non da quanto hanno speso finora: così non vincono sempre le stesse
   for (const t of euTeams()) t.budget = r2(Math.max(payroll(t.id) * 1.02, 2.6 + t.market * 2.4 + rand(-0.3, 0.3)));
+  euFlagsSeason();
   for (const t of S.teams) { t.w = 0; t.l = 0; t.last = []; if (S.teamRel[t.id] != null) S.teamRel[t.id] = Math.round(S.teamRel[t.id] + (50 - S.teamRel[t.id]) * 0.2); }
   for (const b of Object.keys(S.brandRel)) S.brandRel[b] = Math.round(S.brandRel[b] + (50 - S.brandRel[b]) * 0.2);
   closeChallenges();
@@ -4532,6 +4555,7 @@ const UI = {
         ${p.school ? `<dt>Proiezione Draft</dt><dd>${projTxt(p)}</dd>` : ''}
         ${t ? `<dt>Contratto</dt><dd>${fmtM(p.salary)} × ${p.years}</dd>` : ''}
         <dt>Agenzia</dt><dd>${mine ? esc(S.agency) : p.agency ? esc(p.agency) : 'Nessuna'}</dd>
+        ${p.euLoyal ? `<dt>Cuore</dt><dd>Bandiera d'Europa: vuole giocare qui, non in America</dd>` : ''}
         ${mine ? `<dt>Commissione</dt><dd>${p.comm}%</dd><dt>Rapporto</dt><dd>${p.morale}/100</dd>` : ''}
         ${p.sponsors.length ? `<dt>Sponsor</dt><dd>${p.sponsors.map(s => `${esc(s.brand)} ${fmtM(s.value)} (${s.years}a)`).join('<br>')}</dd>` : ''}
         ${(p.promises || []).length ? `<dt>Promesse</dt><dd>${p.promises.map(pr => `${promiseStatus(p, pr)} ${esc(PROMISES[pr.k].label)}${pr.season > S.season ? ' (prossima stagione)' : ''}`).join('<br>')}</dd>` : ''}
