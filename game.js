@@ -2871,7 +2871,7 @@ function teamBox(tid, score, ot) {
     let min = e.min * (st ? 1.12 : e.slot === 'bench' ? 0.95 : 0.5) * (1 + gauss() * 0.08) + (st ? ot * randi(3, 5) : ot);
     min = clamp(Math.round(min), 0, 48 + ot * 5);
     const q = Math.max(1, p.ovr - 40), f = min / 36;
-    let form = 1 + gauss() * 0.24;
+    let form = Math.max(0.25, 1 + gauss() * 0.24); // anche nella serata peggiore i punti non vanno sotto zero
     if (st && chance(0.035)) form *= rand(1.35, 1.8); // serata storica
     const rebK = { PG: .07, SG: .09, SF: .13, PF: .2, C: .24 }[p.pos], astK = { PG: .2, SG: .11, SF: .09, PF: .06, C: .05 }[p.pos];
     return { pid: p.id, min, w: q * f * form, pts: 0,
@@ -5184,6 +5184,30 @@ Object.assign(UI, {
   doTrade(pid, tid, xid) { const k = this.trd && this.trd.pid === pid && this.trd.tid === tid ? this.trd : null; const r = k && xid === undefined ? proposeTrade(pid, tid, k.xs, k.bp, k.ap) : proposeTrade(pid, tid, xid); this.trd = null; save(); this.closeModal(); this.render(); toast(r.msg, r.type, r.type === 'good' ? 'Scambio fatto!' : r.type === 'bad' ? 'Niente da fare' : undefined); },
 });
 
+/* ---------- La voce di Coach Gigi ----------
+   Ogni fumetto del tutorial e delle missioni ha la sua frase registrata in voice/<id>.mp3 (t1-t7, first1-8, team1-9).
+   Parte da sola quando compare il fumetto; l'altoparlante sul fumetto la spegne e il gioco se lo ricorda. */
+const Voice = {
+  a: null, cur: null, KEY: 'hoopAgent.voce',
+  on() { try { return localStorage.getItem(this.KEY) !== '0'; } catch (e) { return true; } },
+  src(id) { return (typeof VOICE_DATA !== 'undefined' && VOICE_DATA[id]) || `voice/${id}.mp3`; },
+  play(id) {
+    if (id === this.cur && this.a && !this.a.paused) return;
+    this.stop(); this.cur = id;
+    if (!id || !this.on()) return;
+    try { this.a = new Audio(this.src(id)); const pr = this.a.play(); if (pr && pr.catch) pr.catch(() => {}); } catch (e) { this.a = null; }
+  },
+  stop() { if (this.a) { try { this.a.pause(); } catch (e) {} } this.a = null; },
+  toggle() {
+    const on = !this.on();
+    try { localStorage.setItem(this.KEY, on ? '1' : '0'); } catch (e) {}
+    const id = this.cur; this.cur = null;
+    if (on) this.play(id); else { this.stop(); this.cur = id; }
+    const b = document.getElementById('vox'); if (b) b.outerHTML = this.btn();
+  },
+  btn() { const on = this.on(); return `<button class="vox" id="vox" onclick="Voice.toggle()" aria-label="${on ? 'Togli la voce' : 'Metti la voce'}" title="${on ? 'Togli la voce' : 'Metti la voce'}">${ic(on ? 'sound' : 'mute')}</button>`; },
+};
+
 const Tutorial = {
   i: 0, el: null,
   steps: [
@@ -5218,7 +5242,7 @@ const Tutorial = {
   show() {
     const st = this.steps[this.i], n = this.steps.length;
     this.el.hidden = false;
-    document.getElementById('tut-bubble').innerHTML = deEmo(`<div class="who">Coach Gigi · ${this.i + 1} di ${n}</div><h4>${st.h}</h4><p>${st.x}</p>
+    document.getElementById('tut-bubble').innerHTML = deEmo(`<div class="who"><span>Coach Gigi · ${this.i + 1} di ${n}</span>${Voice.btn()}</div><h4>${st.h}</h4><p>${st.x}</p>
       <div class="nav">${this.i < n - 1 ? '<button class="skip" onclick="Tutorial.end()">Salta</button>' : '<span></span>'}
       <span class="btns">${this.i ? '<button class="back" onclick="Tutorial.go(-1)" aria-label="Indietro">‹</button>' : ''}<button class="next" onclick="Tutorial.go(1)">${this.i < n - 1 ? 'Avanti ›' : 'Prima missione ›'}</button></span></div>`);
     const tg = st.t && document.getElementById(st.t);
@@ -5230,6 +5254,7 @@ const Tutorial = {
       const head = document.querySelector('header.top'), hb = head ? head.getBoundingClientRect().bottom : 0;
       window.scrollTo(0, window.scrollY + tg.getBoundingClientRect().top - hb - 12);
     } else window.scrollTo(0, 0);
+    Voice.play('t' + (this.i + 1));
     requestAnimationFrame(() => this.place());
   },
   place() {
@@ -5249,7 +5274,7 @@ const Tutorial = {
     coach.className = 'coach ' + (innerHeight - (r.top + h) >= bh + 24 || above < bh + 24 ? 'bottom' : 'top');
   },
   go(d) { this.i += d; if (this.i >= this.steps.length) { this.end(); return Mission.start('first'); } this.i = Math.max(0, this.i); this.show(); },
-  end() { document.documentElement.classList.remove('tut-on'); if (this.el) this.el.hidden = true; if (S) { S.tutorialDone = true; save(); } },
+  end() { Voice.stop(); document.documentElement.classList.remove('tut-on'); if (this.el) this.el.hidden = true; if (S) { S.tutorialDone = true; save(); } },
 };
 
 /* ---------- Missioni guidate di Coach Gigi ----------
@@ -5338,13 +5363,14 @@ const Mission = {
   },
   show() {
     const m = this.M[this.on], st = this.step(), n = m.steps.length, k = this.on === 'first' ? 1 : 2;
-    document.getElementById('tut-bubble').innerHTML = deEmo(`<div class="who">Coach Gigi · ${this.practice ? 'ripasso, alla fine torna tutto com\'era' : `missione ${k} di 2`}: ${m.title} · ${this.i + 1}/${n}</div><h4>${st.h}</h4><p>${st.x}</p>
+    document.getElementById('tut-bubble').innerHTML = deEmo(`<div class="who"><span>Coach Gigi · ${this.practice ? 'ripasso, alla fine torna tutto com\'era' : `missione ${k} di 2`}: ${m.title} · ${this.i + 1}/${n}</span>${Voice.btn()}</div><h4>${st.h}</h4><p>${st.x}</p>
       <div class="nav"><button class="skip" onclick="Mission.end(false)">Salta la missione</button>${st.next ? `<span class="btns"><button class="next" onclick="Mission.next()">${st.next}</button></span>` : '<span></span>'}</div>`);
     const tg = st.t && st.t();
     if (tg && !tg.closest('#modal') && !tg.closest('nav') && !tg.closest('header')) {
       const head = document.querySelector('header.top'), hb = head ? head.getBoundingClientRect().bottom : 0, r = tg.getBoundingClientRect();
       if (r.top < hb || r.bottom > innerHeight - 260) window.scrollTo(0, window.scrollY + r.top - hb - 12);
     } else if (tg && tg.closest('#modal')) tg.scrollIntoView({ block: 'center' });
+    Voice.play(this.on + (this.i + 1));
     requestAnimationFrame(() => this.place());
   },
   place() {
@@ -5385,7 +5411,7 @@ const Mission = {
   },
   next() { const st = this.step(); if (st.done) return st.done(); this.i++; this.show(); },
   end(done) {
-    clearInterval(this.timer); this.on = null; missionEasy = null;
+    clearInterval(this.timer); this.on = null; missionEasy = null; Voice.stop(); Voice.cur = null;
     document.querySelectorAll('.mis-target').forEach(e => e.classList.remove('mis-target'));
     const mb = document.querySelector('#modal .modal-box'); if (mb) mb.style.paddingTop = '';
     if (Tutorial.el) { Tutorial.el.hidden = true; Tutorial.el.classList.remove('mission'); }

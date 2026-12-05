@@ -1353,3 +1353,11 @@ button.pk.on { background: var(--acqua); font-weight: 800; }
 .cup-panel .dn-sum { background: var(--panel2); border: 1.5px solid var(--ink); color: var(--ink); }
 .cup-panel .dn-sum.good { background: #d9f7cf; border-color: var(--ink); }
 .cup-panel .dn-sum.good .ic { color: #1f8a4c; }
+
+/* voce di Coach Gigi: altoparlante sul fumetto */
+.bubble .who { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+.bubble .who > span { min-width: 0; }
+.bubble .vox { flex: none; width: 34px; height: 34px; margin: -8px -6px -6px 0; padding: 0; border: 0; background: none;
+  color: var(--viola, #4b2c83); display: grid; place-items: center; cursor: pointer; border-radius: 50%; }
+.bubble .vox .ic { width: 20px; height: 20px; }
+.bubble .vox:active { background: rgba(75, 44, 131, .12); }

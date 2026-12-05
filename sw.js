@@ -3,12 +3,14 @@
    senza internet si gioca con la copia salvata sul telefono. */
 'use strict';
 
-const CACHE = 'hoop-agent-v56';
+const CACHE = 'hoop-agent-v57';
 const APP = [
   './', './index.html', './style.css', './manifest.webmanifest',
   './names.js', './nations.js', './events.js', './events_extra.js', './traits.js', './tuning.js', './records_data.js', './art.js', './map_data.js', './game.js',
   './fonts/barlow-condensed-latin-800-italic.woff2', './fonts/barlow-condensed-latin-700-normal.woff2', './fonts/barlow-latin-500-normal.woff2', './fonts/barlow-latin-700-normal.woff2',
   './icons/icon.svg', './icons/icon-180.png', './icons/icon-192.png', './icons/icon-512.png', './icons/icon-512-maskable.png',
+  // la voce di Coach Gigi nel tutorial e nelle missioni
+  './voice/t1.mp3', './voice/t2.mp3', './voice/t3.mp3', './voice/t4.mp3', './voice/t5.mp3', './voice/t6.mp3', './voice/t7.mp3', './voice/first1.mp3', './voice/first2.mp3', './voice/first3.mp3', './voice/first4.mp3', './voice/first5.mp3', './voice/first6.mp3', './voice/first7.mp3', './voice/first8.mp3', './voice/team1.mp3', './voice/team2.mp3', './voice/team3.mp3', './voice/team4.mp3', './voice/team5.mp3', './voice/team6.mp3', './voice/team7.mp3', './voice/team8.mp3', './voice/team9.mp3',
 ];
 
 self.addEventListener('install', e => {

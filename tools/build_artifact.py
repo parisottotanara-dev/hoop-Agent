@@ -16,6 +16,11 @@ css = open(os.path.join(D, 'style.css'), encoding='utf-8').read()
 # i caratteri dell'album dentro il file, perché la copia nella chat non ha la cartella fonts/
 import base64
 css = re.sub(r"url\('(fonts/[^']+\.woff2)'\)", lambda m: "url('data:font/woff2;base64," + base64.b64encode(open(os.path.join(D, m.group(1)), 'rb').read()).decode() + "')", css)
+# la voce di Coach Gigi dentro il file: la copia nella chat non ha la cartella voice/
+vdir = os.path.join(D, 'voice')
+vdata = {f[:-4]: 'data:audio/mpeg;base64,' + base64.b64encode(open(os.path.join(vdir, f), 'rb').read()).decode() for f in sorted(os.listdir(vdir)) if f.endswith('.mp3')}
+import json
+js = '<script>const VOICE_DATA = ' + json.dumps(vdata) + ';</script>\n' + js
 html = f'''<!doctype html><html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><title>Hoop Agent</title>
 <style>{css}</style></head><body>{body}{js}</body></html>'''
 out = sys.argv[1] if len(sys.argv) > 1 else 'hoop-agent.html'
