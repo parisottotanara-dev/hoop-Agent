@@ -8,7 +8,7 @@ const SEASONS = +process.argv[2] || 50;
   await pg.fill('#f-agent', 'T'); await pg.fill('#f-agency', 'Audit'); await pg.click('form button');
   await pg.waitForTimeout(500);
   await pg.evaluate(() => {
-    Tutorial.end(); UI.showWeek = a => a && a(); UI.autoPo = true;
+    Tutorial.end(); UI.showWeek = a => a && a(); UI.showCup = a => a && a(); UI.showDraft = a => a && a(); UI.autoPo = true;
     window.ISS = {}; window.issue = (k, ex) => { ISS[k] = ISS[k] || { n: 0, ex }; ISS[k].n++; };
     window.STATS = []; window.GEMS = 0; window.PROM = { kept: 0, broken: 0, made: 0, byType: {} };
     const oa = addNews; window.addNews = (t, c) => {
@@ -42,12 +42,13 @@ const SEASONS = +process.argv[2] || 50;
           if (p.school) issue('in squadra e al college insieme', p.name);
           if (p.retired) issue('ritirato ma in squadra', p.name);
           if (p.years <= 0) issue('in squadra con contratto di 0 anni', `${p.name} ${S.phase}${S.week}`);
-          if (!(p.salary >= MIN_SAL - 0.01) || p.salary > MAX_SAL + 0.01) issue('stipendio fuori scala', `${p.name} ${p.salary}`);
+          const eu = isEuT(S.teams[p.team]);
+          if (!(p.salary >= (eu ? EU_MIN : MIN_SAL) - 0.01) || p.salary > (eu ? EU_MAX : MAX_SAL) + 0.01) issue(eu ? 'stipendio europeo fuori scala' : 'stipendio fuori scala', `${p.name} ${p.salary}`);
           (roster[p.team] = roster[p.team] || []).push(p);
         }
         if (p.school && p.agency === S.agency && !isClient(p)) issue('agenzia tua ma non cliente', p.name);
       }
-      if (S.phase === 'reg') for (const t of S.teams) { const n = (roster[t.id] || []).length; if (n < 10) issue('rosa troppo corta in stagione', `${t.abbr} ${n}`); if (n > 15) issue('rosa troppo lunga', `${t.abbr} ${n}`); }
+      if (S.phase === 'reg') for (const t of S.teams) { const n = (roster[t.id] || []).length, eu = isEuT(t); if (n < (eu ? EU_ROSTER_MIN : 10)) issue(eu ? 'rosa europea troppo corta in stagione' : 'rosa troppo corta in stagione', `${t.abbr} ${n}`); if (n > (eu ? EU_ROSTER : 15)) issue(eu ? 'rosa europea troppo lunga' : 'rosa troppo lunga', `${t.abbr} ${n}`); }
       for (const t of S.teams) { const pr = payroll(t.id); if (pr > CAP + 70) issue('monte ingaggi esagerato', `${t.abbr} ${Math.round(pr)}M fase ${S.phase}${S.week} quota ${stakeOf(t.id)}% · ` + rosterOf(t.id).sort((a,b)=>b.salary-a.salary).slice(0,6).map(x => `${x.name}${isClient(x)?'(C)':''} ${x.salary}×${x.years}${x.rookieSeason?'R':''}`).join(', ')); }
       for (const o of S.offers) { const p = S.players[o.pid]; if (!p) issue('offerta per giocatore inesistente', o.pid); else if (p.team != null && !o.ext && p.team !== o.teamId) issue('offerta a chi ha già squadra', p.name); if (!S.teams[o.teamId]) issue('offerta di squadra inesistente', o.teamId); }
       for (const e of S.inbox) if (e.pid != null && !S.players[e.pid]) issue('imprevisto per giocatore inesistente', e.ev);
@@ -59,7 +60,7 @@ const SEASONS = +process.argv[2] || 50;
   for (let season = 0; season < SEASONS; season++) {
     const line = await pg.evaluate(() => {
       const s0 = S.season;
-      for (let t = 0; t < 26 && S.season === s0; t++) {
+      for (let t = 0; t < 40 && S.season === s0; t++) {
         // reclutamento realistico, con promesse
         if (clients().length < capacity() && S.cash > 100000) {
           const c = Object.values(S.players).filter(p => !p.retired && !isClient(p) && (p.school || p.team == null || chance(0.3)) && p.lastPitch !== S.turn && p.lockedUntil <= S.season)
@@ -89,23 +90,23 @@ const SEASONS = +process.argv[2] || 50;
         for (const p of clients()) if (p.age <= 25 && p.campSeason !== S.season && S.cash > 800000) legendCamp(p.id, 1);
         for (const k of ['office', 'hq', 'academy', 'marketing', 'legal', 'scout', 'informer']) if ((S.staff[k] || 0) < 5 && S.rep >= staffRepReq(k) && S.cash > upgradeCost(S.staff[k] || 0, k) * 2.5 && weeklyIncomeEstimate() > weeklyCost() * 1.4 + 6000) { spend(upgradeCost(S.staff[k] || 0, k)); S.staff[k] = (S.staff[k] || 0) + 1; }
         for (const p of clients()) if (p.lastContact !== S.turn && p.morale < 55) giveGift(p.id, S.cash > 20e6 ? 2 : S.cash > 2e6 ? 1 : 0);
-        if (S.cash > 25e6) { const t = [...S.teams].sort((x, y) => stakeOf(y.id) - stakeOf(x.id))[0]; buyStake(stakeOf(t.id) && stakeOf(t.id) < 100 ? t.id : S.teams.filter(x => stakeOf(x.id) < 100)[0].id); }
+        if (S.cash > 25e6) { const t = [...LT()].sort((x, y) => stakeOf(y.id) - stakeOf(x.id))[0]; buyStake(stakeOf(t.id) && stakeOf(t.id) < 100 ? t.id : LT().filter(x => stakeOf(x.id) < 100)[0].id); }
         if (S.cash > 3e6 && S.rep < 98) donate();
-        if (S.phase === 'po') { const tot = S.teams.reduce((a, t) => a + t.w + t.l, 0); if (S.teams.some(t => t.w + t.l !== 80)) issue('partite giocate diverse da 80', S.teams.map(t => t.w + t.l).join()); if (S.teams.reduce((a, t) => a + t.w, 0) !== tot / 2) issue('vittorie e sconfitte non tornano', tot); }
+        if (S.phase === 'po') { const tot = S.teams.reduce((a, t) => a + t.w + t.l, 0); if (LT().some(t => t.w + t.l !== 82)) issue('partite giocate diverse da 82', LT().map(t => t.w + t.l).join()); if (euTeams().some(t => t.w + t.l !== REG_WEEKS)) issue('partite europee diverse da ' + REG_WEEKS, euTeams().map(t => t.w + t.l).join()); if (S.teams.reduce((a, t) => a + t.w, 0) !== tot / 2) issue('vittorie e sconfitte non tornano', tot); }
         advance(); check();
         if (S.over) return 'GAME OVER';
       }
       const all = Object.values(S.players).filter(p => !p.retired);
       const ros = all.filter(p => p.team != null), fa = all.filter(p => p.team == null && !p.school), pros = all.filter(p => p.school);
       const ov = ros.map(p => p.ovr).sort((a, b) => b - a);
-      const pay = S.teams.map(t => payroll(t.id));
-      const rs = S.teams.map(t => rosterOf(t.id).length);
+      const pay = LT().map(t => payroll(t.id));
+      const rs = LT().map(t => rosterOf(t.id).length), ers = euTeams().map(t => rosterOf(t.id).length), est = euTeams().map(t => teamStrength(t.id));
       const h = S.history[S.history.length - 1] || {};
       return [S.season, all.length, ros.length, fa.length, pros.length, Math.min(...rs) + '-' + Math.max(...rs),
         (ov.reduce((a, b) => a + b, 0) / ov.length).toFixed(1), ov.filter(o => o >= 85).length, ov.filter(o => o >= 90).length, ov[0],
         Math.round(Math.min(...pay)) + '-' + Math.round(Math.max(...pay)), pay.filter(x => x > CAP).length,
         S.clients.length, (S.cash / 1e6).toFixed(1), S.rep, Math.round((h.income || 0) / 1e3), Object.keys(S.goals).length,
-        Math.round(JSON.stringify(S).length / 1024),
+        Math.round(JSON.stringify(S).length / 1024), 'EU rose ' + Math.min(...ers) + '-' + Math.max(...ers) + ' forza ' + Math.round(est.reduce((a, b) => a + b, 0) / est.length) + ' lega ' + (lgOpen() ? 'aperta' : 'chiusa'),
         'accad85+ ' + ros.filter(p => p.academy && p.ovr >= 85).length + ' accad90+ ' + ros.filter(p => p.academy && p.ovr >= 90).length + ' clienti85+ ' + clients().filter(p => p.ovr >= 85).length + ' gemme ' + (window.GEMS || 0) + (S.goals.homegrown ? ' CAMPIONE:' + S.goals.homegrown : '')].join(' | ');
     });
     console.log(line);

@@ -5,7 +5,7 @@ niente service worker e niente GoatCounter (gli <script> di index.html vengono t
 import re, sys, os
 
 D = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
-FILES = ['names.js', 'nations.js', 'events.js', 'events_extra.js', 'traits.js', 'tuning.js', 'records_data.js', 'art.js', 'game.js']
+FILES = ['names.js', 'nations.js', 'events.js', 'events_extra.js', 'traits.js', 'tuning.js', 'records_data.js', 'art.js', 'map_data.js', 'game.js']
 
 idx = open(os.path.join(D, 'index.html'), encoding='utf-8').read()
 body = idx[idx.index('<body'):]

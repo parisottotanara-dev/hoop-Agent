@@ -13,7 +13,7 @@ const OUT = p => path.join(os.tmpdir(), p);
     await pg.fill('#f-agent', 'T'); await pg.fill('#f-agency', 'Conti'); await pg.click('form button');
     await pg.waitForTimeout(1200);
     const chk = await pg.evaluate(() => {
-      Tutorial.end(); UI.showWeek = a => a && a(); UI.showDraft = a => a && a(); window.toast = () => {};
+      Tutorial.end(); UI.showWeek = a => a && a(); UI.showDraft = a => a && a(); UI.showCup = a => a && a(); window.toast = () => {};
       // squadra per i clienti: due titolari di squadre forti
       let n = 0;
       while (S.phase !== 'po' && n++ < 60) { for (const e of [...S.inbox]) resolveEvent(e.id, 0); S.inbox = []; S.cash = 5e6; advance(); }

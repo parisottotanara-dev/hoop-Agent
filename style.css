@@ -1302,3 +1302,54 @@ button.pk.on { background: var(--acqua); font-weight: 800; }
 .gigi-new b { display: block; font-family: var(--disp); font-style: italic; font-weight: 800; font-size: 18px; margin-top: 4px; }
 .gigi-new p { margin: 2px 0 6px; font-size: 14.5px; line-height: 1.4; }
 .gigi-new p b { display: inline; font: inherit; font-weight: 700; margin: 0; }
+
+/* Final Four della Coppa d'Europa */
+.cup-sub { text-align: center; margin: -4px 0 2px; color: var(--muted); font-size: 14px; }
+.cup-g { display: grid; grid-template-columns: 1fr auto 1fr; gap: 8px; align-items: center; padding: 8px 10px; background: var(--panel2); border: 1.5px solid var(--ink); border-radius: 6px; color: var(--ink); font-size: 14px; animation: dnIn .4s both; }
+.cup-g span:last-child { text-align: right; }
+.cup-g span.w { font-weight: 800; }
+.cup-g b { font-family: var(--disp); font-style: italic; font-size: 18px; }
+.cup-g.mine { background: #ffd9cc; outline: 3px solid var(--accent); }
+.cup-champ { display: flex; gap: 12px; align-items: center; padding: 12px; background: #fff3a8; border: 2px solid var(--ink); border-radius: 8px; box-shadow: 3px 3px 0 var(--ink); color: var(--ink); animation: dnIn .4s 1.2s both; }
+.cup-champ .ic { width: 34px; height: 34px; flex: none; }
+.cup-champ div { display: grid; gap: 2px; min-width: 0; }
+.cup-champ small { color: var(--muted); font-size: 12.5px; }
+.cup-champ b { font-family: var(--disp); font-style: italic; font-size: 22px; }
+.cup-champ .tap { font-size: 13.5px; }
+.cup-nats { display: grid; gap: 4px; }
+.cup-n { display: flex; justify-content: space-between; gap: 8px; padding: 5px 10px; background: var(--panel2); border: 1px solid var(--ink); border-radius: 6px; color: var(--ink); font-size: 14px; }
+.cup-n span { color: var(--muted); }
+.cup-n.mine { outline: 2px solid var(--accent); }
+.eu-hist { display: grid; gap: 8px; }
+.eu-h { display: grid; gap: 3px; padding: 10px 12px !important; }
+.eu-h small { color: var(--muted); line-height: 1.4; }
+.eu-tabs button { flex: 0 0 auto; }
+
+/* Mappa dei clienti */
+.mp-chips { margin-bottom: 8px; }
+.mp-card { position: relative; border: 3px solid var(--ink); border-radius: 8px; box-shadow: 5px 5px 0 var(--ink); overflow: hidden; background: #13878a; }
+#mp-svg { display: block; width: 100%; height: auto; touch-action: manipulation; cursor: pointer; }
+#mp-svg .mp-sea { fill: #13878a; }
+#mp-svg path { stroke: var(--ink); stroke-width: .7px; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
+#mp-svg path.has { stroke-width: 1.3px; }
+#mp-svg path.sel { stroke-width: 2.6px; }
+#mp-svg .mp-b circle { fill: #fff; stroke: var(--ink); stroke-width: 1.5px; vector-effect: non-scaling-stroke; }
+#mp-svg .mp-b text { fill: var(--ink); font-family: var(--disp); font-weight: 800; text-anchor: middle; pointer-events: none; }
+.mp-out { position: absolute; left: 8px; bottom: 8px; display: flex; gap: 4px; align-items: center; font: 700 14px var(--disp); padding: 6px 10px; background: var(--panel); color: var(--ink); border: 2px solid var(--ink); border-radius: 6px; box-shadow: 2px 2px 0 var(--ink); }
+.mp-out .ic { width: 15px; height: 15px; }
+.mp-leg { color: var(--panel); margin: 10px 2px; }
+.mp-list { background: var(--panel); border: 3px solid var(--ink); border-radius: 8px; box-shadow: 5px 5px 0 var(--ink); padding: 10px 12px; color: var(--ink); }
+.mp-list h3 { font-family: var(--disp); font-style: italic; font-weight: 800; font-size: 22px; margin: 0 0 4px; }
+.mp-list h4 { font-family: var(--disp); font-weight: 800; font-size: 17px; margin: 12px 0 2px; }
+.mp-row { display: flex; align-items: center; gap: 10px; width: 100%; padding: 7px 0; border: 0; border-top: 1.5px solid rgba(29,21,48,.15); background: none; color: inherit; text-align: left; font: inherit; }
+.mp-i { flex: 1; min-width: 0; display: grid; }
+.mp-i b { font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mp-i small { color: var(--muted); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mp-dot { width: 22px; height: 22px; flex: none; border: 2px solid var(--ink); border-radius: 4px; }
+.mp-n { font-family: var(--disp); font-size: 20px; font-weight: 800; }
+.mp-row .ovb { flex: none; }
+.mp-chips { gap: 6px; }
+.mp-chips button { padding: 4px 10px; font-size: 15px; }
+.cup-panel .dn-sum { background: var(--panel2); border: 1.5px solid var(--ink); color: var(--ink); }
+.cup-panel .dn-sum.good { background: #d9f7cf; border-color: var(--ink); }
+.cup-panel .dn-sum.good .ic { color: #1f8a4c; }

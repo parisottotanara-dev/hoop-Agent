@@ -11,7 +11,7 @@ const { chromium, devices } = require('playwright');
   await pg.fill('#f-agent', 'T'); await pg.fill('#f-agency', 'Novita'); await pg.click('form button');
   await pg.waitForTimeout(400);
   const r = await pg.evaluate(() => {
-    Tutorial.end(); S.missionsDone = true; UI.showWeek = a => a && a(); UI.showDraft = a => a && a(); UI.autoPo = true;
+    Tutorial.end(); S.missionsDone = true; UI.showWeek = a => a && a(); UI.showDraft = a => a && a(); UI.showCup = a => a && a(); UI.autoPo = true;
     const out = {}, txt = () => document.getElementById('modal-body').innerText;
     const week = () => { for (const e of [...S.inbox]) resolveEvent(e.id, 0); advance(); };
     const vet = clients().find(p => !p.school), kid = P(S.first.kid);
@@ -31,8 +31,8 @@ const { chromium, devices } = require('playwright');
     const cards = [...document.querySelectorAll('.al-cards .fg')].map(e => e.classList.contains('locked'));
     out.mercatoOrdine = cards.indexOf(true) === -1 ? 'nessun lucchetto nelle prime 12' : cards.slice(cards.indexOf(true)).every(Boolean) ? 'lucchetti in fondo' : 'MESCOLATI';
     // 3. consiglio alle squadre: la spinta vale una volta sola
-    const pr = Object.values(S.players).find(p => p.school && !isClient(p));
-    const t1 = S.teams.map(t => t.id).sort((a, b) => recChance(pr, b) - recChance(pr, a));
+    const pr = Object.values(S.players).find(p => p.school && !isClient(p) && draftReady(p));
+    const t1 = LT().map(t => t.id).sort((a, b) => recChance(pr, b) - recChance(pr, a));
     let n = 0; const b0 = pr.draftBoost || 0;
     for (const tid of t1) { if (pr.recBoost && n > 4) break; pr.lastRec = -1; recommend(pr.id, tid); n++; }
     for (const tid of t1.slice(0, 6)) { pr.lastRec = -1; recommend(pr.id, tid); }
@@ -53,7 +53,8 @@ const { chromium, devices } = require('playwright');
     const cl2 = clients().find(p => p.team != null && !p.school) || vet;
     UI.player(cl2.id); out.dopo = { scambio: /Scambio/.test(txt()), camp: /Camp/.test(txt()), cura: /Cura e immagine/.test(txt()) };
     // un altro svincolato: quello di prima nel frattempo può aver firmato o essersi ritirato
-    const free2 = Object.values(S.players).find(p => !isClient(p) && p.team == null && !p.school && !p.retired && openChance(p) > 0 && !S.talks[p.id]);
+    const free2 = Object.values(S.players).find(p => !isClient(p) && p.team == null && !p.school && !p.retired && openChance(p) > 0 && !S.talks[p.id])
+      || Object.values(S.players).find(p => !isClient(p) && !p.retired && openChance(p) > 0 && !S.talks[p.id]);
     UI.pitchModal(free2.id); out.lussoDopo = /Incontro di lusso/.test(txt());
     // 5. rivali che puntano i campioni di chi è in cima
     S.rep = 85; S.unl.assalti = true; S.phase = 'reg'; S.week = 6; S.inbox = [];
@@ -71,6 +72,8 @@ const { chromium, devices } = require('playwright');
     out.obiettivi = { traguardi: /Traguardi da leggenda/.test(g), hallOfFame: g.includes(old.name), record: /Record dell'agenzia/.test(g), goalHof: !!S.goals.hof };
     UI.closeModal();
     // 7. salvataggio vecchio: niente S.unl, si vede tutto
+    // (lo scambio si vede per chi gioca nella lega americana)
+    if (!vet.team || isEuT(teamOf(vet))) { vet.team = LT()[0].id; vet.years = 2; }
     delete S.unl; UI.player(vet.id); out.vecchioSalvataggio = { scambio: /Scambio|Cerca squadra|Consiglia/.test(txt()), camp: /Camp/.test(txt()) };
     UI.closeModal();
     return out;

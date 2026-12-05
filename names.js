@@ -88,3 +88,41 @@ const VIP_PLAYERS = ['Leo DiCaprino', 'Brad Pitbull', 'Keanu Leaves', 'Morgan Fr
 
 // Nomi cambiati: servono ad aggiornare i salvataggi vecchi
 const RENAMED = {"Kareem Abdul-Jabbarr": "Kareem Abdul-Gabbiano", "Karl Malonne": "Karl Melone", "Kobe Bryanto": "Kobe Manzo", "Dirk Novitzkij": "Dirk Novità", "Wilt Chamberlano": "Wilt Ciambellano", "Carmelo Antonyo": "Caramello Anthony", "Moses Malonne": "Mosè Malone", "Elvin Hayess": "Elvin Fieno", "Hakeem Olajuwonn": "Hakeem Olé-Juwon", "Oscar Robertsonn": "Oscar Sonnambulo", "Tim Duncano": "Tim Donut", "Bill Russello": "Bill Ruscello", "Robert Parishh": "Robert Parigi", "Kevin Garnettt": "Kevin Granata", "Dwight Hovard": "Dwight Hovercraft", "John Stocktonn": "John Stoccafisso", "Jason Kiddo": "Jason Kidding", "Steve Nashh": "Steve Nachos", "Mark Jacksonn": "Mark Jacuzzi", "Magic Jonson": "Magic Johnsong", "Vince Cartter": "Vince Cartoon", "Sam Jonesy": "Sam Jeans", "Tom Heinsohnn": "Tom Heineken", "Scott Skilesi": "Scott Sciatore", "Jalen Jonsone": "Jalen Jumpson", "Kristaps Porzingisss": "Kristaps Porcinis", "Nikola Vucevicc": "Nikola Vuvuzelic", "Donovan Mitchello": "Donovan Michelin", "Kyrie Irvingo": "Kyrie Eleison", "Nikola Jokicc": "Nikola Jokerić", "Jamal Murrei": "Jamal Muraglia", "Cade Cunningam": "Cade Conigliam", "Jalen Durèn": "Jalen Durevole", "Alperen Sengunn": "Alperen Shotgun", "Amen Tomson": "Alleluia Thompson", "Tyrese Haliburtone": "Tyrese Haliburger", "Pascal Siakamm": "Pascal Ciakam", "James Ardèn": "James Barbarden", "Ja Moranto": "Ja Moretta", "Jaren Jacksoni Jr.": "Jaren Jackpot Jr.", "Bam Adebayoo": "Bam Adebabà", "Myles Turnèr": "Myles Turnover", "Anthony Edwardo": "Anthony Edwaffle", "Julius Randello": "Julius Randagio", "Zion Williamsone": "Zion Willywonkson", "Jalen Brunsone": "Jalen Brunchson", "OG Anunobyy": "OG Anonimo", "Jalen Williamss": "Jalen Guglielmi", "Desmond Banee": "Desmond Banane", "Joel Embè": "Joel Embidone", "Damian Lillardo": "Damian Lardo", "Deni Avdijaa": "Deni Invidija", "Domantas Sabbonis": "Domantas Sabbionis", "Victor Wembanyamma": "Victor Wembanyammamia", "Scottie Barnesi": "Scottie Fienile", "Brandon Ingrammo": "Brandon Milligram", "Lauri Markkanenn": "Lauri Mercatonen", "CJ McCollo": "CJ McColletto", "Alex Sarrr": "Alex Sarto", "Jayson Tatuum": "Jayson Tatuaggio", "Austin Reavs": "Austin Ravioli", "Allen Iversonn": "Allen Inverno", "Dwyane Wadè": "Dwyane Guado", "Scottie Pippenn": "Scottie Pipetta", "Paul Pierz": "Paul Piercing", "Snoop Doggo": "Snoop Dogsitter", "Mark Zuckerbergo": "Mark Zuccherberg", "Jeff Bezoss": "Jeff Bazooka", "Kim Kardashino": "Kim Cardigashian", "Drakko": "Drago", "Lady Gagà": "Lady Gaggia"};
+
+// Europa: cinque campionati e la Coppa d'Europa. [codice, nome del campionato, nazione]
+const EU_LEAGUES = [['ESP', 'Campionato spagnolo', 'ESP'], ['ITA', 'Campionato italiano', 'ITA'], ['FRA', 'Campionato francese', 'FRA'],
+  ['TUR', 'Campionato turco', 'TUR'], ['GRC', 'Campionato greco', 'GRC']];
+const EU_CUP = 'Coppa d\'Europa';
+// Club europei storpiati: [campionato, città, nome, sigla, popolarità 0-1, colore maglia, colore secondario]
+const EU_TEAMS = [
+  ['ESP', 'Madrid', 'Real Madrigal', 'RMA', 1, '#4b2a8c', '#ffffff'], ['ESP', 'Barcellona', 'Barcollona', 'BAR', .95, '#a50044', '#004d98'],
+  ['ESP', 'Vitoria', 'Biscottonia', 'BSK', .6, '#00205b', '#e4002b'], ['ESP', 'Valencia', 'Valencia Paellas', 'VAL', .6, '#f47920', '#111111'],
+  ['ESP', 'Malaga', 'Unicassa Malaga', 'UNI', .55, '#008542', '#7a2a90'], ['ESP', 'Las Palmas', 'Gran Canarina', 'GCA', .4, '#ffd100', '#0055a5'],
+  ['ESP', 'Badalona', 'Joventut Badaluna', 'JOV', .35, '#00843d', '#111111'], ['ESP', 'Tenerife', 'La Lacuna Tenerife', 'TEN', .4, '#ffcc00', '#111111'],
+  ['ESP', 'Bilbao', 'Bilbau Basket', 'BIL', .35, '#111111', '#c8102e'], ['ESP', 'Manresa', 'Manrissa', 'MAN', .3, '#ef3340', '#111111'],
+  ['ESP', 'Saragozza', 'Saragozza Basket', 'ZAR', .35, '#e30613', '#fcd116'], ['ESP', 'Girona', 'Bàsquet Girandola', 'GIR', .3, '#c8102e', '#ffffff'],
+  ['ITA', 'Milano', 'Olimpia Milanese', 'OLM', .9, '#e30613', '#ffffff'], ['ITA', 'Bologna', 'Virtus Bolognese', 'VIR', .8, '#111111', '#ffffff'],
+  ['ITA', 'Venezia', 'Disumana Reyer', 'REY', .55, '#8a1538', '#d4a017'], ['ITA', 'Brescia', 'Cugini Brescia', 'BRE', .45, '#002b5c', '#ffffff'],
+  ['ITA', 'Tortona', 'Derthona Tortina', 'DER', .3, '#00529b', '#f9b000'], ['ITA', 'Trento', 'Aquilone Trento', 'TRE', .35, '#111111', '#d4af37'],
+  ['ITA', 'Sassari', 'Dinamite Sassari', 'DSS', .35, '#00447c', '#ffffff'], ['ITA', 'Reggio Emilia', 'Reggiana Parmigiana', 'REG', .35, '#c8102e', '#ffffff'],
+  ['ITA', 'Trieste', 'Bora Trieste', 'TRI', .4, '#c8102e', '#ffffff'], ['ITA', 'Napoli', 'Napoli Pizzaioli', 'NAP', .55, '#12a0d7', '#ffffff'],
+  ['ITA', 'Treviso', 'Tiramisù Treviso', 'TVB', .4, '#003a70', '#ffffff'], ['ITA', 'Cantù', 'Canta Cantù', 'CTU', .35, '#002d72', '#ffffff'],
+  ['FRA', 'Monaco', 'Monaco Roulette', 'MON', .85, '#c8102e', '#ffffff'], ['FRA', 'Lione', 'Asveleno Lione', 'ASV', .7, '#111111', '#00a651'],
+  ['FRA', 'Parigi', 'Paris Baguette', 'PAR', .8, '#001f5b', '#e4002b'], ['FRA', 'Strasburgo', 'Sigaro Strasburgo', 'SIG', .45, '#00843d', '#ffffff'],
+  ['FRA', 'Le Mans', 'Le Mans 24 Ore', 'LMS', .35, '#00a651', '#111111'], ['FRA', 'Cholet', 'Cholesterolo Basket', 'CHO', .3, '#00205b', '#ffffff'],
+  ['FRA', 'Bourg-en-Bresse', 'JL Borgo-en-Brezza', 'JLB', .3, '#e30613', '#ffffff'], ['FRA', 'Nanterre', 'Nanaterre 92', 'NAN', .35, '#c8102e', '#00205b'],
+  ['FRA', 'Limoges', 'Limoges Porcellana', 'LIM', .45, '#00843d', '#ffffff'], ['FRA', 'Digione', 'Dijon Senape', 'DIJ', .35, '#e30613', '#ffd100'],
+  ['FRA', 'Pau', 'Élan Béarnaise', 'PAU', .35, '#00205b', '#ffd100'], ['FRA', 'Saint-Quentin', 'Saint-Quentin Tarantino', 'STQ', .25, '#d4001a', '#ffffff'],
+  ['TUR', 'Istanbul', 'Fenerbabà', 'FEN', .95, '#002d72', '#fedd00'], ['TUR', 'Istanbul', 'Anadolu Efesto', 'EFS', .85, '#003da5', '#ffffff'],
+  ['TUR', 'Istanbul', 'Galattasaray', 'GAL', .75, '#a90432', '#fdb912'], ['TUR', 'Istanbul', 'Besciamellaş', 'BJK', .7, '#111111', '#ffffff'],
+  ['TUR', 'Ankara', 'Türk Telecomando', 'TTC', .5, '#0072ce', '#ffffff'], ['TUR', 'Bursa', 'Tofu Bursa', 'TOF', .4, '#0057b8', '#ffffff'],
+  ['TUR', 'Bursa', 'Borsaspor', 'BUR', .4, '#00843d', '#ffffff'], ['TUR', 'Istanbul', 'Baccheşehir', 'BAH', .35, '#e30613', '#002d72'],
+  ['TUR', 'Smirne', 'Izmir Kebab', 'IZM', .35, '#ff7f00', '#111111'], ['TUR', 'Aliağa', 'Aliağa Alighieri', 'ALI', .25, '#e30613', '#ffffff'],
+  ['TUR', 'Trebisonda', 'Trabocchetto Trabzon', 'TRB', .35, '#7a1e3c', '#4fa8e0'], ['TUR', 'Istanbul', 'Darüşşafari', 'DAR', .3, '#ffd100', '#002d72'],
+  ['GRC', 'Atene', 'Panettonaikos', 'PAN', .95, '#00843d', '#ffffff'], ['GRC', 'Pireo', 'Olympiakaos', 'OLY', .9, '#c8102e', '#ffffff'],
+  ['GRC', 'Atene', 'AEK Ateneo', 'AEK', .65, '#ffd100', '#111111'], ['GRC', 'Salonicco', 'PAOK Salotto', 'PAO', .6, '#111111', '#ffffff'],
+  ['GRC', 'Salonicco', 'Aristogatti Salonicco', 'ARI', .45, '#ffd100', '#111111'], ['GRC', 'Atene', 'Peristerici', 'PER', .4, '#00205b', '#ffd100'],
+  ['GRC', 'Patrasso', 'Promettente Patrasso', 'PRO', .35, '#e30613', '#ffffff'], ['GRC', 'Rodi', 'Kolossal Rodi', 'KOL', .3, '#00205b', '#ffffff'],
+  ['GRC', 'Lavrio', 'Lavrio Lavatrice', 'LAV', .25, '#0077c8', '#ffffff'], ['GRC', 'Atene', 'Maroussi Mousse', 'MAR', .3, '#ffd100', '#00843d'],
+  ['GRC', 'Karditsa', 'Karditsa Cardio', 'KAR', .25, '#00a3e0', '#ffffff'], ['GRC', 'Atene', 'Paninios', 'PNI', .35, '#7a1e3c', '#ffffff'],
+];

@@ -3,6 +3,7 @@
    {B} uno sponsor, {R} un'agenzia rivale, {N} un altro giocatore.
    Effetti (fx): cash (in migliaia di $), rep, mor (morale), hype, ovr, inj (settimane ferme),
    look (cambia l'avatar), comm (punti di commissione), leave (il cliente se ne va),
+   lg: true → solo per chi gioca nella lega americana (All-Star e simili).
    trade (viene scambiato), sponsor (nuovo sponsor, valore in M$/anno), dropSponsor,
    odds: [probabilità, effetti se va bene, effetti se va male].
    cond: team (ha una squadra), inj (è infortunato), healthy, ovr (minimo), star (ovr >= 80),
@@ -310,7 +311,7 @@ const EVENTS = [
       { label: 'Si arrangi', fx: { mor: -3, odds: [0.8, {}, { ovr: -1 }] } },
     ] },
   { id: 'vacanza', ico: '🏝️', title: 'Vacanza alle Maldive',
-    text: '{P} vuole fare un weekend alle Maldive durante la pausa per l\'All-Star.',
+    text: '{P} vuole fare un weekend alle Maldive durante la pausa per l\'All-Star.', cond: { lg: true },
     choices: [
       { label: 'Ottima idea', fx: { mor: 10, cash: -5 } },
       { label: 'Meglio allenarsi', fx: { mor: -5, odds: [0.4, { ovr: 1 }, {}] } },
@@ -362,13 +363,13 @@ const EVENTS = [
       { label: 'No', fx: {} },
     ] },
   { id: 'gara_schiacciate', ico: '🚀', title: 'Invito alla gara delle schiacciate',
-    text: 'All\'All-Star Weekend vogliono {P} nella gara delle schiacciate. Ha in mente di saltare sopra un\'auto.', cond: { healthy: true },
+    text: 'All\'All-Star Weekend vogliono {P} nella gara delle schiacciate. Ha in mente di saltare sopra un\'auto.', cond: { healthy: true, lg: true },
     choices: [
       { label: 'Partecipa', fx: { odds: [0.4, { hype: 25, rep: 1.5, cash: 25 }, { hype: 5 }] }, risk: { p: 0.1, fx: { inj: 2 }, note: 'piccolo rischio infortunio' } },
       { label: 'Rifiuta', fx: { mor: -3 } },
     ] },
   { id: 'tiro_da_tre', ico: '🎯', title: 'Gara del tiro da tre',
-    text: 'Invito alla gara del tiro da tre punti dell\'All-Star Weekend.', cond: { ovr: 70 },
+    text: 'Invito alla gara del tiro da tre punti dell\'All-Star Weekend.', cond: { ovr: 70, lg: true },
     choices: [
       { label: 'Partecipa', fx: { odds: [0.3, { hype: 15, cash: 20, rep: 1 }, { hype: 3 }] } },
       { label: 'No', fx: {} },

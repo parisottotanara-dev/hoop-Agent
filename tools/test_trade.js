@@ -12,7 +12,7 @@ const OUT = p => path.join(os.tmpdir(), p);
   await pg.fill('#f-agent', 'T'); await pg.fill('#f-agency', 'Conti'); await pg.click('form button');
   await pg.waitForTimeout(1200);
   const pid = await pg.evaluate(() => {
-    Tutorial.end(); UI.showWeek = a => a && a(); UI.autoPo = true; window.toast = () => {};
+    Tutorial.end(); UI.showWeek = a => a && a(); UI.showCup = a => a && a(); UI.autoPo = true; window.toast = () => {};
     while (!(S.phase === 'reg' && S.week >= 2)) { S.inbox = []; S.cash = 5e6; advance(); }
     S.inbox = [];
     // un cliente con contratto, livello medio-alto
@@ -33,7 +33,7 @@ const OUT = p => path.join(os.tmpdir(), p);
     let res, tid, c, tries = 0;
     do {
       p.lastRec = null; tries++;
-      const opts = S.teams.filter(t => t.id !== from && tradeCands(p, t.id).length).map(t => ({ t, c: tradeCands(p, t.id)[0] })).sort((a, b) => b.c.c - a.c.c);
+      const opts = LT().filter(t => t.id !== from && tradeCands(p, t.id).length).map(t => ({ t, c: tradeCands(p, t.id)[0] })).sort((a, b) => b.c.c - a.c.c);
       tid = opts[0].t.id; c = opts[0].c;
       res = proposeTrade(pid, tid, c.x ? c.x.id : null);
     } while (res.type !== 'good' && tries < 40);
@@ -49,7 +49,7 @@ const OUT = p => path.join(os.tmpdir(), p);
     const odds = [];
     for (let i = 0; i < 300; i++) {
       const p = pick(Object.values(S.players).filter(x => x.team != null && !x.injury && x.ovr >= 60));
-      const tid = pick(S.teams.filter(t => t.id !== p.team)).id;
+      const tid = pick(LT().filter(t => t.id !== p.team)).id;
       const c = tradeCands(p, tid);
       if (!c.length) continue;
       for (const k of c) if (k.x && !tradeLegal(p, k.x, tid)) legalBad++;

@@ -18,13 +18,13 @@ const OUT = process.argv[5] || null;
 function play([PROF, SEASONS]) {
   /* ---------- più veloce: niente disegno della pagina né salvataggi a ogni settimana ---------- */
   Tutorial.end(); S.missionsDone = true;
-  UI.render = () => {}; UI.showWeek = a => a && a(); UI.showDraft = a => a && a(); UI.autoPo = true; UI.gameOver = () => {};
+  UI.render = () => {}; UI.showWeek = a => a && a(); UI.showDraft = a => a && a(); UI.showCup = a => a && a(); UI.autoPo = true; UI.gameOver = () => {};
   UI.focusEvents = () => {}; window.save = () => {}; window.toast = () => {}; window.hideToast = () => {};
 
   const EXP = PROF !== 'principiante';
   const M = { // tutto quello che misuriamo
     prof: PROF, over: null, seasons: [], weeks: 0, empty: 0, nm: {}, acts: {}, inc: {}, out: {}, rep: {},
-    first80: null, first85: null, first90: null, signs: [], survey: { n: 0, offers: 0, push: 0, pushOk: 0, overVal: [] },
+    first80: null, first85: null, first90: null, lgOpen: null, firstLg: null, signs: [], survey: { n: 0, offers: 0, push: 0, pushOk: 0, overVal: [] },
     trades: { tried: 0, ok: 0, fees: 0 }, talk: { tried: 0, met: 0, signed: 0 }, lowCash: 0, pickHoard: 0, aiTrades: 0,
     moodWeeks: { bad: 0, tot: 0 }, tradeReqWeeks: 0, eventsPerSeason: [], idleCash: null, repCap: null,
   };
@@ -87,15 +87,16 @@ function play([PROF, SEASONS]) {
     }
   }
   // cerca una squadra per i clienti svincolati: sondaggio e, per l'esperto, affondo
-  const svPre = p => S.teams.filter(t => !svDone(p, t.id)).map(t => ({ t, need: needOf(t.id, p.pos).lvl, room: affordable(t.id) - pendingOffers(t.id), j: playerJudge(p, t.id) }))
-    .sort((a, b) => b.need - a.need || (b.room >= MIN_SAL) - (a.room >= MIN_SAL) || b.j.f - a.j.f || b.room - a.room)
-    .filter(x => x.room >= MIN_SAL).map(x => x.t.id);
+  const svPre = p => { const lg = lgOpen() && (!inEu(p) || p.ovr >= 68);
+    return S.teams.filter(t => (lg ? !isEuT(t) : isEuT(t)) && !svDone(p, t.id)).map(t => ({ t, need: needOf(t.id, p.pos).lvl, room: affordable(t.id) - pendingOffers(t.id), j: playerJudge(p, t.id) }))
+    .sort((a, b) => b.need - a.need || (b.room >= salMin(b.t.id)) - (a.room >= salMin(a.t.id)) || b.j.f - a.j.f || b.room - a.room)
+    .filter(x => x.room >= salMin(x.t.id)).map(x => x.t.id); };
   function doFree() {
     // i cercatori di trucchi sondano e affondano anche quando le offerte sono già arrivate da sole
     const TRICK = PROF === 'sondaggio' || PROF === 'affondo';
     for (const p of clients().filter(p => svOpen(p) && (TRICK || !S.offers.some(o => o.pid === p.id)))) {
       const rounds = PROF === 'sondaggio' ? 6 : PROF === 'affondo' ? 3 : EXP ? 2 : 1;
-      for (let k = 0; k < rounds && (TRICK || !S.offers.some(o => o.pid === p.id && o.salary >= marketValue(p) * 0.95 * fsMarketMult())); k++) {
+      for (let k = 0; k < rounds && (TRICK || !S.offers.some(o => o.pid === p.id && o.salary >= marketValue(p, o.teamId) * 0.95 * fsMarketMult())); k++) {
         const tids = svPre(p).slice(0, SV_MAX); if (!tids.length) break;
         const had = Object.values(svRes(p)).filter(r => r.oid).length;
         survey(p.id, tids); act('sondaggio'); M.survey.n++;
@@ -104,12 +105,12 @@ function play([PROF, SEASONS]) {
         // affondo con chi è tiepido
         const tiep = Object.entries(svRes(p)).filter(([, r]) => (r.lvl === 'medio' || (PROF === 'affondo' && r.lvl === 'basso')) && !r.pushed).sort((a, b) => b[1].c - a[1].c);
         for (const [tid] of tiep.slice(0, PROF === 'affondo' ? 5 : 1)) {
-          const val = marketValue(p) * fsMarketMult(), room = affordable(+tid) - pendingOffers(+tid, svRes(p)[tid].oid);
-          const sal = r1(Math.max(MIN_SAL, Math.min(room, val * (PROF === 'affondo' ? 1.25 : 0.95), MAX_SAL)));
-          const lav = PROF === 'affondo' || S.cash > pushCost(p) * 20;
+          const val = marketValue(p, +tid) * fsMarketMult(), room = affordable(+tid) - pendingOffers(+tid, svRes(p)[tid].oid);
+          const sal = rs(Math.max(salMin(+tid), Math.min(room, val * (PROF === 'affondo' ? 1.25 : 0.95), salMax(+tid))), +tid);
+          const lav = PROF === 'affondo' || S.cash > pushCost(p, +tid) * 20;
           if (!pushChance(p, +tid, sal, preferredYears(p), lav)) continue;
           const r = pushOffer(p.id, +tid, sal, preferredYears(p), lav); act('affondo'); M.survey.push++;
-          if (r.ok) { M.survey.pushOk++; M.survey.overVal.push(+(sal / marketValue(p)).toFixed(2)); }
+          if (r.ok) { M.survey.pushOk++; M.survey.overVal.push(+(sal / marketValue(p, +tid)).toFixed(2)); }
         }
       }
     }
@@ -120,10 +121,10 @@ function play([PROF, SEASONS]) {
     const who = PROF === 'scambi' ? clients().filter(p => p.team != null && !p.school && p.tradeDone !== S.season)
       : clients().filter(p => p.tradeReq && p.team != null);
     for (const p of who) {
-      if (tradeBlock(p)) continue;
+      if (tradeBlock(p) || isEuT(teamOf(p))) continue;
       if (PROF === 'principiante' && Math.random() < 0.5) continue; // a volte non ci pensa
       let best = null;
-      const teams = S.teams.filter(t => t.id !== p.team).map(t => ({ tid: t.id, fit: teamFit(p, t.id, p.salary)[0], need: needOf(t.id, p.pos).lvl }))
+      const teams = LT().filter(t => t.id !== p.team).map(t => ({ tid: t.id, fit: teamFit(p, t.id, p.salary)[0], need: needOf(t.id, p.pos).lvl }))
         .sort((a, b) => EXP ? b.fit - a.fit : b.need - a.need).slice(0, EXP ? 10 : 1);
       for (const { tid, fit } of teams) {
         const opts = tradeCands(p, tid).map(c => ({ xs: c.x ? [c.x] : [], bp: [], ap: [] }));
@@ -144,7 +145,7 @@ function play([PROF, SEASONS]) {
     if (PROF === 'principiante') {
       // apre il Mercato, Svincolati (o Prospetti/Altri se non trova), tocca le prime figurine in ordine di valutazione
       const tab = S.phase === 'fa' || chance(0.5) ? pool.filter(p => p.team == null && !p.school) : chance(0.5) ? pool.filter(p => p.school) : pool.filter(p => p.team != null);
-      cands = tab.sort((a, b) => shownOvr(b) - shownOvr(a)).slice(0, 4);
+      cands = tab.sort((a, b) => (openChance(b) > 0) - (openChance(a) > 0) || shownOvr(b) - shownOvr(a)).slice(0, 4);
     } else {
       const lim = S.cash * 0.2;
       cands = pool.filter(p => openChance(p) > 0.25 || (luxChance(p) > 0.4 && luxCost(p) < lim && PROF !== 'principiante'))
@@ -196,7 +197,8 @@ function play([PROF, SEASONS]) {
       if (max > 0) { takeLoan(Math.min(max, need), 3); act('prestito'); } }
     const up = k => { const c = upgradeCost(S.staff[k] || 0, k); if ((S.staff[k] || 0) < 5 && S.rep >= staffRepReq(k) && S.cash > c + buffer) { spend(c); S.staff[k] = (S.staff[k] || 0) + 1; act('staff ' + k); return true; } return false; };
     if (PROF === 'principiante') {
-      if (clients().length >= capacity() && S.cash > upgradeCost(S.staff.office, 'office') * 3) up('office');
+      // "Cosa fare ora" gli suggerisce di ampliare gli uffici quando l'agenzia è piena
+      if (clients().length >= capacity() && officeTip()) { spend(upgradeCost(S.staff.office, 'office')); S.staff.office++; act('staff office'); }
       for (const p of clients()) if (p.team != null && moodOf(happiness(p).tot)[2] === 'bad' && p.lastContact !== S.turn && S.cash > giftCost(p, 0) * 10) { giveGift(p.id, 0); act('regalo'); }
       return;
     }
@@ -213,13 +215,14 @@ function play([PROF, SEASONS]) {
     }
     if (PROF === 'prestiti' && !S.loan) { const { max } = loanOffer(); if (max > 0) { takeLoan(max, 5); act('prestito'); } }
     if (PROF === 'prestiti') for (const k of ['academy', 'hq', 'marketing', 'legal']) up(k);
-    if (PROF === 'quote') { const t = [...S.teams].sort((a, b) => stakePrice(a) - stakePrice(b))[0]; while (S.cash > stakePrice(t) + 300000 && stakeOf(t.id) < 100) { buyStake(t.id); act('quota'); } }
+    if (PROF === 'quote') { const t = [...LT()].sort((a, b) => stakePrice(a) - stakePrice(b))[0]; while (S.cash > stakePrice(t) + 300000 && stakeOf(t.id) < 100) { buyStake(t.id); act('quota'); } }
     if (PROF === 'lusso') {
       for (const p of clients()) { if (!p.pstaff && p.salary >= 15 && S.cash > 3e6) { togglePstaff(p.id); act('staff personale'); } if (p.ovr >= 80 && p.campaignSeason !== S.season && S.cash > 3e6) { imageCampaign(p.id); act('campagna'); } }
-      if (S.cash > 40e6) { const t = [...S.teams].sort((a, b) => stakeOf(b.id) - stakeOf(a.id) || stakePrice(a) - stakePrice(b))[0]; if (stakeOf(t.id) < 100) { buyStake(t.id); act('quota'); } }
+      if (S.cash > 40e6) { const t = [...LT()].sort((a, b) => stakeOf(b.id) - stakeOf(a.id) || stakePrice(a) - stakePrice(b))[0]; if (stakeOf(t.id) < 100) { buyStake(t.id); act('quota'); } }
     }
     if (PROF === 'consigli' && S.phase !== 'draft') for (const p of clients().filter(p => p.school && p.lastRec !== S.turn)) {
-      const t = [...S.teams].sort((a, b) => draftSlot(a.id) - draftSlot(b.id))[0]; recommend(p.id, t.id); act('consiglio');
+      if (!draftReady(p)) continue;
+      const t = [...LT()].sort((a, b) => draftSlot(a.id) - draftSlot(b.id))[0]; recommend(p.id, t.id); act('consiglio');
     }
     // i ragazzi dell'accademia
     for (const p of Object.values(S.players).filter(p => p.academy && !isClient(p) && p.school && p.lastPitch !== S.turn))
@@ -229,7 +232,7 @@ function play([PROF, SEASONS]) {
   /* ---------- la partita ---------- */
   const NM = h => { const t = (h.match(/<b>(.*?)<\/b>/) || [])[1] || '';
     return /imprevist/.test(t) ? 'imprevisto' : /rosso/.test(t) ? 'in rosso' : /offerta/.test(t) ? 'offerta' : /Cerca una squadra/.test(t) ? 'cerca squadra'
-      : /ceduto/.test(t) ? 'vuole andarsene' : /rivale/.test(t) ? 'rivale' : /Osserva/.test(t) ? 'osserva' : /cliente|posti/.test(t) ? 'trova cliente' : 'avanza'; };
+      : /ceduto/.test(t) ? 'vuole andarsene' : /rivale/.test(t) ? 'rivale' : /Osserva/.test(t) ? 'osserva' : /Amplia/.test(t) ? 'uffici' : /cliente|posti/.test(t) ? 'trova cliente' : 'avanza'; };
   const STRONG = [/è campione!/, /All-Star Game: tra i convocati/, /🌟/, /Obiettivo raggiunto/, /Sfida completata/, /talento generazionale/, /RECORD DEI PLAYOFF/, /MVP/, /è il tuo nuovo assistito/];
   let seen = new Set(S.news.map(n => n.text + n.when));
   for (let season = 0; season < SEASONS && !S.over; season++) {
@@ -260,13 +263,15 @@ function play([PROF, SEASONS]) {
       if (S.over) { M.over = `${season + 1}ª stagione, ${S.phase} ${S.week}`; break; }
     }
     const cl = clients().filter(p => !p.retired), top = Math.max(0, ...cl.map(p => p.ovr));
+    if (lgOpen() && M.lgOpen == null) M.lgOpen = season + 1;
+    if (cl.some(p => p.team != null && !isEuT(teamOf(p))) && M.firstLg == null) M.firstLg = season + 1;
     if (top >= 80 && M.first80 == null) M.first80 = season + 1;
     if (top >= 85 && M.first85 == null) M.first85 = season + 1;
     if (top >= 90 && M.first90 == null) M.first90 = season + 1;
     if (S.rep >= 95 && M.repCap == null) M.repCap = season + 1;
     if (M.idleCash == null && S.cash > 20e6 && S.cash > (S.history.at(-1) ? S.history.at(-1).income : 0) * 3) M.idleCash = season + 1;
     sn.acts = Object.values(M.acts).reduce((a, b) => a + b, 0) - acts0;
-    Object.assign(sn, { cash: Math.round(S.cash / 1e3), rep: Math.round(S.rep), cl: cl.length, cap: capacity(), top, n85: cl.filter(p => p.ovr >= 85).length,
+    Object.assign(sn, { cash: Math.round(S.cash / 1e3), rep: Math.round(S.rep), cl: cl.length, lgCl: cl.filter(p => p.team != null && !isEuT(teamOf(p))).length, open: lgOpen(), cap: capacity(), top, n85: cl.filter(p => p.ovr >= 85).length,
       inc: Math.round((S.history.at(-1) || {}).income / 1e3 || 0), exp: Math.round((S.history.at(-1) || {}).expense / 1e3 || 0), weekly: Math.round(weeklyCost() / 1e3),
       staff: Object.values(S.staff).reduce((a, b) => a + (b || 0), 0) });
     M.seasons.push(sn);
@@ -292,7 +297,7 @@ function play([PROF, SEASONS]) {
     try { r = await pg.evaluate(play, [PROF, SEASONS]); } catch (e) { r = { prof: PROF, crash: String(e.message).slice(0, 300) }; }
     r.errs = [...new Set(errs)].slice(0, 3); r.sec = Math.round((Date.now() - t0) / 1000);
     all.push(r);
-    if (!OUT) console.log(`${PROF} #${g + 1}: ${r.crash || (r.over ? 'FALLITO ' + r.over : 'ok')} · 85+ alla stagione ${r.first85 ?? '-'} · cassa finale ${r.seasons ? r.seasons.at(-1).cash : '-'}k · ${r.sec}s`);
+    if (!OUT) console.log(`${PROF} #${g + 1}: ${r.crash || (r.over ? 'FALLITO ' + r.over : 'ok')} · lega aperta ${r.lgOpen ?? '-'} · primo nella lega ${r.firstLg ?? '-'} · 80+ ${r.first80 ?? '-'} · 85+ alla stagione ${r.first85 ?? '-'} · cassa finale ${r.seasons ? r.seasons.at(-1).cash : '-'}k · ${r.sec}s`);
     await ctx.close();
   }
   if (OUT) require('fs').writeFileSync(OUT, JSON.stringify(all));
