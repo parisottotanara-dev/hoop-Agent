@@ -1394,3 +1394,7 @@ button.pk.on { background: var(--acqua); font-weight: 800; }
 .pv-chips.seen-chips button { display: inline-flex; align-items: center; gap: 5px; font-family: var(--body, inherit); font-weight: 600; font-size: 13.5px; padding: 3px 10px; border-width: 1.5px; border-radius: 999px; }
 .pv-chips.seen-chips button svg { width: 14px; height: 14px; }
 .pv-chips.seen-chips button.on { background: #ffd23f; }
+.pv-chips.seen-chips { gap: 5px; }
+.pv-chips.seen-chips button { font-size: 13px; padding: 3px 8px; gap: 4px; }
+.pv-chips.seen-chips button svg { width: 13px; height: 13px; }
+@media (max-width: 360px) { .pv-chips.seen-chips button { font-size: 12.5px; padding: 3px 6px; } .pv-chips.seen-chips { gap: 4px; } }
