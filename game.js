@@ -4215,6 +4215,9 @@ const UI = {
     if (v && T[v]) {
       let list = G[v];
       if (this.pos) list = list.filter(p => p.pos === this.pos);
+      // prospetti: tutti, solo quelli già osservati o solo quelli ancora da osservare
+      const kids = v === 'prospect' || v === 'target';
+      if (kids && this.seen === 'si') list = list.filter(p => exact(p)); else if (kids && this.seen === 'no') list = list.filter(p => !exact(p));
       // zona: tutta, solo Europa (o un campionato), solo lega americana
       const zn = this.zone || '';
       if (zn === 'E') list = list.filter(inEu); else if (zn === 'L') list = list.filter(p => !inEu(p));
@@ -4227,6 +4230,7 @@ const UI = {
       const [, l, s] = T[v];
       return `${this.backBar('market', 'Mercato')}<h2 class="pg">${l}</h2><p class="pg-sub">${s} · ${G[v].length} giocatori${v === 'prospect' || v === 'target' ? ` · osservazioni rimaste: <b>${scoutsLeft()}</b>` : ''}</p>${warn}
         <div class="pv-chips">${['', ...POS].map(x => `<button class="${(this.pos || '') === x ? 'on' : ''}" onclick="UI.pos='${x}';UI.render()">${x || 'Tutti'}</button>`).join('')}</div>
+        ${kids ? `<div class="pv-chips" id="f-seen">${[['', 'Tutti i ragazzi'], ['si', 'Osservati'], ['no', 'Da osservare']].map(([k, x]) => `<button class="${(this.seen || '') === k ? 'on' : ''}" onclick="UI.seen='${k}';UI.render()">${x}</button>`).join('')}</div>` : ''}
         <div class="filters">
           <select id="f-sort" onchange="UI.sort=this.value;UI.render()" aria-label="Ordina">${[['ovr', 'Ordina: valutazione'], ['pot', 'Ordina: potenziale'], ['age', 'Ordina: più giovani'], ['val', 'Ordina: valore']].map(([k, x]) => `<option value="${k}" ${this.sort === k ? 'selected' : ''}>${x}</option>`).join('')}</select>
           <input id="f-q" placeholder="Cerca nome…" value="${esc(this.q)}" onchange="UI.q=this.value;UI.render()" aria-label="Cerca">
