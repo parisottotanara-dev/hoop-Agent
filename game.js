@@ -54,7 +54,14 @@ const SPONSOR_CUT = 0.30; // percentuale dell'agente sugli sponsor (era 0.15: pe
 const POS = ['PG', 'SG', 'SF', 'PF', 'C'];
 const POS_IT = { PG: 'Playmaker', SG: 'Guardia', SF: 'Ala piccola', PF: 'Ala grande', C: 'Centro' };
 
-const RIVALS = ['Apex Sports Group', 'Stellar Management', 'Prime Hoops Agency', 'Northline Talent'];
+// Le agenzie rivali, con il loro peso: le quattro grandi hanno tanti clienti, le altre meno, le boutique pochi
+const RIVAL_W = [
+  ['Apex Sports Group', 16], ['Stellar Management', 14], ['Prime Hoops Agency', 12], ['Northline Talent', 10],
+  ['Triple Double Partners', 6], ['Courtside Capital', 6], ['Big Apple Talent', 5],
+  ['Pick & Roll Management', 3], ['Baseline Agency', 3], ['Full Court Press', 3], ['Fadeaway Group', 3], ['Westcoast Sports Union', 3], ['Golden Buzzer Sports', 3],
+  ['Tre Punti Management', 2], ['Mediterráneo Sports', 2], ['Balkan Hoops', 2], ['Parquet & Partners', 1.5], ['Lighthouse Athletes', 1.5], ['Anello d\'Oro Agency', 1.5]];
+const RIVALS = RIVAL_W.map(r => r[0]);
+function pickRival() { let x = Math.random() * RIVAL_W.reduce((t, r) => t + r[1], 0); for (const [n, w] of RIVAL_W) if ((x -= w) < 0) return n; return RIVALS[0]; }
 // TEAMS, BRANDS, CELEBS, STARS e VIP_PLAYERS sono in names.js; EVENTS in events.js; grafica in art.js
 const COLLEGES = ['Univ. Bluewater', 'State Tech', 'Riverside College', 'Northern Pines', 'Coastal Univ.',
   'Lakeshore', 'Desert State', 'Mountain View U.', 'Ironwood College', 'Real Madrid B (Spagna)',
@@ -234,7 +241,7 @@ function newGame(agencyName, agentName) {
       growPot(p);
       p.salary = clamp(r1(marketValue(p) * rand(0.9, 1.1)), MIN_SAL, MAX_SAL);
       p.years = randi(1, 4);
-      p.agency = pick(RIVALS);
+      p.agency = pickRival();
       p.hype = clamp(Math.round((ovr - 70) * 2.5), 10, 80);
       p.career.seasons = Math.max(0, age - 20);
       S.players[p.id] = p;
@@ -246,7 +253,7 @@ function newGame(agencyName, agentName) {
       p.team = t.id;
       p.salary = clamp(r1(marketValue(p) * rand(0.75, 1.15)), MIN_SAL, MAX_SAL);
       p.years = randi(1, 4);
-      p.agency = chance(0.85) ? pick(RIVALS) : null;
+      p.agency = chance(0.85) ? pickRival() : null;
       p.career.seasons = Math.max(0, p.age - 21);
       S.players[p.id] = p;
     }
@@ -256,7 +263,7 @@ function newGame(agencyName, agentName) {
     const p = newPlayer('pro');
     p.ovr = clamp(Math.round(64 + gauss() * 4), LG_FLOOR, 82);
     growPot(p);
-    p.agency = chance(0.6) ? pick(RIVALS) : null;
+    p.agency = chance(0.6) ? pickRival() : null;
     p.career.seasons = Math.max(0, p.age - 21); p.fz = 'L';
     S.players[p.id] = p;
   }
@@ -271,7 +278,7 @@ function newGame(agencyName, agentName) {
     p.name = name; p.vip = true; p.hype = 35; p.nat = STAR_NAT[name] || 'USA';
     if (i % 2) { p.ovr = randi(52, 66); p.pot = clamp(p.ovr + randi(8, 25), p.ovr + 3, 95); p.school = schoolFor(p); }
     else { p.ovr = randi(58, 74); growPot(p); p.career.seasons = Math.max(0, p.age - 21); p.fz = 'L'; }
-    p.agency = chance(0.4) ? pick(RIVALS) : null;
+    p.agency = chance(0.4) ? pickRival() : null;
     S.players[p.id] = p;
   });
   genDraftClass();
@@ -307,7 +314,7 @@ function genDraftClass() {
     p.ovr = clamp(Math.round((tier < 0.08 ? 66 : tier < 0.3 ? 60 : 54) + gauss() * 4), 42, 74);
     p.pot = clamp(Math.round(p.ovr + rand(6, 28) - (p.age - 19) * 2), p.ovr + 3, 99);
     p.school = schoolFor(p);
-    p.agency = chance(0.3) ? pick(RIVALS) : null;
+    p.agency = chance(0.3) ? pickRival() : null;
     S.players[p.id] = p;
   }
   // ragazzi delle giovanili europee: i più piccoli arrivano al Draft solo a 19 anni
@@ -319,7 +326,7 @@ function genDraftClass() {
     p.pot = clamp(Math.round(p.ovr + rand(8, 30) - (p.age - 19) * 2), p.ovr + 4, 99);
     const home = euTeams().filter(t => EU_NAT[t.lg] === p.nat);
     p.school = euYouth(p, pick(home.length ? home : euTeams()));
-    p.agency = chance(0.2) ? pick(RIVALS) : null;
+    p.agency = chance(0.2) ? pickRival() : null;
     S.players[p.id] = p;
   }
 }
@@ -329,7 +336,7 @@ function euPlayer(t, ovr) {
   if (chance(0.55)) setNat(p, EU_NAT[t.lg]); else if (chance(0.6)) setNat(p, pick(EU_FOREIGN));
   p.ovr = clamp(Math.round(ovr), 38, 80); growPot(p);
   p.team = t.id; p.salary = clamp(rs(euValue(p) * rand(0.8, 1.15), t.id), EU_MIN, EU_MAX); p.years = randi(1, 3);
-  p.agency = chance(0.7) ? pick(RIVALS) : null;
+  p.agency = chance(0.7) ? pickRival() : null;
   p.career.seasons = Math.max(0, p.age - 20);
   S.players[p.id] = p;
   return p;
@@ -367,7 +374,7 @@ function euFreeAgents(n) {
     const p = newPlayer('pro');
     if (chance(0.7)) setNat(p, pick(EU_FOREIGN));
     p.ovr = clamp(Math.round(53 + gauss() * 5), 42, 67); growPot(p);
-    p.agency = chance(0.5) ? pick(RIVALS) : null; p.fz = 'E';
+    p.agency = chance(0.5) ? pickRival() : null; p.fz = 'E';
     p.career.seasons = Math.max(0, p.age - 21);
     S.players[p.id] = p;
   }
@@ -1067,7 +1074,7 @@ function fillRosters() {
       else if (eu) { const p = euPlayer(t, randi(40, 50)); p.years = 1; }
       else {
         const p = newPlayer('pro'); p.ovr = randi(LG_FLOOR, LG_FLOOR + 3); growPot(p);
-        p.team = t.id; p.salary = MIN_SAL; p.years = 1; p.agency = pick(RIVALS); S.players[p.id] = p;
+        p.team = t.id; p.salary = MIN_SAL; p.years = 1; p.agency = pickRival(); S.players[p.id] = p;
       }
       n[t.id]++;
     }
@@ -1210,7 +1217,7 @@ function talkOffer(pid, comm, bonus, promises = []) {
   }
   // un'agenzia rivale si intromette
   if (chance(rivalCut(p))) {
-    const r = pick(RIVALS);
+    const r = pickRival();
     t.ask = { comm: Math.max(1.5, t.ask.comm - 0.5), bonus: t.ask.bonus };
     t.want = { comm: Math.max(1.5, t.want.comm - 0.5), bonus: t.want.bonus };
     t.log.push(`🦈 ${r} gli ha offerto condizioni migliori. Ora vuole pagare meno commissione.`);
@@ -1262,7 +1269,7 @@ function releaseClient(pid) {
   S.clients = S.clients.filter(id => id !== pid);
   S.offers = S.offers.filter(o => o.pid !== pid);
   S.inbox = S.inbox.filter(e => e.pid !== pid);
-  p.agency = pick(RIVALS); p.refusals = 3; p.lockedUntil = S.season + 2;
+  p.agency = pickRival(); p.refusals = 3; p.lockedUntil = S.season + 2;
   changeRep(-1);
   addNews(`👋 Hai lasciato andare ${esc(p.name)}.`, 'bad');
 }
@@ -1472,7 +1479,7 @@ function createEvent(e, p) {
   const pool = e.celeb && CELEB_KIND[e.celeb] ? CELEB_KIND[e.celeb] : CELEBS;
   const celebs = pool.filter(c => !leagueNames.has(c) && (!p || c !== p.name));
   const d = {
-    p: p ? p.name : '', t: p && teamOf(p) ? teamName(teamOf(p)) : '', c: pick(celebs.length ? celebs : CELEBS.filter(c => !leagueNames.has(c))), r: pick(RIVALS),
+    p: p ? p.name : '', t: p && teamOf(p) ? teamName(teamOf(p)) : '', c: pick(celebs.length ? celebs : CELEBS.filter(c => !leagueNames.has(c))), r: pickRival(),
     n: others.length ? pick(others).name : 'un avversario', age: p ? p.age : '', num: p ? p.num : '',
     b: pick(BRANDS.filter(b => !p || !p.sponsors.some(s => s.brand === b))), mult: r2(fameMult(p) * evZm(p)), zm: evZm(p),
     td: teamName(pick(p && inEu(p) && !p.school ? euTeams(teamOf(p) ? teamOf(p).lg : null) : LT())),
@@ -1687,7 +1694,7 @@ function lose(p) {
   S.clients = S.clients.filter(id => id !== p.id);
   S.offers = S.offers.filter(o => o.pid !== p.id);
   S.inbox = S.inbox.filter(e => e.pid !== p.id);
-  p.agency = pick(RIVALS); p.lockedUntil = S.season + 2;
+  p.agency = pickRival(); p.lockedUntil = S.season + 2;
   changeRep(-clamp((p.ovr - 60) / 8, 0.5, 4));
   addNews(`💔 Hai perso ${esc(p.name)}, passato a un'agenzia rivale.`, 'bad');
 }
@@ -1955,7 +1962,7 @@ function informerWeek() {
     p.bondTip = true; type = 'bond';
     text = `${p.name} (${p.school}) cerca un agente che lo segua da vicino: se lo coltivi ora, il legame crescerà il doppio.`;
   } else if (r < 0.45 && !p.agency && p.rivalDeadline == null) {
-    p.rivalDeadline = S.turn + randi(2, 5); p.rivalWho = pick(RIVALS); type = 'rival';
+    p.rivalDeadline = S.turn + randi(2, 5); p.rivalWho = pickRival(); type = 'rival';
     text = intelText({ type, pid: p.id });
   } else {
     let est = Math.round(p.pot + gauss() * sd);
@@ -1984,7 +1991,7 @@ function rivalCourtWeek() {
     for (; j < free.length - 1; j++) { r -= 1 / (free[j][1] + 3); if (r <= 0) break; }
     const [p, i] = free.splice(j, 1)[0];
     const weeks = randi(2, 4);
-    p.rivalDeadline = S.turn + weeks; p.rivalWho = pick(RIVALS);
+    p.rivalDeadline = S.turn + weeks; p.rivalWho = pickRival();
     const mine = (p.bond || 0) > 0 || S.talks[p.id];
     addNews(`🦈 ${esc(p.rivalWho)} corteggia <b>${esc(p.name)}</b> (${esc(p.school)}, oggi #${i + 1} al Draft): ${pick(RIVAL_PITCH)}. Se non ti muovi, tra ${weeks} settimane firma con loro.`, mine ? 'bad' : '');
     if (mine || i < 10) { p.rivalAlert = true; UI.pendingToast = UI.pendingToast || [`${p.rivalWho} vuole ${p.name}: hai ${weeks} settimane per convincerlo.`, 'warn', 'Concorrenza!']; }
