@@ -1314,14 +1314,28 @@ function seekSponsor(pid) {
   if (S.turn - (p.lastSponsorTry ?? -99) < 4) return { msg: `Hai già bussato alle porte dei marchi per lui: riprova tra ${4 - (S.turn - p.lastSponsorTry)} settimane.`, type: 'warn' };
   const cost = sponsorTryCost(p);
   if (S.cash < cost) return { msg: `Servono ${fmt$(cost)} per le presentazioni.`, type: 'bad' };
-  spend(cost); p.lastSponsorTry = S.turn;
-  if (!chance(sponsorChance(p))) return { msg: `Nessun marchio ha detto sì per ${p.name}, per ora.`, type: 'bad' };
-  const brand = pick(BRANDS.filter(b => !p.sponsors.some(x => x.brand === b)));
-  const value = r1(sponsorValue(p) * (0.8 + brandRel(brand) / 250) * rand(0.8, 1));
-  p.sponsors.push({ brand, value, years: randi(1, 3) }); p.sponsorCount = (p.sponsorCount || 0) + 1;
-  changeBrandRel(brand, 3); checkGoal('sponsor', true); chalUpdate('sponsors', 1);
-  addNews(`💼 Hai trovato uno sponsor a ${esc(p.name)}: ${esc(brand)}, ${fmtM(value)} l'anno.`, 'good');
-  return { msg: `${brand} sponsorizza ${p.name}: ${fmtM(value)} l'anno (tua quota ${fmt$(value * 1e6 * SPONSOR_CUT)}).`, type: 'good' };
+  spend(cost); p.lastSponsorTry = S.turn; p.spSearch = S.turn + randi(1, 2);
+  addNews(`💼 Hai cominciato a cercare uno sponsor per <b>${esc(p.name)}</b>: i marchi rispondono tra 1-2 settimane.`);
+  return { msg: `Hai cominciato a bussare alle porte dei marchi per ${p.name}. La risposta arriva tra 1-2 settimane: la trovi in Home.`, type: 'info', started: true };
+}
+// La ricerca di uno sponsor dura 1-2 settimane: quando i marchi rispondono, la risposta va in una casella in Home
+function sponsorWeek() {
+  for (const p of Object.values(S.players)) {
+    if (p.spSearch == null || S.turn < p.spSearch) continue;
+    p.spSearch = null;
+    if (!isClient(p) || p.retired || p.sponsors.length >= 4) continue;
+    const res = { pid: p.id, ok: false };
+    if (chance(sponsorChance(p))) {
+      const brand = pick(BRANDS.filter(b => !p.sponsors.some(x => x.brand === b)));
+      const value = spRound(sponsorValue(p) * (0.8 + brandRel(brand) / 250) * rand(0.8, 1)), years = randi(1, 3);
+      p.sponsors.push({ brand, value, years }); p.sponsorCount = (p.sponsorCount || 0) + 1;
+      changeBrandRel(brand, 3); checkGoal('sponsor', true); chalUpdate('sponsors', 1);
+      Object.assign(res, { ok: true, brand, value, years });
+      addNews(`💼 Hai trovato uno sponsor a ${esc(p.name)}: ${esc(brand)}, ${fmtM(value)} l'anno.`, 'good');
+      UI.goalQueue.push([`${brand} sponsorizza ${p.name}: ${fmtM(value)} l'anno`, 'goal', 'Sponsor trovato!']);
+    } else addNews(`💼 Nessun marchio ha detto sì per ${esc(p.name)}, per ora.`, 'bad');
+    (S.spRes = S.spRes || []).push(res);
+  }
 }
 const sponsorTryCost = p => Math.round(10000 * zm(p) / 500) * 500;
 // campagna d'immagine: uno studio di comunicazione lavora su di lui per una stagione
@@ -1338,6 +1352,8 @@ function imageCampaign(pid) {
   addNews(`📣 Campagna d'immagine per <b>${esc(p.name)}</b>: interviste, spot e un documentario sui social. Popolarità +${h}.`, 'good');
   return { msg: `Popolarità di ${p.name} +${h}: gli sponsor pagheranno di più.`, type: 'good' };
 }
+// sotto il milione si arrotonda a 5 mila dollari: in Europa uno sponsor vale poco, ma non zero
+const spRound = v => v < 1 ? Math.max(0.005, Math.round(v * 200) / 200) : r1(v);
 function sponsorValue(p) {
   const t = teamOf(p), mkt = t ? t.market : 0.3;
   const base = Math.pow(clamp((p.ovr - 60) / 33, 0.03, 1.2), 2) * 5 * (inEu(p) ? 0.12 : 1);
@@ -1486,7 +1502,7 @@ function createEvent(e, p) {
   };
   if (e.cond && e.cond.sponsor && p) d.b = pick(p.sponsors).brand;
   // il valore dello sponsor dipende dal livello del giocatore e dal rapporto col marchio
-  if (p) { d.value = r1(sponsorValue(p) * (0.8 + brandRel(d.b) / 250)); d.years = randi(1, 3); }
+  if (p) { d.value = spRound(sponsorValue(p) * (0.8 + brandRel(d.b) / 250)); d.years = randi(1, 3); }
   // i ragazzi delle giovanili europee non vanno al college
   const yt = x => p && p.school && isEuYouth(p) ? x.replace(/\bal college\b/g, 'nelle giovanili').replace(/\b([iI]l|[dD]el) college\b/g, (m, a) => a + ' club').replace(/\bcollege\b/g, 'club') : x;
   S.inbox.push({ id: S.nextEv++, ev: e.id, rare: !!e.rare, pid: p ? p.id : null, ico: e.ico, title: yt(fillText(e.title, d)), text: yt(fillText(e.text, d)), data: d });
@@ -2804,6 +2820,7 @@ function advance() {
   if (S.phase === 'fa' || S.phase === 'reg') informerWeek();
   prospectWeek();
   rivalDeadlines();
+  sponsorWeek();
   rivalCourtWeek();
   if (!S.over) genWeeklyEvents();
 
@@ -3880,8 +3897,9 @@ const UI = {
       <div id="t-ev">
       ${poOn() ? this.poHomeCard() : ''}
       <section class="box"><div class="box-h"><h2>Questa settimana</h2>${S.inbox.length ? `<span class="pill warn">${S.inbox.length} da decidere</span>` : ''}</div>
+      ${(S.spRes || []).length ? `<div class="evs">${this.spCards()}</div>` : ''}
       ${S.inbox.length ? `<div class="evs">${S.inbox.map(e => this.eventCard(e)).join('')}</div>`
-        : `<div class="ev calm"><div class="ev-top"><div class="ev-ico">${ic('ball')}</div><div><h3>Settimana tranquilla</h3><p>${CALM[S.turn % CALM.length]} Premi <b>${{ fa: 'Avanza settimana', reg: 'Gioca settimana', po: 'Vai ai playoff', draft: 'Vai al Draft' }[S.phase]}</b> per andare avanti.</p></div></div></div>`}
+        : (S.spRes || []).length ? '' : `<div class="ev calm"><div class="ev-top"><div class="ev-ico">${ic('ball')}</div><div><h3>Settimana tranquilla</h3><p>${CALM[S.turn % CALM.length]} Premi <b>${{ fa: 'Avanza settimana', reg: 'Gioca settimana', po: 'Vai ai playoff', draft: 'Vai al Draft' }[S.phase]}</b> per andare avanti.</p></div></div></div>`}
       </section>
       </div>
 
@@ -4604,7 +4622,23 @@ const UI = {
         <button class="btn sm primary" onclick="UI.doCamp(${pid}, ${c.id})" ${done || S.cash < campCost(p, c) ? 'disabled' : ''}>${fmt$(campCost(p, c))}</button></div>`; }).join('')}</div>`);
   },
   doCamp(pid, ci) { const r = legendCamp(pid, ci); save(); this.closeModal(); this.render(); toast(r.msg, r.type, r.type === 'good' ? 'Allenamento!' : undefined); },
-  doSponsor(pid) { const r = seekSponsor(pid); save(); this.render(); toast(r.msg, r.type, r.type === 'good' ? 'Sponsor!' : undefined); },
+  doSponsor(pid) {
+    const r = seekSponsor(pid), p = P(pid); save(); this.render();
+    if (!r.started) { toast(r.msg, r.type); return this.player(pid); }
+    this.openModal(`<div class="tk-head">${avatarSVG(p, 56)}<div><h3>Caccia allo sponsor</h3><p class="muted small">${esc(p.name)}</p></div></div>
+      <p>${esc(r.msg)}</p>
+      <div class="actions"><button class="btn primary" onclick="UI.player(${pid})">Ok</button></div>`);
+  },
+  spCards() {
+    return (S.spRes || []).map((r, i) => {
+      const p = P(r.pid); if (!p) return '';
+      return `<div class="ev sp-res"><div class="ev-top"><div class="ev-av">${avatarSVG(p, 54)}<span>${ic('coin')}</span></div>
+        <div><h3>${r.ok ? `${esc(p.name)} ha uno sponsor!` : `Niente sponsor per ${esc(p.name)}, per ora`}</h3>
+        <p>${r.ok ? `${esc(r.brand)} lo mette sotto contratto: ${fmtM(r.value)} l'anno per ${r.years} ann${r.years > 1 ? 'i' : 'o'}. A te va il ${Math.round(SPONSOR_CUT * 100)}%, cioè ${fmt$(r.value * 1e6 * SPONSOR_CUT)} l'anno.` : `I marchi hanno ascoltato, ma nessuno ha detto sì. Fra qualche settimana puoi riprovare: se cresce o diventa più famoso, è più facile.`}</p>
+        <button class="btn sm primary" onclick="UI.spSeen(${i})">Ho capito</button></div></div></div>`;
+    }).join('');
+  },
+  spSeen(i) { (S.spRes || []).splice(i, 1); save(); this.render(); },
   doRecommend(pid, tid) { const r = recommend(pid, tid); save(); this.closeModal(); this.render(); toast(r.msg, r.type, r.type === 'good' ? 'Ti hanno ascoltato!' : undefined); },
 
   /* ---------- Trattative ---------- */
@@ -4716,7 +4750,7 @@ const UI = {
           ${p.team != null && !p.school && (!unl('scambi') || isEuT(teamOf(p))) ? '' : `<button class="btn" onclick="UI.recModal(${p.id})">${p.team != null && !p.school ? ic('swap') + ' Scambio' : p.team == null && !p.school ? ic('search') + ' Cerca squadra' : ic('megaphone') + ' Consiglia'}</button>`}
           ${euMktable(p) ? `<button class="btn" id="t-mkt" onclick="UI.mktModal(${p.id})">${ic('megaphone')} ${onMkt(p) ? 'Sul mercato' : 'Metti sul mercato'}</button>` : ''}
           ${unl('cura') ? `<button class="btn" onclick="UI.campModal(${p.id})" ${p.campSeason === S.season ? 'disabled' : ''}>${ic('dumbbell')} Camp</button>` : ''}
-          ${!p.school && p.ovr >= 62 ? `<button class="btn" onclick="UI.doSponsor(${p.id});UI.player(${p.id})" ${S.turn - (p.lastSponsorTry ?? -99) < 4 || p.sponsors.length >= 4 ? 'disabled' : ''}>${ic('coin')} Cerca sponsor (${fmt$(sponsorTryCost(p))})</button>` : ''}
+          ${p.spSearch != null ? `<button class="btn sp-wait" id="t-sp" disabled>${ic('coin')} Ricerca sponsor in corso · ${p.spSearch - S.turn > 1 ? 'risposta tra 1-2 settimane' : 'risposta la prossima settimana'}</button>` : !p.school && p.ovr >= 62 ? `<button class="btn" id="t-sp" onclick="UI.doSponsor(${p.id})" ${S.turn - (p.lastSponsorTry ?? -99) < 4 || p.sponsors.length >= 4 ? 'disabled' : ''}>${ic('coin')} Cerca sponsor (${fmt$(sponsorTryCost(p))})</button>` : ''}
           <button class="btn bad sm wide" onclick="UI.release(${p.id})">Interrompi rapporto</button>`
           : `<button class="btn primary" onclick="UI.pitchModal(${p.id})">${S.talks[p.id] ? 'Riprendi la trattativa' : 'Proponi agenzia'}</button>
           ${p.school ? `<button class="btn" onclick="UI.doCultivate(${p.id});UI.player(${p.id})" ${p.lastBond === S.turn ? 'disabled' : ''}>${ic('heart')} Coltiva (${fmt$(cultivateCost(p))})</button>` : ''}

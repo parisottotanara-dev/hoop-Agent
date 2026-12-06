@@ -1006,6 +1006,7 @@ tr.mine td { background: color-mix(in srgb, var(--accent) 10%, transparent) !imp
 .act-grid .btn { padding: 10px 8px; background: var(--panel2); border: 0; font-size: 13.5px; }
 .act-grid .btn.primary { grid-column: 1 / -1; background: var(--accent); }
 .act-grid .wide { grid-column: 1 / -1; background: none !important; color: var(--bad) !important; }
+.act-grid .sp-wait { grid-column: 1 / -1; opacity: 1 !important; background: #fff4d6 !important; color: var(--ink) !important; border-style: dashed !important; box-shadow: none !important; font-style: italic; }
 .statbox { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin: 4px 0 6px; }
 .statbox span { background: var(--panel2); border-radius: 12px; padding: 8px 4px; display: grid; justify-items: center; font-size: 11px; color: var(--muted); }
 .statbox b { font-size: 18px; color: var(--text); }
