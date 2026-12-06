@@ -1085,6 +1085,8 @@ const luxChance = p => { const o = openChance(p, 6); if (!o) return 0; return cl
 // Reputazione che un giocatore pretende dal suo agente: i campioni parlano solo con i nomi grossi.
 // Il legame costruito con un prospetto e una sede che fa colpo abbassano l'asticella.
 // In Europa i nomi contano meno: anche le stelle europee si accontentano di un agente con poca fama.
+// la reputazione che si vede: arrotondata per difetto, così "tu hai 8" vuol dire davvero almeno 8
+const repShow = () => Math.floor(S.rep + 1e-9);
 function repNeeded(p) {
   // in Europa si parte più in basso, ma un campione resta un campione anche lì
   // in Europa: un ragazzo da 55 parla con chiunque, una stella da 72 di un club di vertice vuole un agente che si è fatto un nome
@@ -1139,7 +1141,7 @@ function startTalk(pid, lux = false) {
   if (p.lastPitch === S.turn) return { msg: 'Ti ha già detto di no questa settimana. Riprova la prossima.', type: 'warn' };
   if (p.lockedUntil > S.season) return { msg: 'Non vuole più sentirti fino alla prossima stagione.', type: 'bad' };
   if (lgLocked(p)) return { msg: lgLockTxt(p), type: 'bad' };
-  if (!(lux ? luxChance(p) : openChance(p))) return { msg: `${p.name} non risponde nemmeno alle tue chiamate: lavora solo con agenti di reputazione ${repNeeded(p)} o più (tu hai ${Math.round(S.rep)}).`, type: 'bad' };
+  if (!(lux ? luxChance(p) : openChance(p))) return { msg: `${p.name} non risponde nemmeno alle tue chiamate: lavora solo con agenti di reputazione ${repNeeded(p)} o più (tu hai ${repShow()}).`, type: 'bad' };
   const cost = lux ? luxCost(p) : pitchCost(p);
   if (S.cash < cost) return { msg: `Per organizzare l'incontro servono ${fmt$(cost)}.`, type: 'bad' };
   spend(cost); p.lastPitch = S.turn;
@@ -3827,7 +3829,7 @@ const UI = {
       </div>
       <div class="chips">
         <div class="chip" id="t-cash"><small>💰 Cassa</small><b class="${S.cash < 0 ? 'bad' : ''}">${fmt$(S.cash)}</b><span class="${netNow >= 0 ? 'good' : 'bad'}">${netNow >= 0 ? '+' : ''}${fmt$(netNow)}/sett.</span></div>
-        <div class="chip" id="t-rep"><small>Reputazione</small><b>${S.rep.toFixed(0)}</b><span class="stars">${'★'.repeat(stars)}${'☆'.repeat(5 - stars)}</span></div>
+        <div class="chip" id="t-rep"><small>Reputazione</small><b>${repShow()}</b><span class="stars">${'★'.repeat(stars)}${'☆'.repeat(5 - stars)}</span></div>
         <div class="chip" id="t-cl"><small>👥 Clienti</small><b>${cl.length} / ${capacity()}</b><span class="muted">${myPos}ª agenzia</span></div>
       </div>
 
@@ -4388,7 +4390,7 @@ const UI = {
       return this.openModal(`
         <div class="tk-head">${avatarSVG(p, 64)}<div><h3>${esc(p.name)}</h3><p class="muted small">${p.pos} · ${p.age} anni · OVR ${exact(p) ? '' : '~'}${shownOvr(p)} · POT ${exact(p) ? '' : '~'}${shownPot(p)}<br>${p.agency ? '🔒 assistito da ' + esc(p.agency) : '🟢 senza agente'}${p.school ? ` · legame ${p.bond || 0}/100` : ''}</p></div></div>
         <p>Prima di tutto deve credere che tu possa rappresentarlo. Se accetta l'incontro, si apre una trattativa: tu offri, lui fa la sua controfferta.</p>
-        ${lgLocked(p) ? `<div class="rep-need bad">${ic('lock')}<span>${esc(lgLockTxt(p))}</span></div>` : repNeeded(p) > S.rep ? `<div class="rep-need ${c ? 'warn' : 'bad'}">${ic('lock')}<span>Lavora con agenti di reputazione <b>${repNeeded(p)}</b> o più, tu hai <b>${Math.round(S.rep)}</b>. ${c ? 'Sei vicino: può darti una possibilità, ma è dura.' : luxChance(p) && unl('promesse') ? 'Con le chiamate normali non ti risponde: solo un incontro di lusso può fargli cambiare idea.' : 'Per ora non ti risponde nemmeno.'}${p.school ? ' Coltivare il legame abbassa le sue pretese.' : ''}</span></div>` : ''}
+        ${lgLocked(p) ? `<div class="rep-need bad">${ic('lock')}<span>${esc(lgLockTxt(p))}</span></div>` : repNeeded(p) > S.rep ? `<div class="rep-need ${c ? 'warn' : 'bad'}">${ic('lock')}<span>Lavora con agenti di reputazione <b>${repNeeded(p)}</b> o più, tu hai <b>${repShow()}</b>. ${c ? 'Sei vicino: può darti una possibilità, ma è dura.' : luxChance(p) && unl('promesse') ? 'Con le chiamate normali non ti risponde: solo un incontro di lusso può fargli cambiare idea.' : 'Per ora non ti risponde nemmeno.'}${p.school ? ' Coltivare il legame abbassa le sue pretese.' : ''}</span></div>` : ''}
         <div class="tk-odds"><span>Probabilità che accetti di incontrarti</span><b class="${c > .6 ? 'good' : c > .3 ? 'warn' : 'bad'}">${Math.round(c * 100)}%</b></div>
         <p class="small muted">Organizzare l'incontro costa ${fmt$(cost)}. Contano la tua reputazione, il legame con lui e se ha già un agente.</p>
         ${blocked ? `<p class="bad">${blocked}</p>` : ''}
@@ -4893,7 +4895,7 @@ const UI = {
           <p class="st-lv">${k === 'informer' && lvl ? `<b>${INFORMER_LV[Math.ceil(lvl / 2)]}</b> · ` : ''}Livello <b>${lvl}</b> / ${STAFF_MAX}<span class="st-pips">${'<i class="on"></i>'.repeat(lvl)}${'<i></i>'.repeat(STAFF_MAX - lvl)}</span></p>
           ${lvl < STAFF_MAX ? (() => { const after = net - staffStep(k), out = weeklyCost() + loanRate() + staffStep(k), left = S.cash - cost;
             return `<p class="small ${after < 0 ? 'bad' : 'muted'}">Dopo questo acquisto spendi ${fmt$(out)} a settimana e ne incassi ${fmt$(weeklyIncomeEstimate())}${after < 0 ? `: vai sotto di ${fmt$(-after)} a settimana${left < out * 10 ? `, e in cassa ti resterebbero ${fmt$(Math.max(0, left))}` : ''}` : ''}.</p>`; })() : ''}
-          ${lvl < STAFF_MAX && S.rep < staffRepReq(k) ? `<p class="small warn">${ic('lock', 'in')} Per il livello ${lvl + 1} serve una reputazione di almeno ${staffRepReq(k)} (tu hai ${Math.round(S.rep)}): ${STAFF_WHY[k]}.</p>` : ''}
+          ${lvl < STAFF_MAX && S.rep < staffRepReq(k) ? `<p class="small warn">${ic('lock', 'in')} Per il livello ${lvl + 1} serve una reputazione di almeno ${staffRepReq(k)} (tu hai ${repShow()}): ${STAFF_WHY[k]}.</p>` : ''}
           ${lvl < STAFF_MAX ? `<button class="btn primary sm" onclick="UI.upgrade('${k}')" ${S.cash < cost || S.rep < staffRepReq(k) ? 'disabled' : ''}>${k === 'informer' && !lvl ? 'Assumi' : k === 'center' && !lvl ? 'Costruiscilo' : 'Potenzia'} (${fmt$(cost)})</button>` : '<span class="good">Al massimo!</span>'}</div>`;
       }).join('')}</div>
 ` : sec === 'bank' ? `      <h2>Banca</h2>
