@@ -35,6 +35,7 @@ function play([PROF, SEASONS]) {
   const _earn = earn; window.earn = (v, w) => { const c = caller(); if (c !== 'advance') M.inc[c] = (M.inc[c] || 0) + v; _earn(v, w); };
   const _spend = spend; window.spend = v => { const c = caller(); M.out[c] = (M.out[c] || 0) + v; _spend(v); };
   const _rep = changeRep; window.changeRep = d => { const c = caller(); M.rep[c] = (M.rep[c] || 0) + d; _rep(d); };
+  const _ts = talkSign; window.talkSign = (pid, ...a) => { const p = P(pid), was = isClient(p), r = _ts(pid, ...a); if (!was && isClient(p)) { p.signedOvr = p.ovr; p.signedAt = seasonsDone() + 1; p.signedSchool = !!p.school; } return r; };
   const _sign = signContract; window.signContract = (p, tid, sal, yrs) => {
     if (isClient(p) && !p.school) M.signs.push({ ovr: p.ovr, sal: +sal.toFixed(2), val: +marketValue(p).toFixed(2), ph: S.phase });
     return _sign(p, tid, sal, yrs);
@@ -195,7 +196,7 @@ function play([PROF, SEASONS]) {
     // in rosso: chi segue "Cosa fare ora" chiede un prestito, come gli suggerisce il gioco
     if (S.cash < 0 && !S.loan) { const { max } = loanOffer(); const need = Math.max(50, Math.ceil((-S.cash + weeklyCost() * 6) / 50000) * 50) * 1000;
       if (max > 0) { takeLoan(Math.min(max, need), 3); act('prestito'); } }
-    const up = k => { const c = upgradeCost(S.staff[k] || 0, k); if ((S.staff[k] || 0) < 5 && S.rep >= staffRepReq(k) && S.cash > c + buffer) { spend(c); S.staff[k] = (S.staff[k] || 0) + 1; act('staff ' + k); return true; } return false; };
+    const up = k => { const c = upgradeCost(S.staff[k] || 0, k); if ((S.staff[k] || 0) < STAFF_MAX && S.rep >= staffRepReq(k) && S.cash > c + buffer) { spend(c); S.staff[k] = (S.staff[k] || 0) + 1; act('staff ' + k); return true; } return false; };
     if (PROF === 'principiante') {
       // "Cosa fare ora" gli suggerisce di ampliare gli uffici quando l'agenzia è piena
       if (clients().length >= capacity() && officeTip()) { spend(upgradeCost(S.staff.office, 'office')); S.staff.office++; act('staff office'); }
@@ -266,7 +267,7 @@ function play([PROF, SEASONS]) {
     if (lgOpen() && M.lgOpen == null) M.lgOpen = season + 1;
     if (cl.some(p => p.team != null && !isEuT(teamOf(p))) && M.firstLg == null) M.firstLg = season + 1;
     if (top >= 80 && M.first80 == null) M.first80 = season + 1;
-    if (top >= 85 && M.first85 == null) M.first85 = season + 1;
+    if (top >= 85 && M.first85 == null) { M.first85 = season + 1; const b = cl.find(p => p.ovr >= 85); M.how85 = b ? { ovr: b.ovr, age: b.age, signedOvr: b.signedOvr, signedAt: b.signedAt, school: b.signedSchool, academy: !!b.academy } : null; }
     if (top >= 90 && M.first90 == null) M.first90 = season + 1;
     if (S.rep >= 95 && M.repCap == null) M.repCap = season + 1;
     if (M.idleCash == null && S.cash > 20e6 && S.cash > (S.history.at(-1) ? S.history.at(-1).income : 0) * 3) M.idleCash = season + 1;

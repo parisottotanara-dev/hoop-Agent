@@ -54,7 +54,11 @@ const OUT = p => path.join(os.tmpdir(), p);
     await pg.click('.po-acts2 .btn:nth-child(2)'); await pg.waitForTimeout(300);
     await pg.screenshot({ path: OUT(`po_round_${dev}.png`) });
     // tutto fino ai campioni
-    await pg.evaluate(() => UI.poSim('all')); await pg.waitForTimeout(300);
+    // "Salta fino al campione" fa scorrere le serie una giornata alla volta: si aspetta che finisca
+    await pg.evaluate(() => UI.poSim('all')); await pg.waitForTimeout(800);
+    const anim = await pg.evaluate(() => !!UI.poAnim && S.po.champ == null);
+    if (!anim) console.log('ATTENZIONE: le serie non scorrono');
+    for (let i = 0; i < 120 && await pg.evaluate(() => !!UI.poAnim); i++) await pg.waitForTimeout(250);
     await pg.screenshot({ path: OUT(`po_champ_${dev}.png`), fullPage: false });
     const st = await pg.evaluate(() => {
       const po = S.po, errs = [];

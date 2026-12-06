@@ -63,8 +63,8 @@ const DEV = process.argv[2] || 'iPhone SE';
   ok(await pg.getByText('Coppa d\'Europa:').count() > 0, 'l\'albo d\'oro deve mostrare la Coppa');
 
   // 5. la porta della lega si apre con la reputazione
-  const d = await pg.evaluate(() => { S.rep = 31; checkLeagueDoor(); return { open: lgOpen(), unl: !!(S.unl && S.unl.lega) || (S.unlNew || []).includes('lega') }; });
-  ok(d.open, 'con reputazione 30 la lega deve aprirsi');
+  const d = await pg.evaluate(() => { S.rep = LEAGUE_REP + 1; checkLeagueDoor(); return { open: lgOpen(), unl: !!(S.unl && S.unl.lega) || (S.unlNew || []).includes('lega') }; });
+  ok(d.open, 'con la reputazione giusta la lega deve aprirsi');
 
   // 6. Mappa dei clienti: clienti finti in posti diversi
   await pg.evaluate(() => {
