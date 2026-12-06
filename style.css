@@ -1388,3 +1388,9 @@ button.pk.on { background: var(--acqua); font-weight: 800; }
 .st-pips { display: inline-flex; gap: 3px; }
 .st-pips i { width: 11px; height: 11px; border-radius: 3px; border: 1.5px solid #1d1530; background: transparent; }
 .st-pips i.on { background: #ff5a36; }
+
+/* prospetti: "Osservati" e "Da osservare" sono interruttori più piccoli, sotto i ruoli */
+.pv-chips.seen-chips { margin-top: -2px; }
+.pv-chips.seen-chips button { display: inline-flex; align-items: center; gap: 5px; font-family: var(--body, inherit); font-weight: 600; font-size: 13.5px; padding: 3px 10px; border-width: 1.5px; border-radius: 999px; }
+.pv-chips.seen-chips button svg { width: 14px; height: 14px; }
+.pv-chips.seen-chips button.on { background: #ffd23f; }
