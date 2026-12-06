@@ -1371,17 +1371,15 @@ button.pk.on { background: var(--acqua); font-weight: 800; }
 .chase-card p { margin: 0 0 8px; }
 .chase-card + .chase-card { margin-top: 8px; }
 
-/* caricamento piccolo tra le settimane */
-#wk-load { position: fixed; inset: 0; z-index: 60; display: flex; align-items: center; justify-content: center; pointer-events: none; opacity: 0; transition: opacity .18s; }
-#wk-load.show { opacity: 1; animation: wkOut .65s ease forwards; }
-#wk-load .wk-box { display: flex; align-items: center; gap: 10px; background: #fbecc6; color: #1d1530; border: 3px solid #1d1530; box-shadow: 5px 5px 0 #1d1530; border-radius: 12px; padding: 10px 18px; font: italic 700 20px 'Barlow Condensed', sans-serif; text-transform: uppercase; }
-#wk-load .wk-ball { width: 22px; height: 22px; border-radius: 50%; border: 2.5px solid #1d1530; background: radial-gradient(circle at 35% 35%, #ff8a3d, #e4572e); position: relative; animation: wkSpin .6s linear infinite; }
-#wk-load .wk-ball::before, #wk-load .wk-ball::after { content: ''; position: absolute; background: #1d1530; }
-#wk-load .wk-ball::before { left: 50%; top: 0; bottom: 0; width: 2px; margin-left: -1px; }
-#wk-load .wk-ball::after { top: 50%; left: 0; right: 0; height: 2px; margin-top: -1px; }
+/* caricamento piccolo tra le settimane: il pallone gira dentro "Avanza settimana" */
+#t-adv.wk-loading { display: flex; align-items: center; justify-content: center; gap: 10px; }
+#t-adv.wk-loading:disabled { opacity: 1; }
+.wk-ball { flex: none; width: 22px; height: 22px; border-radius: 50%; border: 2.5px solid #1d1530; background: radial-gradient(circle at 35% 35%, #ffb36b, #ff8a3d); position: relative; animation: wkSpin .6s linear infinite; }
+.wk-ball::before, .wk-ball::after { content: ''; position: absolute; background: #1d1530; }
+.wk-ball::before { left: 50%; top: 0; bottom: 0; width: 2px; margin-left: -1px; }
+.wk-ball::after { top: 50%; left: 0; right: 0; height: 2px; margin-top: -1px; }
 @keyframes wkSpin { to { transform: rotate(360deg); } }
-@keyframes wkOut { 0% { opacity: 0; transform: scale(.9); } 20% { opacity: 1; transform: scale(1); } 75% { opacity: 1; } 100% { opacity: 0; } }
-@media (prefers-reduced-motion: reduce) { #wk-load .wk-ball { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .wk-ball { animation: none; } }
 
 /* livelli dello staff: dieci tacche */
 .st-lv { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }

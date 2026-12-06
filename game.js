@@ -2679,16 +2679,18 @@ function recRetire(p) {
 /* ================================================================== */
 /* Avanzamento                                                         */
 /* ================================================================== */
-// un attimo di caricamento tra una settimana e l'altra, solo per far capire che il tempo è passato
+// un attimo di caricamento tra una settimana e l'altra: il pallone gira al posto di "Avanza settimana"
+// (solo quando non si apre la schermata dei risultati delle partite)
 function weekLoader() {
-  if (UI.autoPo || typeof document === 'undefined' || !document.body) return;
-  let el = document.getElementById('wk-load');
-  if (!el) { el = document.createElement('div'); el.id = 'wk-load'; document.body.appendChild(el); }
-  el.innerHTML = `<div class="wk-box"><span class="wk-ball"></span><b>${S.phase === 'fa' ? 'Mercato' : S.phase === 'po' ? 'Playoff' : 'Settimana ' + S.week}</b></div>`;
-  el.className = 'show'; clearTimeout(weekLoader.t);
-  weekLoader.t = setTimeout(() => { el.className = ''; }, 650);
+  if (UI.autoPo || typeof document === 'undefined') return false;
+  const b = document.getElementById('t-adv'); if (!b) return false;
+  const lbl = S.phase === 'fa' ? 'Mercato' : S.phase === 'po' ? 'Playoff' : S.phase === 'draft' ? 'Draft' : 'Settimana ' + S.week;
+  b.classList.add('wk-loading'); b.disabled = true;
+  b.innerHTML = `<span class="wk-ball"></span><span>${lbl}</span>`;
+  return true;
 }
 function advance() {
+  if (UI.wkNext) UI.wkNext(); // se il pallone gira ancora, la settimana di prima si chiude subito
   if (S.over) return;
   if (S.inbox.length) {
     UI.focusEvents(true);
@@ -2775,7 +2777,7 @@ function advance() {
   checkLeagueDoor();
   euStarCall();
   checkUnlocks();
-  save(); UI.render(); weekLoader();
+  save(); UI.render();
   if (S.over) { UI.advancing = false; return UI.gameOver(); }
   const after = () => {
     UI.advancing = false;
@@ -2796,7 +2798,7 @@ function advance() {
   };
   const next = cupNight ? () => UI.showCup(after) : after;
   if (draftNight && S.lastDraft) UI.showDraft(after);
-  else if (played && S.showGames !== false) UI.showWeek(next); else next();
+  else if (played && S.showGames !== false) UI.showWeek(next); else if (weekLoader()) { UI.wkNext = () => { UI.wkNext = null; clearTimeout(UI.wkT); UI.render(); next(); }; UI.wkT = setTimeout(UI.wkNext, 700); } else next();
 }
 
 // In cima tira vento: chi guida la classifica delle agenzie si vede puntare i campioni con il contratto in scadenza
