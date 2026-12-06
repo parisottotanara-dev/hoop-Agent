@@ -1624,6 +1624,12 @@ function choiceProb(ch, inst, p) {
   if (ch.ask) return askProb(0.7, ch.ask, inst, p);
   return null;
 }
+// Il prezzo scritto nel nome della scelta è quello della lega: qui diventa quello vero (in Europa costa meno)
+function chLabel(ch, inst) {
+  const f = ch.fx.cash < 0 ? ch.fx : ch.fx.odds && ch.fx.odds[2] && ch.fx.odds[2].cash < 0 ? ch.fx.odds[2] : null;
+  if (!f) return ch.label;
+  return ch.label.replace('$' + -f.cash + 'k', '$' + Math.abs(gain(f, inst)) + 'k');
+}
 function choiceHint(ch, inst, p) {
   const pr = choiceProb(ch, inst, p);
   let h;
@@ -1673,8 +1679,8 @@ function resolveEvent(instId, idx) {
     out += ` · ⚠️ ${ch.risk.note.replace(/^./, c => c.toUpperCase())}: ${fxText(ch.risk.fx, inst)}`;
   }
   S.inbox = S.inbox.filter(x => x.id !== instId);
-  addNews(`${inst.ico} <b>${esc(inst.title)}</b> → ${esc(ch.label)}. ${esc(out)}`);
-  save(); UI.render(); toast(`${ch.label}: ${out}`);
+  addNews(`${inst.ico} <b>${esc(inst.title)}</b> → ${esc(chLabel(ch, inst))}. ${esc(out)}`);
+  save(); UI.render(); toast(`${chLabel(ch, inst)}: ${out}`);
 }
 function lose(p) {
   if (S.chal) for (const c of S.chal.list) if (c.id === 'loyal' && !c.done) c.failed = true;
@@ -3950,7 +3956,7 @@ const UI = {
       <div class="ev-top">${p ? `<div class="ev-av">${avatarSVG(p, 54)}<span>${ic(emoIcon(e.ico))}</span></div>` : `<div class="ev-ico">${ic(emoIcon(e.ico))}</div>`}
         <div><h3>${esc(e.title)}</h3><p>${esc(e.text)}</p>${def.trait && TRAITS[def.trait] ? `<span class="trait why">Succede perché è ${TRAITS[def.trait].label.toLowerCase()}</span>` : ''}</div></div>
       <div class="choices">${def.choices.map((ch, i) => {
-        return `<button onclick="resolveEvent(${e.id}, ${i})">${esc(ch.label)}<small>${esc(choiceHint(ch, e, p))}</small></button>`;
+        return `<button onclick="resolveEvent(${e.id}, ${i})">${esc(chLabel(ch, e))}<small>${esc(choiceHint(ch, e, p))}</small></button>`;
       }).join('')}</div></div>`;
   },
   agencyRanking() {

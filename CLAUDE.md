@@ -52,7 +52,7 @@ Claude Code legge questo file da solo all'inizio di ogni sessione su questo prog
 
 ## Regole da rispettare sempre
 0. **Prima di ogni push aggiorna la mappa della chat e ripubblicala nella pagina privata**: `chatmap.py update`, poi `digest` e le note delle richieste nuove con `annotate` (vedi la skill `chatmap`), poi `chatmap.py privata --esporta` e pubblica con lo strumento Artifact come dice, sullo stesso url. **Mai fare il commit di `.claude/chatmap/`**: il repository è pubblico e l'utente vuole la mappa privata. Se non la ripubblichi, quello che l'utente ha chiesto in questa sessione si perde quando il container viene chiuso.
-1. **Ad ogni rilascio** cambia il numero di `CACHE` in `sw.js` (ora `hoop-agent-v65`), così i telefoni scaricano la versione nuova.
+1. **Ad ogni rilascio** cambia il numero di `CACHE` in `sw.js` (ora `hoop-agent-v66`), così i telefoni scaricano la versione nuova.
 2. **I salvataggi vecchi devono continuare a funzionare.**
    - Lo stato è l'oggetto globale `S`, salvato in localStorage con la chiave `SAVE_KEY = 'superAgenteNBA.save.v2'`. Non cambiare la chiave.
    - Ogni campo nuovo va gestito anche quando manca, nella riga `if (S) { ... }` in fondo a `game.js` e/o con valori predefiniti (`|| 0`).
@@ -141,6 +141,7 @@ Servono Node e Playwright (`require('playwright')`). Ogni script si lancia da so
 - **Rosa delle squadre:** nella Lega i nomi delle squadre aprono `UI.teamModal(tid)` con i giocatori ruolo per ruolo, i bisogni e i conti.
 - **Draft:** proiezione che si muove ogni settimana (`prospectWeek`, `draftBoard`), notizie sui prospetti, schermata della serata del Draft (`UI.showDraft`), ogni squadra con la sua lista.
 - **Modi di spendere:** regali ai clienti (`GIFTS`), camp con leggende (`CAMPS`, rispettano il potenziale), staff e sede, accademia (serve reputazione 45), centro di allenamento, staff personale, campagne d'immagine, prestiti con rata ad ammortamento, quote delle squadre fino al 100%, fondazione.
+- **Prezzi negli imprevisti:** il prezzo scritto nel nome di una scelta ("($120k)") è quello della lega; `chLabel` lo sostituisce con il costo vero, lo stesso degli effetti sotto (in Europa un quarto, `evZm`). Scrivi sempre il prezzo nel nome uguale a `-fx.cash`.
 - **Pareri e statistiche:** `FEEDBACK_URL` (in cima alla sezione "Pareri" di `game.js`), `track(evento)` per GoatCounter, `exportSave` / `copySaveCode` / `readSave` / `applyImport`.
 
 ## Cose da fare (al 23/11/2026)
