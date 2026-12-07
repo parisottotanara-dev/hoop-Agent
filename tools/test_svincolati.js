@@ -1,4 +1,4 @@
-// Cercare una squadra a un cliente svincolato: sondaggio di 5 squadre, giudizio del giocatore, affondo, offerte, firma,
+// Cercare una squadra a un cliente svincolato: sondaggio di 5 squadre, giudizio del giocatore, proposta di contratto, offerte, firma,
 // e mercato aperto anche nelle prime settimane di stagione. Uso: node tools/test_svincolati.js (richiede Playwright)
 const { chromium, devices } = require('playwright');
 (async () => {
@@ -25,7 +25,7 @@ const { chromium, devices } = require('playwright');
     out.risultatiVisibili = document.querySelectorAll('.sv-res .sv-row').length;
     // ogni squadra una volta a settimana
     out.ripetere = survey(p.id, Object.keys(res).map(Number)).msg;
-    // affondo su una tiepida, con prezzo basso e cena: deve dare una probabilità e un esito
+    // proposta a una tiepida, con prezzo basso e cena: deve dare una probabilità e un esito
     const tiep = Object.entries(res).find(([, x]) => x.lvl !== 'alto');
     if (tiep) {
       const tid = +tiep[0], val = marketValue(p), room = affordable(tid) - pendingOffers(tid, tiep[1].oid);

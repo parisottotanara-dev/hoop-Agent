@@ -30,7 +30,7 @@ const OUT = process.argv[2] || null;
   const CONCETTI = { reputazione: /reputazion/i, commissione: /commission/i, 'bonus alla firma': /bonus alla firma/i, promesse: /promess/i, legame: /legame|coltiva/i,
     osservare: /osserva/i, prospetti: /prospett/i, Draft: /\bDraft\b/, 'Free Agency': /Free Agency/i, 'monte ingaggi': /monte ingaggi|tetto salariale|salary cap/i,
     'valore di mercato': /valore/i, valutazione: /valutazion/i, 'rarità e colori': /colore dice|bollino/i, umore: /umore|scontent|felice/i, imprevisti: /imprevist/i,
-    sponsor: /sponsor/i, scambi: /scambi/i, 'scelte al Draft': /scelt[ae] al Draft|giro \d{4}/i, sondaggio: /senti fino|sondagg|squadre scelte/i, affondo: /affond/i,
+    sponsor: /sponsor/i, scambi: /scambi/i, 'scelte al Draft': /scelt[ae] al Draft|giro \d{4}/i, sondaggio: /senti fino|sondagg|squadre scelte/i, proposta: /proponi tu|proposta/i,
     asta: /cita questa offerta|\basta\b|bluff/i, staff: /\bstaff\b/i, 'posti in agenzia': /posti in agenzia|posti/i, prestito: /prestit/i, camp: /\bcamp\b/i,
     informatore: /informator|soffiat/i, rivali: /rival/i, accademia: /accademia/i, quote: /quot[ae] (delle|dei|societ)/i, 'incontro di lusso': /lusso|jet privato/i,
     'anni di contratto': /\banni\b/i, conference: /conference|Est e Ovest/i, playoff: /playoff/i, 'power ranking': /power ranking/i, infortuni: /infortun/i, potenziale: /potenzial/i };

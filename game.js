@@ -2232,11 +2232,11 @@ function recommend(pid, tid) {
 
 
 /* ================================================================== */
-/* Trovare una squadra a un cliente svincolato: sondaggio, offerte, affondo */
+/* Trovare una squadra a un cliente svincolato: sondaggio, offerte, proposte */
 /* ================================================================== */
 // Si sondano fino a 5 squadre alla volta, ogni settimana; la stessa squadra una volta a settimana.
 // Chi è molto interessato offre subito di più, chi lo è meno offre subito ma meno, chi non lo è per ora passa.
-// Con chi è tiepido puoi affondare: proponi tu il contratto ed eventualmente spendi per convincerli.
+// A chi è tiepido puoi fare una proposta: proponi tu il contratto ed eventualmente spendi per convincerli.
 // Chi resta senza squadra può firmare anche nelle prime settimane di stagione, sempre per meno.
 const SV_MAX = 5, SV_REG_WEEKS = 7;
 const fsMarketMult = () => S.phase === 'reg' ? Math.max(0.6, 1 - 0.05 * S.week) : 1;
@@ -2312,9 +2312,9 @@ function survey(pid, tids) {
   p.sv = { turn: S.turn, res: { ...svRes(p), ...res } };
   const n = Object.values(res).filter(r => r.oid).length;
   if (n) addNews(`📨 ${n} squadr${n > 1 ? 'e hanno' : 'a ha'} fatto un'offerta per <b>${esc(p.name)}</b> dopo il tuo sondaggio.`);
-  return { msg: n ? `${n} offert${n > 1 ? 'e' : 'a'} per ${p.name}: guarda chi ha risposto${unl('asta') ? ' e, con chi è tiepido, puoi affondare' : ''}.` : `Per ora nessuna offerta per ${p.name}: ${unl('asta') ? 'prova ad affondare o ' : ''}riprova la settimana prossima.`, type: n ? 'good' : 'info' };
+  return { msg: n ? `${n} offert${n > 1 ? 'e' : 'a'} per ${p.name}: guarda chi ha risposto${unl('asta') ? ' e, a chi è tiepido, puoi proporre tu un contratto' : ''}.` : `Per ora nessuna offerta per ${p.name}: ${unl('asta') ? 'prova a proporre tu un contratto o ' : ''}riprova la settimana prossima.`, type: n ? 'good' : 'info' };
 }
-// affondo: proponi tu il contratto; più chiedi poco rispetto al suo valore, più è facile che dicano sì
+// proposta: proponi tu il contratto; più chiedi poco rispetto al suo valore, più è facile che dicano sì
 const pushCost = (p, tid) => Math.max(10000 * (tid != null && isEuT(S.teams[tid]) ? EU_MONEY : zm(p)), Math.round(marketValue(p, tid) * 1e6 * 0.01 / 1000) * 1000);
 function pushChance(p, tid, salary, years, lavish) {
   const r = svRes(p)[tid]; if (!r) return 0;
@@ -2326,7 +2326,7 @@ function pushChance(p, tid, salary, years, lavish) {
 function pushOffer(pid, tid, salary, years, lavish) {
   const p = P(pid), r = svRes(p)[tid], t = S.teams[tid];
   if (!r) return { msg: 'Prima sonda questa squadra.', type: 'warn' };
-  if (r.pushed) return { msg: `Con i ${t.name} hai già affondato questa settimana.`, type: 'warn' };
+  if (r.pushed) return { msg: `Ai ${t.name} hai già fatto una proposta questa settimana.`, type: 'warn' };
   salary = rs(salary, tid);
   const c = pushChance(p, tid, salary, years, lavish);
   if (!c) return { msg: `I ${t.name} non hanno spazio per uno stipendio così.`, type: 'bad' };
@@ -2439,8 +2439,8 @@ const UNLOCKS = [
     x: 'I giocatori della lega e i ragazzi dei college americani ora rispondono alle tue chiamate. Ricorda: anche lo stipendio più basso della lega vale più di quello di una stella europea. Nel Mercato li trovi sotto <b>Lega americana</b>.' },
   { k: 'scambi', when: () => lgOpen() && (seasonsDone() >= 1 || (S.phase === 'reg' && S.week >= 3) || clients().some(p => p.tradeReq)), h: 'Gli scambi',
     x: `Da oggi puoi proporre uno <b>scambio</b> per un cliente sotto contratto: dalla sua scheda scegli la squadra e cosa chiedere in cambio. Il mercato degli scambi chiude alla settimana ${TRADE_DEADLINE}.` },
-  { k: 'asta', when: () => seasonsDone() >= 1, h: 'Asta e affondo',
-    x: 'Nuova Free Agency, nuove armi. Con l\'<b>asta</b> dici a una squadra che hai un\'offerta migliore (occhio al bluff); con l\'<b>affondo</b> proponi tu il contratto a chi è tiepido.' },
+  { k: 'asta', when: () => seasonsDone() >= 1, h: 'Asta e proposte',
+    x: 'Nuova Free Agency, nuove armi. Con l\'<b>asta</b> dici a una squadra che hai un\'offerta migliore (occhio al bluff); e a chi è tiepido puoi <b>proporre tu</b> il contratto.' },
   { k: 'cura', when: () => seasonsDone() >= 1, h: 'Camp e cura dei clienti',
     x: 'Da quest\'estate puoi mandare i clienti al <b>camp</b> con una leggenda e curarne fisico e immagine con preparatori e campagne. Trovi tutto nella loro scheda.' },
   { k: 'promesse', when: () => seasonsDone() >= 2 || (seasonsDone() >= 1 && S.phase === 'reg'), h: 'Promesse e incontro di lusso',
@@ -4532,7 +4532,7 @@ const UI = {
   doTalkAccept(pid) { const r = talkAcceptAsk(pid); save(); this.render(); if (!r) return; if (r.done) { this.closeModal(); toast(r.msg, r.type, 'Firmato!'); } else toast(r.msg, r.type); },
   doTalkQuit(pid) { talkQuit(pid); save(); this.closeModal(); this.render(); toast('Trattativa chiusa. Potrai riprovare più avanti.', 'info'); },
 
-  /* ---------- Cercare una squadra: sondaggio e affondo ---------- */
+  /* ---------- Cercare una squadra: sondaggio e proposte ---------- */
   svModal(pid) {
     const p = P(pid);
     if (!svOpen(p)) return this.openModal(`<h3>Cerca una squadra per ${esc(p.name)}</h3><p>Adesso le squadre non cercano svincolati: il mercato riapre in estate, con la Free Agency.</p><div class="actions"><button class="btn" onclick="UI.closeModal()">Ok</button></div>`);
@@ -4552,14 +4552,14 @@ const UI = {
     const late = S.phase === 'reg' ? `<p class="small warn">La stagione è iniziata: le squadre offrono un po' meno ogni settimana, e dopo la ${SV_REG_WEEKS}ª non cercano più nessuno.</p>` : '';
     const done = Object.entries(res);
     this.openModal(`<h3>${ic('search')} Cerca una squadra per ${esc(p.name)}</h3>
-      <p class="small">Senti fino a ${SV_MAX} squadre alla volta: vedi quanto sono interessate e cosa ne pensa lui. Chi è molto interessato offre subito, chi lo è meno offre meno.${unl('asta') ? ' Con chi è tiepido puoi <b>affondare</b>.' : ''}</p>${late}
+      <p class="small">Senti fino a ${SV_MAX} squadre alla volta: vedi quanto sono interessate e cosa ne pensa lui. Chi è molto interessato offre subito, chi lo è meno offre meno.${unl('asta') ? ' A chi è tiepido puoi <b>proporre tu</b> un contratto.' : ''}</p>${late}
       ${p.team != null ? `<p class="small warn">Ha ancora ${p.years} ann${p.years > 1 ? 'i' : 'o'} di contratto con i ${esc(S.teams[p.team].name)}: chi lo prende deve pagare la clausola, quindi qualcuno ci pensa due volte. Se se ne va, il rapporto con i ${esc(S.teams[p.team].name)} cala di ${mktHit(p)}.</p>` : ''}
       <div class="pref">${PREFS[prefOf(p)][0]} Per lui conta soprattutto <b>${PREFS[prefOf(p)][1]}</b>.</div>
       ${offers.length ? `<div class="actions"><button class="btn primary" onclick="UI.negotiation(${pid})">Vai alle offerte (${offers.length})</button></div>` : ''}
       ${done.length ? `<div class="sv-res"><b class="sv-h">Chi ha risposto questa settimana</b>${done.map(([tid, r]) => { const t = S.teams[tid], j = playerJudge(p, +tid);
         return `<div class="sv-row"><span class="sv-t"><b>${esc(teamName(t))}</b><small><span class="sv-lv ${SV_LV[r.lvl][1]}">${SV_LV[r.lvl][0]} · ${r.c}%</span> <span class="sv-j ${j.cls}">${j.word}</span></small>
           <small>${r.oid && S.offers.some(o => o.id === r.oid) ? `Offerta: <b>${fmtM(S.offers.find(o => o.id === r.oid).salary)}</b>` : r.lvl === 'basso' ? 'Per ora non offrono niente' : r.oid ? 'Offerta non più valida' : 'Non hanno spazio nel monte ingaggi'}</small></span>
-          ${r.lvl !== 'alto' && !r.pushed && unl('asta') ? `<button class="btn sm" onclick="UI.pushModal(${pid}, ${tid})">Affonda</button>` : r.pushed ? '<small class="muted">già affondato</small>' : ''}</div>`; }).join('')}</div>` : ''}
+          ${r.lvl !== 'alto' && !r.pushed && unl('asta') ? `<button class="btn sm" onclick="UI.pushModal(${pid}, ${tid})">Proponi tu</button>` : r.pushed ? '<small class="muted">proposta fatta</small>' : ''}</div>`; }).join('')}</div>` : ''}
       <b class="sv-h">${done.length ? 'Senti altre squadre' : 'Scegli chi sentire'}</b>${chips}
       ${!lgOpen() ? '<p class="small muted">Le squadre della lega americana per ora non ti rispondono: prima fatti un nome in Europa.</p>' : ''}
       ${teams.length ? `<div class="sv-list">${teams.map(({ t, room, j }) => `<label class="sv-pick${room < salMin(t.id) ? ' off' : ''}"><input type="checkbox" class="sv-c" value="${t.id}" ${pre.has(t.id) ? 'checked' : ''} ${room < salMin(t.id) ? 'disabled' : ''} onchange="UI.svCount(this)">
@@ -4603,7 +4603,7 @@ const UI = {
     const p = P(pid), t = S.teams[tid], r = svRes(p)[tid], j = playerJudge(p, tid);
     const val = marketValue(p, tid) * fsMarketMult(), room = affordable(tid) - pendingOffers(tid, r && r.oid);
     const v = rs(Math.max(salMin(tid), Math.min(room, val * 0.92)), tid);
-    this.openModal(`<h3>Affonda con i ${esc(t.name)}</h3>
+    this.openModal(`<h3>Proponi un contratto ai ${esc(t.name)}</h3>
       <p class="small">Sono ${SV_LV[r.lvl][0].toLowerCase()}. Proponi tu il contratto: più chiedi poco rispetto al suo valore (<b>${valRange(p, tid)}</b>), più è facile che dicano sì. Se dicono no, il rapporto con loro cala un po'.</p>
       <p class="small">Lui: <span class="sv-j ${j.cls}">${j.word}</span> <span class="muted">(${esc(j.why)})</span>. Spazio nel loro monte ingaggi: <b>${fmtM(room)}</b>.</p>
       <div class="neg-form">
@@ -4625,7 +4625,7 @@ const UI = {
     const r = pushOffer(pid, tid, salRead('pu-s', tid), +document.getElementById('pu-y').value, document.getElementById('pu-l').checked);
     save(); this.render();
     if (r.ok) this.negotiation(pid); else this.svModal(pid);
-    toast(r.msg, r.type, r.ok ? 'Affondo riuscito!' : undefined);
+    toast(r.msg, r.type, r.ok ? 'Proposta accettata!' : undefined);
   },
 
   /* ---------- Consiglia a una squadra ---------- */
