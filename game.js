@@ -1589,6 +1589,7 @@ function fxText(f, inst) {
   if (f.sponsorCut) o.push('sponsor ridotto del 30%');
   if (f.dropSponsor) o.push('perde lo sponsor');
   if (f.gem) o.push('scopri un talento nascosto');
+  if (f.newSchool) o.push(`passa a ${inst && inst.data.newSchool || 'un college più grande'}`);
   if (f.look) o.push('👤 ' + Object.entries(f.look).map(([k, v]) => LOOK_TXT[k](v)).join(', '));
   if (f.odds) o.push(`${Math.round(f.odds[0] * 100)}%: ${fxText(f.odds[1], inst) || 'niente'} · altrimenti: ${fxText(f.odds[2], inst) || 'niente'}`);
   return o.join(' · ');
@@ -1600,7 +1601,7 @@ function applyFx(f, inst, p) {
   for (const x of targets) if (f.mor) x.morale = clamp(Math.round(x.morale + (f.mor < 0 && hasTrait(x, 'permaloso') ? f.mor * 1.4 : f.mor)), 0, 100);
   if (f.height && p) { if (!p.h) genBody(p); p.h += f.height; }
   if (f.weight && p) { if (!p.h) genBody(p); p.w += f.weight; }
-  if (f.raise && p && p.team != null) p.salary = Math.min(MAX_SAL, r1(p.salary * (1 + f.raise)));
+  if (f.raise && p && p.team != null) p.salary = Math.min(salMax(p.team), r1(p.salary * (1 + f.raise)));
   if (f.br) changeBrandRel(inst.data.b, f.br);
   if (!p) { if (f.gem) findGem(); return; }
   if (f.tr) changeTeamRel(p.team, f.tr);
@@ -1630,16 +1631,51 @@ function applyFx(f, inst, p) {
     changeBrandRel(p.sponsors[i].brand, -8);
     p.sponsors.splice(i, 1);
   }
-  if (f.trade && p.team != null) { const to = tradePlayer(p, true); addNews(`🔁 ${esc(p.name)} passa ai ${esc(teamName(to))}.`); }
+  if (f.trade && p.team != null) {
+    const from = teamName(teamOf(p)), to = tradePlayer(p, true);
+    addNews(`🔁 ${esc(p.name)} passa ai ${esc(teamName(to))}.`);
+    evAfter = { pid: p.id, title: 'Ceduto!', text: `I ${esc(from)} lo hanno accontentato: <b>${esc(p.name)}</b> ora gioca nei <b>${esc(teamName(to))}</b>, una squadra che punta in alto.` };
+  }
+  if (f.twin) makeTwin(p);
+  if (f.newSchool && isNcaa(p)) { p.school = pick(US_SCHOOLS.filter(s => s !== p.school && !/G-League/.test(s))); inst.data.newSchool = p.school; }
   if (f.gem) findGem();
   if (f.leave && isClient(p)) lose(p);
 }
+// Quello che un imprevisto ha appena fatto succedere a un giocatore: dopo la scelta si apre una finestra che lo mostra
+let evAfter = null;
+// Lo scout trova un ragazzo vero: finché la lega americana è chiusa sta nelle giovanili di un club europeo,
+// poi in un liceo americano. Sa che l'ha scoperto il tuo scout, quindi questa stagione accetta di incontrarti.
 function findGem() {
   const g = newPlayer('prospect');
-  Object.assign(g, { age: randi(17, 19), ovr: randi(56, 63), school: 'Liceo di Akron (Ohio)', scouted: true, agency: null }); setNat(g, 'USA');
-  g.pot = randi(86, 96);
+  Object.assign(g, { age: randi(16, 17), ovr: randi(54, 60), scouted: true, agency: null, bond: 30, hype: 15 });
+  let where;
+  if (lgOpen()) { setNat(g, 'USA'); g.school = 'Liceo di Akron, Ohio'; where = 'in un liceo dell\'Ohio'; }
+  else {
+    const t = pick(euTeams()); setNat(g, chance(0.7) ? EU_NAT[t.lg] : pick(EU_FOREIGN));
+    g.school = euYouth(g, t); where = `nelle giovanili dei ${teamName(t)}`;
+  }
+  g.pot = randi(84, 94); g.wantsYou = S.season;
   S.players[g.id] = g;
-  addNews(`🔭 Il tuo scout ha trovato <b>${esc(g.name)}</b>, talento del liceo con potenziale ~${g.pot}. Lo trovi nel Mercato, tra i prospetti.`, 'good');
+  addNews(`🔭 Il tuo scout ha trovato <b>${esc(g.name)}</b>, ${g.age} anni, ${where}: potenziale ~${shownPot(g)}. Questa stagione accetta di incontrarti.`, 'good');
+  evAfter = { pid: g.id, title: 'Lo scout l\'ha trovato!', text: `Il viaggio è servito: <b>${esc(g.name)}</b> ha ${g.age} anni, è ${POS_ART[g.pos]} e gioca ${where}. Oggi vale ${g.ovr}, ma lo scout giura che può arrivare a ${shownPot(g)}.<br><br>Sa che l'ha scoperto il tuo scout: <b>questa stagione accetta di incontrarti</b>. Vai a conoscerlo prima che lo scoprano anche le altre agenzie.` };
+  return g;
+}
+// Il gemello che non sa palleggiare: se c'è posto in agenzia diventa tuo cliente, e a fine stagione, senza squadra, smette
+function makeTwin(p) {
+  if (clients().length >= capacity()) {
+    evAfter = { pid: p.id, title: 'Niente posto in agenzia', text: `Vorresti rappresentare il gemello di <b>${esc(p.name)}</b>, ma l'agenzia è piena. Gli dai qualche consiglio da amico e ${esc(p.name)} apprezza lo stesso.` };
+    return;
+  }
+  const t = newPlayer('pro'), n = NATIONS[p.nat] && NATIONS[p.nat].first.length ? NATIONS[p.nat] : NATIONS.USA;
+  const last = p.name.split(' ').slice(1).join(' ') || p.name;
+  let first = pick(n.first); if (p.name.startsWith(first + ' ')) first = pick(n.first);
+  t.nat = p.nat; if (!p.h) genBody(p);
+  Object.assign(t, { name: `${first} ${last}`, age: p.age, ovr: randi(38, 44), h: p.h, w: p.w, look: { ...(p.look || {}) }, scouted: true,
+    agency: S.agency, comm: 3, morale: 80, twin: p.id });
+  t.pot = t.ovr + (t.age < 25 ? 2 : 0);
+  S.players[t.id] = t; S.clients.push(t.id);
+  addNews(`👯 <b>${esc(t.name)}</b>, il gemello di ${esc(p.name)}, è il tuo nuovo cliente. Nessuna squadra lo vuole, ma è di famiglia.`);
+  evAfter = { pid: t.id, title: 'Il gemello è dei tuoi', text: `<b>${esc(t.name)}</b> è il tuo nuovo cliente: stessa faccia di ${esc(p.name)}, ma con il pallone in mano è un'altra storia e per ora nessuna squadra lo vuole. Occupa un posto in agenzia: se a fine stagione è ancora senza squadra, appende le scarpe al chiodo.` };
 }
 // Probabilità mostrata e usata per una scelta (null se non c'è nulla di incerto).
 function choiceProb(ch, inst, p) {
@@ -1697,13 +1733,15 @@ function resolveEvent(instId, idx) {
     applyFx(f, inst, p);
     out = (ch.ask ? '✅ Ha accettato! ' : '') + (fxText(f, inst) || 'Fatto.');
   }
-  if (ch.risk && p && chance(ch.risk.p)) {
+  if (ch.risk && p && !(ch.risk.fx.dropSponsor && !p.sponsors.length) && chance(ch.risk.p)) {
     applyFx(ch.risk.fx, inst, p);
     out += ` · ⚠️ ${ch.risk.note.replace(/^./, c => c.toUpperCase())}: ${fxText(ch.risk.fx, inst)}`;
   }
   S.inbox = S.inbox.filter(x => x.id !== instId);
   addNews(`${inst.ico} <b>${esc(inst.title)}</b> → ${esc(chLabel(ch, inst))}. ${esc(out)}`);
-  save(); UI.render(); toast(`${chLabel(ch, inst)}: ${out}`);
+  const after = evAfter; evAfter = null;
+  save(); UI.render();
+  if (after && P(after.pid)) UI.evAfterModal(after, `${chLabel(ch, inst)}: ${out}`); else toast(`${chLabel(ch, inst)}: ${out}`);
 }
 function lose(p) {
   if (S.chal) for (const c of S.chal.list) if (c.id === 'loyal' && !c.done) c.failed = true;
@@ -3443,7 +3481,7 @@ function offseason() {
     if (isClient(p) && p.potNote === 'down') addNews(`😴 ${esc(p.name)} si è accontentato: il suo potenziale è sceso a ${p.pot}.`, 'warn');
     if (p.team != null) p.career.seasons++;
     // ritiro
-    const ret = (p.age >= 35 && chance(0.35 + (p.age - 35) * 0.2)) || (p.age >= 31 && p.ovr < 54 && chance(0.5)) ||
+    const ret = (p.twin != null && p.team == null) || (p.age >= 35 && chance(0.35 + (p.age - 35) * 0.2)) || (p.age >= 31 && p.ovr < 54 && chance(0.5)) ||
       (p.team == null && p.age >= 30 && p.ovr < 60 && chance(0.4));
     if (ret) { p.retired = true; p.team = null; retiredNow.push(p); continue; }
     // contratti
@@ -4067,7 +4105,7 @@ const UI = {
     const cl = clients(), adv = { fa: 'Avanza settimana', reg: 'Gioca settimana', po: 'Vai ai playoff', draft: 'Vai al Draft' }[S.phase];
     const offer = S.offers[0] && P(S.offers[0].pid), unhappy = cl.find(p => p.tradeReq);
     const all = Object.values(S.players).filter(p => !p.retired && !isClient(p));
-    const star = S.euStar && wantsYou(P(S.euStar.pid)) ? P(S.euStar.pid) : null;
+    const star = S.euStar && wantsYou(P(S.euStar.pid)) ? P(S.euStar.pid) : all.find(p => wantsYou(p) && p.school) || null;
     const chased = all.find(p => p.school && (p.bond || 0) >= 30 && p.rivalDeadline != null && !p.agency);
     const toScout = all.filter(p => p.school && !exact(p)).sort((a, b) => shownPot(b) - shownPot(a))[0];
     const big = S.chal && S.chal.list.find(c => c.big && !c.done);
@@ -4076,9 +4114,9 @@ const UI = {
     if (S.inbox.length) m = ['alert', S.inbox.length > 1 ? `Decidi i ${S.inbox.length} imprevisti` : "Decidi l'imprevisto", 'Prima di andare avanti devi scegliere cosa fare', 'UI.focusEvents()'];
     else if (S.cash < 0) m = ['coin', 'Sei in rosso', 'Chiedi un prestito o trova clienti più ricchi', 'UI.loanModal()'];
     else if (offer) m = ['deal', `Leggi l'offerta per ${esc(offer.name)}`, 'Una squadra lo vuole: tratta stipendio e anni', `UI.negotiation(${offer.id})`];
-    else if (cl.find(p => svOpen(p) && !S.offers.some(o => o.pid === p.id))) { const f = cl.find(p => svOpen(p) && !S.offers.some(o => o.pid === p.id)); m = ['search', `Cerca una squadra per ${esc(f.name)}`, 'Senti fino a 5 squadre e guarda chi è interessato', `UI.player(${f.id})`]; }
+    else if (cl.find(p => svOpen(p) && p.twin == null && !S.offers.some(o => o.pid === p.id))) { const f = cl.find(p => svOpen(p) && p.twin == null && !S.offers.some(o => o.pid === p.id)); m = ['search', `Cerca una squadra per ${esc(f.name)}`, 'Senti fino a 5 squadre e guarda chi è interessato', `UI.player(${f.id})`]; }
     else if (unhappy) m = ['alert', `${esc(unhappy.name)} vuole essere ceduto`, 'Proponi uno scambio o rendilo più contento', `UI.player(${unhappy.id})`];
-    else if (star) m = ['star', `${esc(star.name)} vuole lavorare con te`, 'Una stella europea ti ha cercato: incontralo', `UI.player(${star.id})`];
+    else if (star) m = ['star', star.school ? `Incontra ${esc(star.name)}` : `${esc(star.name)} vuole lavorare con te`, star.school ? 'Il ragazzo scoperto dal tuo scout ti aspetta' : 'Una stella europea ti ha cercato: incontralo', `UI.player(${star.id})`];
     else if (chased) m = ['target', `Un rivale vuole ${esc(chased.name)}`, 'Coltiva il legame prima che firmi con loro', `UI.player(${chased.id})`];
     else if (!cl.length || cl.length < capacity() && S.turn < 4) m = ['users', 'Trova un nuovo cliente', 'Nel Mercato gli svincolati firmano subito', "UI.go('market');UI.open('market','fa')"];
     else if (bigSp) m = ['star', `Sfida: trova uno sponsor a ${esc(bigSp.name)}`, `Premio speciale: ${fmt$(CHAL_BIG.cash * 1000)} e +${CHAL_BIG.rep} reputazione`, `UI.player(${bigSp.id})`];
@@ -5024,6 +5062,12 @@ const UI = {
   },
 
   /* ---------- Modale ---------- */
+  evAfterModal(a, sub) {
+    const p = P(a.pid);
+    this.openModal(`<div class="tk-head">${avatarSVG(p, 56)}<div><h3>${esc(a.title)}</h3><p class="muted small">${esc(p.name)}</p></div></div>
+      <p>${a.text}</p><p class="muted small">${esc(sub)}</p>
+      <div class="actions"><button class="btn primary" id="ev-go" onclick="UI.player(${p.id})">Vai al giocatore</button><button class="btn" onclick="UI.closeModal()">Chiudi</button></div>`);
+  },
   openModal(html) { hideToast(); document.getElementById('modal-body').innerHTML = deEmo(html); document.getElementById('modal').classList.remove('hidden'); },
   closeModal() { document.getElementById('modal').classList.add('hidden'); },
   loanModal() {
@@ -5635,5 +5679,7 @@ if (S) { for (const p of Object.values(S.players)) { if (p.appeal == null) p.app
 // salvataggi di prima dell'Europa: arrivano i campionati europei, la lega americana resta aperta
 if (S && !S.teams.some(t => t.lg)) { addEuTeams(); euFreeAgents(40); S.nextRound = null; for (const p of Object.values(S.players)) if (p.team == null && !p.school && !p.fz) p.fz = 'L'; save(); }
 if (S && S.unl && lgOpen()) S.unl.lega = true;
+// il ragazzo del liceo dell'Ohio trovato dallo scout veniva preso per uno delle giovanili europee
+if (S) for (const p of Object.values(S.players)) if (p.school === 'Liceo di Akron (Ohio)') p.school = 'Liceo di Akron, Ohio';
 UI.render();
 Cloud.init();

@@ -129,7 +129,7 @@ EVENTS.push(
     text: 'Un ateneo da prima pagina gli offre un posto da titolare e le partite in TV. Il suo allenatore attuale non la prende bene.',
     cond: { phases: ['fa'], ncaa: true },
     choices: [
-      { label: 'Si trasferisce: più visibilità', fx: { odds: [0.6, { hype: 8, draftBoost: 3 }, { draftBoost: -2, mor: -6 }] } },
+      { label: 'Si trasferisce: più visibilità', fx: { newSchool: true, odds: [0.6, { hype: 8, draftBoost: 3 }, { draftBoost: -2, mor: -6 }] } },
       { label: 'Resta dov\'è', fx: { mor: 4 } },
     ] },
   { id: 'nuovo_coach', college: true, ico: '📋', title: 'Cambia l\'allenatore di {P}',

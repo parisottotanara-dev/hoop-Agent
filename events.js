@@ -116,7 +116,7 @@ const EVENTS = [
 
   /* ===================== SPONSOR E AFFARI ===================== */
   { id: 'sponsor', ico: '💼', title: '{B} vuole {P} come testimonial',
-    text: 'Contratto di sponsorizzazione pluriennale. Tu prendi il 15%.', cond: { ovr: 64 },
+    text: 'Contratto di sponsorizzazione pluriennale. Tu prendi il 30%.', cond: { ovr: 64 },
     choices: [
       { label: 'Accetta', fx: { sponsor: 1 } },
       { label: 'Rilancia del 25%', fx: { odds: [0.55, { sponsor: 1.25, rep: 0.5 }, {}] } },
@@ -212,7 +212,7 @@ const EVENTS = [
 
   /* ===================== LOOK E VITA PRIVATA (cambiano l'avatar) ===================== */
   { id: 'tatuaggio_faccia', ico: '🖋️', title: '{P} vuole tatuarsi la faccia',
-    text: 'Ha già deciso il disegno: una piccola corona di spine sotto l\'occhio. Lo sponsor è preoccupato.',
+    text: 'Ha già deciso il disegno: una piccola corona di spine sotto l\'occhio. Sua madre è già preoccupata, gli sponsor forse anche.',
     choices: [
       { label: 'Lascialo fare', fx: { look: { tattoo: 'face' }, hype: 8, mor: 6 }, risk: { p: 0.35, fx: { dropSponsor: true }, note: 'uno sponsor potrebbe andarsene' } },
       { label: 'Convincilo a farlo sul braccio', fx: { look: { tattoo: 'arm' }, mor: 2 } },
@@ -299,7 +299,7 @@ const EVENTS = [
       { label: 'Digli di giocare', fx: { mor: -10 } },
     ] },
   { id: 'cane', ico: '🐶', title: 'Il cane ha mangiato il contratto',
-    text: 'Il cane di {P}, Biscotto, ha mangiato il contratto di sponsorizzazione appena firmato. Serve una copia nuova.',
+    text: 'Il cane di {P}, Biscotto, ha mangiato il contratto di sponsorizzazione appena firmato. Serve una copia nuova.', cond: { sponsor: true },
     choices: [
       { label: 'Ristampa e rifirma ($2k)', fx: { cash: -2 } },
       { label: 'Fai di Biscotto una mascotte social', fx: { hype: 8, mor: 4 } },
@@ -551,7 +551,7 @@ const EVENTS = [
       { label: 'Pizza in ufficio ($2k)', fx: { cash: -2, mor: 4, all: true } },
     ] },
   { id: 'osservatore', ico: '🔭', title: 'Il tuo scout ha una soffiata',
-    text: 'Il tuo scout giura di aver trovato un fenomeno in un liceo dell\'Ohio. Vuole i soldi per il viaggio.', any: true,
+    text: 'Il tuo scout giura di aver trovato un ragazzino con un talento enorme, che nessuno conosce ancora. Vuole i soldi per il viaggio.', any: true,
     choices: [
       { label: 'Finanzia il viaggio ($10k)', fx: { cash: -10, gem: true } },
       { label: 'Non fidarti', fx: {} },
@@ -681,7 +681,7 @@ const EVENTS = [
   { id: 'gemello', ico: '👯', title: 'Il gemello segreto',
     text: 'Salta fuori che {P} ha un gemello. Vuole giocare anche lui tra i professionisti. Non sa palleggiare.',
     choices: [
-      { label: 'Rappresentalo per amicizia', fx: { mor: 10, rep: -0.5 } },
+      { label: 'Rappresentalo per amicizia', fx: { twin: true, mor: 10, rep: -0.5 } },
       { label: 'Gentilmente no', fx: { mor: -3 } },
     ] },
   { id: 'superstizione', ico: '🧦', title: 'I calzini portafortuna',
