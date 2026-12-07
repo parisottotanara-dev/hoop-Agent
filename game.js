@@ -2010,11 +2010,11 @@ function rivalCourtWeek() {
     p.rivalDeadline = S.turn + weeks; p.rivalWho = pickRival();
     const mine = (p.bond || 0) > 0 || S.talks[p.id];
     addNews(`🦈 ${esc(p.rivalWho)} corteggia <b>${esc(p.name)}</b> (${esc(p.school)}, oggi #${i + 1} al Draft): ${pick(RIVAL_PITCH)}. Se non ti muovi, tra ${weeks} settimane firma con loro.`, mine ? 'bad' : '');
-    if (mine || i < 10) { p.rivalAlert = true; UI.pendingToast = UI.pendingToast || [`${p.rivalWho} vuole ${p.name}: hai ${weeks} settimane per convincerlo.`, 'warn', 'Concorrenza!']; }
+    if (mine || i < 10) { p.rivalAlert = true; if (openChance(p) > 0) UI.pendingToast = UI.pendingToast || [`${p.rivalWho} vuole ${p.name}: hai ${weeks} settimane per convincerlo.`, 'warn', 'Concorrenza!']; }
   }
 }
 // i ragazzi che un rivale ti sta per soffiare e di cui ti avevo avvisato: restano in alto finché la partita è aperta
-const chaseList = () => Object.values(S.players).filter(p => p.rivalAlert && p.rivalDeadline != null && S.turn < p.rivalDeadline && !p.agency && !isClient(p) && !p.retired && p.school)
+const chaseList = () => Object.values(S.players).filter(p => p.rivalAlert && p.rivalDeadline != null && S.turn < p.rivalDeadline && !p.agency && !isClient(p) && !p.retired && p.school && openChance(p) > 0) // solo chi accetterebbe di parlarti
   .sort((a, b) => a.rivalDeadline - b.rivalDeadline);
 const chaseWeeks = p => Math.max(1, p.rivalDeadline - S.turn);
 // a che punto è un rivale con un prospetto: dipende da quante settimane mancano alla firma
