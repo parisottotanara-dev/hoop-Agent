@@ -16,6 +16,12 @@ const { chromium, devices } = require('playwright');
     p.agency = S.agency; p.comm = 3; S.clients.push(p.id); S.offers = S.offers.filter(o => o.pid !== p.id);
     UI.svModal(p.id);
     out.preselezionate = document.querySelectorAll('.sv-c:checked').length;
+    // scelte in due paesi diversi: la prima resta scelta quando si cambia paese
+    const zoneBtns = () => [...document.querySelectorAll('.sv-zones button')];
+    const tick = n => [...document.querySelectorAll('.sv-c:not(:disabled)')].slice(0, n).forEach(c => { c.checked = true; c.dispatchEvent(new Event('change')); });
+    tick(3); const z0 = UI.svZone; zoneBtns().find(b => !b.classList.contains('on')).click(); tick(2);
+    out.zone = [z0, UI.svZone]; out.scelteDuePaesi = UI.svSel.size; out.ancoraScelte = document.querySelector('.sv-sel') ? document.querySelector('.sv-sel').textContent : '';
+    out.bottone = document.getElementById('sv-n').textContent;
     out.giudizi = [...new Set([...document.querySelectorAll('.sv-pick .sv-j')].map(e => e.textContent))];
     UI.doSurvey(p.id);
     const res = svRes(p);

@@ -4540,14 +4540,19 @@ const UI = {
     // dove cercare: la lega americana (se ti conosce) o uno dei cinque campionati europei
     const zones = [...(lgOpen() ? [['L', 'Lega americana']] : []), ...EU_LEAGUES.map(([lg]) => [lg, NATIONS[EU_NAT[lg]].name])];
     if (this.svFor !== pid || !zones.some(z => z[0] === this.svZone)) {
-      this.svFor = pid;
+      this.svFor = pid; this.svSel = null;
       const home = EU_LEAGUES.find(([lg]) => EU_NAT[lg] === p.nat);
       this.svZone = lgOpen() && (!inEu(p) || p.ovr >= 68) ? 'L' : home ? home[0] : 'ESP';
     }
     const inZone = t => this.svZone === 'L' ? !t.lg : t.lg === this.svZone;
     const teams = S.teams.filter(t => inZone(t) && t.id !== p.team && !svDone(p, t.id)).map(t => ({ t, need: needOf(t.id, p.pos).lvl, room: affordable(t.id) - pendingOffers(t.id), j: playerJudge(p, t.id) }))
       .sort((a, b) => b.need - a.need || (b.room >= salMin(b.t.id)) - (a.room >= salMin(a.t.id)) || b.j.f - a.j.f || b.room - a.room);
-    const pre = new Set(teams.filter(x => x.room >= salMin(x.t.id)).slice(0, SV_MAX).map(x => x.t.id));
+    // le squadre scelte restano scelte anche cambiando paese; nessuna scelta già fatta, tranne nella missione di Gigi
+    if (!this.svSel) this.svSel = new Set(Mission.on ? teams.filter(x => x.room >= salMin(x.t.id)).slice(0, SV_MAX).map(x => x.t.id) : []);
+    for (const tid of [...this.svSel]) if (svDone(p, tid) || tid === p.team) this.svSel.delete(tid);
+    const pre = this.svSel;
+    const picked = [...pre].filter(tid => !inZone(S.teams[tid]));
+    const pickedHtml = pre.size ? `<p class="small sv-sel">Scelte: ${[...pre].map(tid => `<b>${esc(teamName(S.teams[tid]))}</b>`).join(', ')}${picked.length ? ` <span class="muted">(${picked.length} in altri paesi)</span>` : ''}</p>` : '';
     const chips = `<div class="pv-chips sv-zones">${zones.map(([k, l]) => `<button class="${this.svZone === k ? 'on' : ''}" onclick="UI.svZone='${k}';UI.svModal(${pid})">${l}</button>`).join('')}</div>`;
     const late = S.phase === 'reg' ? `<p class="small warn">La stagione è iniziata: le squadre offrono un po' meno ogni settimana, e dopo la ${SV_REG_WEEKS}ª non cercano più nessuno.</p>` : '';
     const done = Object.entries(res);
@@ -4560,12 +4565,13 @@ const UI = {
         return `<div class="sv-row"><span class="sv-t"><b>${esc(teamName(t))}</b><small><span class="sv-lv ${SV_LV[r.lvl][1]}">${SV_LV[r.lvl][0]} · ${r.c}%</span> <span class="sv-j ${j.cls}">${j.word}</span></small>
           <small>${r.oid && S.offers.some(o => o.id === r.oid) ? `Offerta: <b>${fmtM(S.offers.find(o => o.id === r.oid).salary)}</b>` : r.lvl === 'basso' ? 'Per ora non offrono niente' : r.oid ? 'Offerta non più valida' : 'Non hanno spazio nel monte ingaggi'}</small></span>
           ${r.lvl !== 'alto' && !r.pushed && unl('asta') ? `<button class="btn sm" onclick="UI.pushModal(${pid}, ${tid})">Proponi tu</button>` : r.pushed ? '<small class="muted">proposta fatta</small>' : ''}</div>`; }).join('')}</div>` : ''}
-      <b class="sv-h">${done.length ? 'Senti altre squadre' : 'Scegli chi sentire'}</b>${chips}
+      <b class="sv-h">${done.length ? 'Senti altre squadre' : 'Scegli chi sentire'}</b>${chips}${pickedHtml}
       ${!lgOpen() ? '<p class="small muted">Le squadre della lega americana per ora non ti rispondono: prima fatti un nome in Europa.</p>' : ''}
-      ${teams.length ? `<div class="sv-list">${teams.map(({ t, room, j }) => `<label class="sv-pick${room < salMin(t.id) ? ' off' : ''}"><input type="checkbox" class="sv-c" value="${t.id}" ${pre.has(t.id) ? 'checked' : ''} ${room < salMin(t.id) ? 'disabled' : ''} onchange="UI.svCount(this)">
+      ${teams.length ? `<div class="sv-list">${teams.map(({ t, room, j }) => `<label class="sv-pick${room < salMin(t.id) ? ' off' : ''}"><input type="checkbox" class="sv-c" value="${t.id}" ${pre.has(t.id) ? 'checked' : ''} ${room < salMin(t.id) ? 'disabled' : ''} onchange="UI.svCount(this, ${pid})">
         <span class="sv-t"><b>${esc(teamName(t))}</b><span class="needs">${needChips(t.id, p.pos)}</span>
         <small>${room >= salMin(t.id) ? `spazio ${fmtM(room)}` : 'nessuno spazio nel monte ingaggi'} · <span class="sv-j ${j.cls}">${j.word}</span> <span class="muted">(${esc(j.why)})</span></small></span></label>`).join('')}</div>
-      <div class="actions sv-go"><button class="btn primary" onclick="UI.doSurvey(${pid})">Senti le squadre scelte (<span id="sv-n">${pre.size}</span>/${SV_MAX})</button></div>` : '<p class="small muted">Qui hai già sentito tutte le squadre questa settimana.</p>'}`);
+      ` : '<p class="small muted">Qui hai già sentito tutte le squadre questa settimana.</p>'}
+      <div class="actions sv-go"><button class="btn primary" id="sv-go" onclick="UI.doSurvey(${pid})" ${pre.size ? '' : 'disabled'}>Senti le squadre scelte (<span id="sv-n">${pre.size}</span>/${SV_MAX})</button></div>`);
   },
   mktModal(pid) {
     const p = P(pid), t = teamOf(p), n = S.offers.filter(o => o.pid === pid && !o.ext).length;
@@ -4588,14 +4594,17 @@ const UI = {
     toast(r.msg, r.type);
     if (on && r.type === 'good') this.svModal(pid); else this.closeModal();
   },
-  svCount(el) {
-    const on = [...document.querySelectorAll('.sv-c:checked')];
-    if (on.length > SV_MAX) { el.checked = false; toast(`Al massimo ${SV_MAX} squadre alla volta.`, 'info'); }
-    const n = document.getElementById('sv-n'); if (n) n.textContent = Math.min(SV_MAX, on.length);
+  svCount(el, pid) {
+    const sel = this.svSel || (this.svSel = new Set()), tid = +el.value;
+    if (el.checked && sel.size >= SV_MAX) { el.checked = false; return toast(`Al massimo ${SV_MAX} squadre alla volta.`, 'info'); }
+    el.checked ? sel.add(tid) : sel.delete(tid);
+    const box = document.querySelector('.modal-box'), y = box.scrollTop;
+    this.svModal(pid); box.scrollTop = y;
   },
   doSurvey(pid) {
-    const tids = [...document.querySelectorAll('.sv-c:checked')].map(c => +c.value);
-    const r = survey(pid, tids); save(); this.render(); this.svModal(pid);
+    const tids = [...(this.svSel || [])];
+    if (!tids.length) return toast('Scegli almeno una squadra.', 'info');
+    const r = survey(pid, tids); this.svSel = new Set(); save(); this.render(); this.svModal(pid);
     const box = document.querySelector('.sv-res'); if (box) box.scrollIntoView({ block: 'start' });
     toast(r.msg, r.type, r.type === 'good' ? 'Ti hanno risposto!' : undefined);
   },
