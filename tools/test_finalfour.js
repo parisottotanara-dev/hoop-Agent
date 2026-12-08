@@ -32,6 +32,7 @@ const DEV = process.argv[2] || 'iPhone SE', SHOTS = process.argv[3];
   await pg.waitForTimeout(400);
   ok(await pg.locator('#poview .po-title').first().textContent() === 'Final Four', 'a fine stagione deve aprirsi la Final Four');
   ok(await pg.locator('#cup-w0').count() === 1, 'manca "Guarda in diretta" per la prima semifinale');
+  ok(await pg.locator('#poview.cup-mode').count() === 1, 'la Final Four deve avere il suo sfondo, diverso dai playoff');
   ok(await pg.getByText('tra le vincenti delle semifinali').count() === 1, 'la finale non deve dire chi gioca prima delle semifinali');
   ok(!(await wide()), 'la Final Four esce dallo schermo');
   await shot('ff1-inizio');

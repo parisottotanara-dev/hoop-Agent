@@ -5159,7 +5159,7 @@ Object.assign(UI, {
     if (!this.poSide) { const my = myTeamIds(); this.poSide = [...my].some(id => confOf(S.teams[id]) === 'W') && ![...my].some(id => confOf(S.teams[id]) === 'E') ? 'W' : 'E'; }
     let box = document.getElementById('poview');
     if (!box) { box = document.createElement('div'); box.id = 'poview'; document.body.appendChild(box); }
-    box.hidden = false; document.body.classList.add('po-open');
+    box.hidden = false; box.classList.remove('cup-mode'); document.body.classList.add('po-open');
     hideToast();
     this.poDraw();
   },
@@ -5313,7 +5313,7 @@ Object.assign(UI, {
     this.cupAfter = after || null; this.cupReview = !!review;
     let box = document.getElementById('poview');
     if (!box) { box = document.createElement('div'); box.id = 'poview'; document.body.appendChild(box); }
-    box.hidden = false; document.body.classList.add('po-open');
+    box.hidden = false; box.classList.add('cup-mode'); document.body.classList.add('po-open');
     hideToast();
     this.cupDraw();
   },
@@ -5407,7 +5407,7 @@ Object.assign(UI, {
     const push = (html, cls = '') => {
       const [q, c] = clockTxt(L.t);
       const f = $('pl-feed');
-      f.insertAdjacentHTML('afterbegin', deEmo(`<div class="po-ev ${cls}"><small>${q.replace(' quarto', 'Q').replace('° ', '°')} ${c}</small><span>${html}</span></div>`));
+      f.insertAdjacentHTML('afterbegin', deEmo(`<div class="po-ev ${cls}"><small>${q.replace(' quarto', 'Q').replace('Supplementare', 'Suppl.').replace('° suppl.', '°S').replace('° ', '°')} ${c}</small><span>${html}</span></div>`));
       while (f.children.length > 9) f.lastElementChild.remove();
     };
     const step = until => {

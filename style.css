@@ -1411,3 +1411,8 @@ button.pk.on { background: var(--acqua); font-weight: 800; }
 #poview .po-top b { color: #fff !important; }
 #poview .po-top .muted { color: #cfc4f0 !important; }
 #poview .po-sres.small { color: #e6dcff !important; background: rgba(255,255,255,.08); }
+
+/* Final Four europea: blu notte con stelline dorate, per non confonderla con il viola dei playoff */
+#poview.cup-mode { background-color: #0e2f63 !important; background-image: radial-gradient(rgba(242, 201, 76, .22) 1.2px, transparent 1.4px), linear-gradient(180deg, #123b7a 0%, #0b2552 100%) !important; background-size: 9px 9px, 100% 100% !important; }
+#poview.cup-mode .po-title { color: #ffd65a !important; }
+#poview.cup-mode .po-board { background: #08193a !important; }
