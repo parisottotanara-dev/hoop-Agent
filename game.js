@@ -49,8 +49,10 @@ const EU_FOREIGN = ['SRB', 'SRB', 'LTU', 'SVN', 'DEU', 'GBR', 'ESP', 'ITA', 'FRA
 const EU_LG_ADJ = { ESP: 1.5, TUR: 1, GRC: 0.5, FRA: -0.5, ITA: -1 };
 const EU_CEIL = 68; // chi vale di più non resta (o non va) in Europa: i club non se lo possono permettere
 const JUMP_MIN = 68; // sotto questo valore nessuna squadra della lega cerca un giocatore che sta in Europa
-const LG_FLOOR = 60; // sotto questo valore la lega americana non ti vuole: si gioca in Europa
-const EU_SLOTS = [69, 66, 63, 60, 58, 56, 54, 52, 50, 48, 46]; // in Europa si gioca un gradino sotto la lega
+const LG_FLOOR = 68; // sotto questo valore la lega americana non ti vuole: si gioca in Europa (nella lega si parte da 70 circa)
+const ROOKIE_FLOOR = 58; // i ragazzi appena scelti al Draft possono stare più in basso: sotto questo vanno a farsi le ossa in Europa
+const EU_FLOOR = 48; // in Europa si gioca da 50 circa in su (i ragazzi delle giovanili e i gemelli possono stare sotto)
+const EU_SLOTS = [70, 67, 64, 62, 60, 58, 57, 56, 54, 53, 52]; // in Europa si gioca un gradino sotto la lega
 const SPONSOR_CUT = 0.30; // percentuale dell'agente sugli sponsor (era 0.15: pesavano troppo poco, scelta dell'utente del 04/12/2026)
 const POS = ['PG', 'SG', 'SF', 'PF', 'C'];
 const POS_IT = { PG: 'Playmaker', SG: 'Guardia', SF: 'Ala piccola', PF: 'Ala grande', C: 'Centro' };
@@ -232,7 +234,7 @@ function newGame(agencyName, agentName) {
     seasonIncome: 0, seasonExpense: 0, recentEv: [], tutorialDone: false, teamRel: {}, brandRel: {}, talks: {},
   };
   // squadre: prima le star (nomi parodia, nella loro squadra), poi giocatori inventati
-  const slots = [84, 79, 76, 73, 71, 69, 67, 66, 65, 64, 63, 62, 61]; // nella lega anche l'ultimo della panchina è un giocatore vero
+  const slots = [84, 79, 76, 74, 73, 72, 71, 70, 70, 69, 69, 68, 68]; // nella lega anche l'ultimo della panchina è un giocatore vero
   for (const t of S.teams) {
     const boost = gauss() * 2.5;
     const stars = STARS.filter(x => x[1] === t.abbr);
@@ -262,7 +264,7 @@ function newGame(agencyName, agentName) {
   // free agent iniziali
   for (let i = 0; i < 45; i++) {
     const p = newPlayer('pro');
-    p.ovr = clamp(Math.round(64 + gauss() * 4), LG_FLOOR, 82);
+    p.ovr = clamp(Math.round(70 + gauss() * 3), LG_FLOOR - 2, 82);
     growPot(p);
     p.agency = chance(0.6) ? pickRival() : null;
     p.career.seasons = Math.max(0, p.age - 21); p.fz = 'L';
@@ -335,7 +337,7 @@ function genDraftClass() {
 function euPlayer(t, ovr) {
   const p = newPlayer('pro');
   if (chance(0.55)) setNat(p, EU_NAT[t.lg]); else if (chance(0.6)) setNat(p, pick(EU_FOREIGN));
-  p.ovr = clamp(Math.round(ovr), 38, 80); growPot(p);
+  p.ovr = clamp(Math.round(ovr), EU_FLOOR, 80); growPot(p);
   p.team = t.id; p.salary = clamp(rs(euValue(p) * rand(0.8, 1.15), t.id), EU_MIN, EU_MAX); p.years = randi(1, 3);
   p.agency = chance(0.7) ? pickRival() : null;
   p.career.seasons = Math.max(0, p.age - 20);
@@ -374,7 +376,7 @@ function euFreeAgents(n) {
   for (let i = 0; i < n; i++) {
     const p = newPlayer('pro');
     if (chance(0.7)) setNat(p, pick(EU_FOREIGN));
-    p.ovr = clamp(Math.round(53 + gauss() * 5), 42, 67); growPot(p);
+    p.ovr = clamp(Math.round(55 + gauss() * 4), EU_FLOOR, 67); growPot(p);
     p.agency = chance(0.5) ? pickRival() : null; p.fz = 'E';
     p.career.seasons = Math.max(0, p.age - 21);
     S.players[p.id] = p;
@@ -1068,7 +1070,7 @@ function fillRosters() {
       const fa = Object.values(S.players).filter(p => p.team == null && !p.school && !p.retired && !isClient(p) && (eu ? p.ovr < EU_CEIL - 4 || p.euLoyal : true))
         .sort((a, b) => b.ovr - a.ovr)[0];
       if (fa) signContract(fa, t.id, eu ? euValue(fa) * 0.8 : MIN_SAL, 1);
-      else if (eu) { const p = euPlayer(t, randi(40, 50)); p.years = 1; }
+      else if (eu) { const p = euPlayer(t, randi(EU_FLOOR, EU_FLOOR + 5)); p.years = 1; }
       else {
         const p = newPlayer('pro'); p.ovr = randi(LG_FLOOR, LG_FLOOR + 3); growPot(p);
         p.team = t.id; p.salary = MIN_SAL; p.years = 1; p.agency = pickRival(); S.players[p.id] = p;
@@ -3329,7 +3331,7 @@ function runDraft() {
       picks.push({ n, round, tid, via: tid !== orig ? orig : null, pid: p.id, name: p.name, pos: p.pos, school: p.school, nat: p.nat, mine: isClient(p), proj: p.projWas || null, sal, promised: pi >= 0 && pi <= 14 && p.promise === tid });
       p.school = null; p.eclub = null; p.team = tid; p.salary = sal; p.years = round === 1 ? 4 : 2; p.rookieSeason = S.season + 1;
       p.draftPick = n; p.promise = null; p.draftBoost = 0; p.draftForm = 0; p.projWas = null;
-      if (p.ovr < LG_FLOOR - 2 && !isClient(p)) { // ancora acerbo: lo mandano a farsi le ossa in Europa
+      if (p.ovr < ROOKIE_FLOOR && !isClient(p)) { // ancora acerbo: lo mandano a farsi le ossa in Europa
         const club = shuffle(euTeams()).find(t => rosterOf(t.id).length < EU_ROSTER);
         if (club) { p.team = club.id; p.fz = 'E'; p.salary = clamp(rs(euValue(p), club.id), EU_MIN, EU_MAX); p.years = 2; }
       }
