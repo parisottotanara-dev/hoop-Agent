@@ -1951,9 +1951,12 @@ function proposeTrade(pid, tid, xids, bp = [], ap = []) {
   (S.trades = S.trades || []).push({ season: S.season, pid, xid: x ? x.id : null, a, b: tid, wk: 0,
     rec: { a: [A.w, A.l], b: [B.w, B.l] }, sp: snap(p), sx: snap(x) });
   const fit = teamFit(p, tid, p.salary)[0];
-  p.team = tid; for (const y of xs) { y.team = a; y.tradeDone = S.season; }
+  // d'estate si può cambiare squadra più volte: il limite di uno scambio vale solo durante la stagione
+  const lock = S.phase === 'fa' ? null : S.season;
+  p.team = tid; for (const y of xs) { y.team = a; y.tradeDone = lock; }
   S.picks = S.picks || {}; for (const k of bp) S.picks[k] = a; for (const k of ap) S.picks[k] = tid;
-  p.tradeDone = S.season; p.tradeReq = null; S.tradeV = (S.tradeV || 0) + 1;
+  p.tradeDone = lock; p.tradeReq = null; S.tradeV = (S.tradeV || 0) + 1;
+  if (!lock) p.lastRec = null; // uno scambio riuscito d'estate non fa aspettare la settimana dopo
   p.morale = clamp(p.morale + 3 + Math.round(fit * 5), 0, 100);
   changeTeamRel(tid, 2); changeTeamRel(a, 1);
   addNews(`🔁 Scambio firmato grazie a te: <b>${esc(p.name)}</b> passa ai ${esc(B.name)}${xs.length ? `, ${xs.map(y => esc(y.name)).join(' e ')} fa${xs.length > 1 ? 'nno' : ''} il viaggio opposto` : ''}${bp.length + ap.length ? `, con ${[...bp, ...ap].map(k => pickLabel(k).split(' ·')[0]).join(', ')}` : ''}. Tra qualche settimana le squadre tireranno le somme.`, 'good');
@@ -5775,5 +5778,7 @@ if (S && !S.teams.some(t => t.lg)) { addEuTeams(); euFreeAgents(40); S.nextRound
 if (S && S.unl && lgOpen()) S.unl.lega = true;
 // il ragazzo del liceo dell'Ohio trovato dallo scout veniva preso per uno delle giovanili europee
 if (S) for (const p of Object.values(S.players)) if (p.school === 'Liceo di Akron (Ohio)') p.school = 'Liceo di Akron, Ohio';
+// gli scambi fatti d'estate prima della v77 bloccavano il giocatore fino alla stagione dopo: d'estate si sbloccano
+if (S && S.phase === 'fa') for (const p of clients()) if (p.tradeDone === S.season) p.tradeDone = null;
 UI.render();
 Cloud.init();
