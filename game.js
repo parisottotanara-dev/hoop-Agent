@@ -222,7 +222,7 @@ const shownValue = p => exact(p) ? marketValue(p) : marketValue({ ...p, ovr: sho
 
 function newGame(agencyName, agentName) {
   S = {
-    v: 2, namesV: 2, agency: agencyName || 'Hoop Dreams Agency', agent: agentName || 'Agente',
+    v: 2, namesV: 3, agency: agencyName || 'Hoop Dreams Agency', agent: agentName || 'Agente',
     cash: 50000, rep: 5, staffV: 2, season: 2026, phase: 'fa', week: 1, turn: 0,
     staff: { scout: 0, legal: 0, marketing: 0, office: 0, informer: 0, hq: 0, academy: 0, center: 0 }, intel: [],
     teams: TEAMS.map((t, i) => ({ id: i, city: t[0], name: t[1], abbr: t[2], market: t[3], color: t[4], color2: t[5], w: 0, l: 0 })),
@@ -397,19 +397,13 @@ function save() {
   try { localStorage.setItem(SAVE_KEY, JSON.stringify(S)); } catch (e) { /* storage pieno o bloccato */ }
   Cloud.schedule();
 }
-// salvataggi vecchi: aggiorna i nomi parodia che sono stati cambiati
+// salvataggi vecchi: aggiorna i nomi parodia che sono stati cambiati (giocatori, record, premi, notizie, tutto)
 function fixNames() {
-  if (!S || S.namesV >= 2) return;
-  const fix = n => RENAMED[n] || n;
-  for (const p of Object.values(S.players || {})) p.name = fix(p.name);
-  const R = S.records;
-  if (R) {
-    for (const g of [R.game, R.season, R.era && R.era.game, R.era && R.era.season]) for (const r of Object.values(g || {})) if (r) r.name = fix(r.name);
-    for (const r of R.retired || []) r.name = fix(r.name);
-  }
-  const re = new RegExp(Object.keys(RENAMED).map(k => k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|'), 'g');
-  for (const n of S.news || []) n.text = n.text.replace(re, m => RENAMED[m]);
-  S.namesV = 2;
+  if (!S || S.namesV >= 3) return;
+  const keys = Object.keys(RENAMED).sort((a, b) => b.length - a.length);
+  const re = new RegExp(keys.map(k => k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|'), 'g');
+  try { S = JSON.parse(JSON.stringify(S).replace(re, m => RENAMED[m])); } catch (e) { /* lascia i nomi com'erano */ }
+  S.namesV = 3;
 }
 function load() {
   try { const raw = localStorage.getItem(SAVE_KEY); if (raw) { S = JSON.parse(raw); fixNames(); return true; } } catch (e) { /* ignora */ }
@@ -2976,9 +2970,9 @@ function powerSnapshot() { S.powerPrev = {}; powerRanking().forEach((t, i) => S.
 
 const PO_ROUNDS = ['Play-in', 'Play-in, ultimo posto', 'Primo turno', 'Semifinali di conference', 'Finali di conference', 'Finali'];
 const REAL_PO_RECORDS = {
-  pts: { v: 63, name: 'Michael Giordano', team: 'CHI', season: '1985-86' },
-  reb: { v: 41, name: 'Wilt Ciambellano', team: 'PHI', season: '1966-67' },
-  ast: { v: 24, name: 'Magic Johnsong', team: 'LAL', season: '1983-84' },
+  pts: { v: 63, name: 'Mitch Jumbo', team: 'CHI', season: '1985-86' },
+  reb: { v: 41, name: 'Walt Ciambella', team: 'PHI', season: '1966-67' },
+  ast: { v: 24, name: 'Merlin Jolly', team: 'LAL', season: '1983-84' },
 };
 function poRecInit() {
   recInit();
@@ -3394,9 +3388,9 @@ function injuryHit(p, weeks) {
 
 /* ---------- Camp estivo con una leggenda ---------- */
 const LEGENDS = {
-  PG: ['Magic Johnsong', 'Steve Nachos', 'Allen Inverno'], SG: ['Michael Giordano', 'Kobe Manzo', 'Dwyane Guado'],
-  SF: ['Larry Uccello', 'Scottie Pipetta', 'Paul Piercing'], PF: ['Tim Donut', 'Dirk Novità', 'Kevin Granata'],
-  C: ['Kareem Abdul-Gabbiano', 'Shaquille O\'Nil', 'Hakeem Olé-Juwon'],
+  PG: ['Merlin Jolly', 'Silas Nocciola', 'Archie Iceberg'], SG: ['Mitch Jumbo', 'Kade Brillantina', 'Dixon Waterpolo'],
+  SF: ['Lyle Beccaccia', 'Sammy Pipistrello', 'Phil Pepperoni'], PF: ['Tad Dunkin', 'Dieter Novizio', 'Keith Gargamella'],
+  C: ['Kalim Abdul-Jojoba', 'Sherman O\'Nutella', 'Hassan Olandese'],
 };
 const CAMPS = [
   { id: 0, label: 'Una settimana', cost: 60, base: 0.5 },
@@ -3864,7 +3858,7 @@ const UI = {
         <button class="btn primary big">Fonda l'agenzia</button>
       </form>
       <div class="rules"><p>Si comincia dai palazzetti d'Europa: scopri un ragazzo nelle giovanili prima di tutti, conquista la sua fiducia e portalo fino al Draft. Il giorno che un tuo cliente arriva nella lega americana, quelle porte si aprono anche per te.</p>
-        <p>Firma i campioni che gli altri agenti non riescono nemmeno a incontrare, fai crescere la tua agenzia e prova a portare un tuo cliente oltre i record di Wilt Ciambellano e LeBonno James.</p></div>
+        <p>Firma i campioni che gli altri agenti non riescono nemmeno a incontrare, fai crescere la tua agenzia e prova a portare un tuo cliente oltre i record di Walt Ciambella e LeRoy Jambalaya.</p></div>
       ${has ? '<p class="small">C\'è una partita salvata: verrà sovrascritta.</p>' : ''}
       <p class="start-links"><button class="linkbtn" onclick="UI.importModal()">Hai un salvataggio? Caricalo</button> · <button class="linkbtn" onclick="openFeedback()">Dai un parere</button></p>
       <p class="small muted">Squadre, giocatori, sponsor e personaggi famosi sono parodie con nomi storpiati.</p>

@@ -120,10 +120,10 @@ const NATIONS = {
 
 // Nazionalità delle star reali (con i nomi del gioco)
 const STAR_NAT = {
-  'Kristaps Porcinis': 'LVA', 'Josh Giddy': 'AUS', 'Nikola Vuvuzelic': 'MNE', 'Nikola Jokerić': 'SRB', 'Jamal Muraglia': 'CAN',
-  'Alperen Shotgun': 'TUR', 'Pascal Ciakam': 'CMR', 'Luka Dincic': 'SVN', 'Giannis Antetokounmpasta': 'GRC', 'Rudy Gobber': 'FRA',
-  'Karl-Anthony Towels': 'DOM', 'OG Anonimo': 'GBR', 'Shai Gilgeous-Alessandro': 'CAN', 'Franz Vagone': 'DEU', 'Joel Embidone': 'CMR',
-  'Deni Invidija': 'ISR', 'Domantas Sabbionis': 'LTU', 'Victor Wembanyammamia': 'FRA', 'Lauri Mercatonen': 'FIN', 'Alex Sarto': 'FRA',
+  'Krisztof Pomodoris': 'LVA', 'Jett Girandola': 'AUS', 'Nemanja Vulcanovic': 'MNE', 'Nenad Jogurtić': 'SRB', 'Jerome Mortadella': 'CAN',
+  'Alparslan Shangai': 'TUR', 'Prosper Sciampagna': 'CMR', 'Lovro Dondolić': 'SVN', 'Giorgos Antipastopoulos': 'GRC', 'Remy Gobelin': 'FRA',
+  'Kurt-Antoine Tortellini': 'DOM', 'Obi Anonimo': 'GBR', 'Shay Gelato-Alessandrini': 'CAN', 'Fritz Wagonner': 'DEU', 'Jules Embuto': 'CMR',
+  'Dov Avocado': 'ISR', 'Dovydas Saponis': 'LTU', 'Valentin Wembanana': 'FRA', 'Lasse Marmellatanen': 'FIN', 'Axel Sardina': 'FRA',
   'Dyson Daniels': 'AUS',
   // personaggi famosi
   'Eros Ramazzotto': 'ITA', 'Gianni Morandini': 'ITA', 'Ed Sheerin': 'GBR', 'Harry Stiles': 'GBR',

@@ -1,6 +1,6 @@
 # 🏀 Hoop Agent
 
-Gioco manageriale: sei un **procuratore sportivo** in una NBA parodia. Squadre, star, sponsor e personaggi famosi hanno nomi storpiati (LeBonno James, Los Angeles Fakers, Naik…); gli altri giocatori sono inventati.
+Gioco manageriale: sei un **procuratore sportivo** in una NBA parodia. Squadre, star, sponsor e personaggi famosi hanno nomi storpiati (LeRoy Jambalaya, Los Angeles Fakers, Naik…); gli altri giocatori sono inventati.
 
 ## Novità
 - **Tutorial** con Coach Gigi alla prima partita (rivedibile col pulsante ?).
