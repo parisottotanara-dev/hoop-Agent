@@ -1066,7 +1066,9 @@ body::before { background: var(--viola) !important; }
 /* testi appoggiati direttamente sul fondo verde */
 main > p, main > .small, main > .muted, main > h2, main > div > p.small, main > div > h2, main > div > p.muted { color: #fff !important; }
 main > h2:not(.pg), main > div > h2 { font-family: var(--disp); font-weight: 800; font-style: italic; font-size: 24px; text-transform: none; letter-spacing: 0; text-shadow: 2px 2px 0 var(--ink); }
-main .gold { color: #ffe08a !important; }
+main .gold { color: #7a5a00 !important; }
+/* oro chiaro solo per le scritte appoggiate sul fondo verde, oro scuro sulle caselle crema */
+main > p .gold, main > .small .gold, main > .muted .gold, main > div > p.small .gold, main > div > p.muted .gold { color: #ffe08a !important; }
 /* barra in alto */
 header.top { background: var(--viola) !important; border-bottom: 5px solid var(--acqua) !important; }
 .brand, .brand span { font-family: var(--disp); font-weight: 800; font-style: italic; font-size: 24px !important; color: #fff !important; }
