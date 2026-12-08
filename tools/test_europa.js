@@ -42,6 +42,7 @@ const DEV = process.argv[2] || 'iPhone SE';
     UI.showWeek = f => f && f(); UI.showDraft = f => f && f(); UI.autoPo = true;
     let shown = false; const real = UI.showCup.bind(UI);
     UI.showCup = f => { shown = true; real(f); document.getElementById('cup-go').click(); };
+    UI.openCup = f => UI.showCup(f); // la Final Four da guardare la prova tools/test_finalfour.js
     // un cliente in un club di Coppa, così la serata si vede di sicuro
     let g = 0;
     while (S.phase === 'fa' && g++ < 10) { for (const e of [...S.inbox]) resolveEvent(e.id, 0); S.inbox = []; advance(); }

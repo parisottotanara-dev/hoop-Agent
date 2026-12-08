@@ -385,8 +385,10 @@ function euFreeAgents(n) {
 /* ================================================================== */
 function phaseLabel() {
   return { fa: `Free Agency · sett. ${S.week}/${FA_WEEKS}`, reg: `Stagione regolare · sett. ${S.week}/${REG_WEEKS}`,
-    po: 'Playoff', draft: 'Draft' }[S.phase];
+    po: lgOpen() ? 'Playoff' : 'Fine stagione', draft: lgOpen() ? 'Draft' : 'Estate' }[S.phase];
 }
+// finché la lega americana è chiusa playoff e Draft non si vedono: si parla di fine stagione ed estate
+const phaseShort = () => ({ fa: 'Mercato', reg: 'Stagione', po: lgOpen() ? 'Playoff' : 'Fine stagione', draft: lgOpen() ? 'Draft' : 'Estate' }[S.phase]);
 function addNews(text, cls = '') {
   S.news.unshift({ when: `${seasonLabel()} · ${phaseLabel()}`, text, cls });
   if (S.news.length > 80) S.news.length = 80;
@@ -2507,12 +2509,16 @@ function euSeasonEnd() {
   }
   if (!cupOn()) { S.euHist = [...(S.euHist || []), { season: seasonLabel(), ...champs }].slice(-30); return false; }
   // Final Four: le prime quattro della Coppa, semifinali e finale in una sera
-  const four = cupStandings().slice(0, 4), str = S.teams.map(t => teamStrength(t.id));
+  // le partite si giocano qui, con il tabellino, e si possono rivedere in diretta (UI.openCup)
+  const four = cupStandings().slice(0, 4);
   const host = S.teams[pick(four)];
-  const play = (a, b) => { const g = euGame(a, b, str); return { a, b, sa: g.sa, sb: g.sb, w: g.win ? a : b }; };
+  const play = (a, b) => { const G = euMatch(a, b); return { a, b, sa: G.hs, sb: G.as, w: G.hs > G.as ? a : b, G }; };
   const s1 = play(four[0], four[3]), s2 = play(four[1], four[2]), fin = play(s1.w, s2.w);
-  const champ = fin.w, top = rosterOf(champ).sort((x, y) => y.ovr - x.ovr);
-  const mvp = top.find(p => isClient(p) && p.ovr >= top[0].ovr - 4) || top[0];
+  const champ = fin.w;
+  // il migliore della serata: chi ha fatto di più nella finale e in semifinale, nella squadra campione
+  const tot = {};
+  for (const g of [s1, s2, fin]) for (const sd of ['h', 'a']) if (g.G[sd] === champ) for (const l of g.G.box[sd]) tot[l.pid] = (tot[l.pid] || 0) + l.pts + l.reb * 0.5 + l.ast * 0.7 + (g === fin ? 6 : 0);
+  const mvpId = Object.keys(tot).sort((x, y) => tot[y] - tot[x])[0], mvp = mvpId != null ? P(+mvpId) : rosterOf(champ).sort((x, y) => y.ovr - x.ovr)[0];
   S.cup.ff = { host: host.city, semis: [s1, s2], fin, mvp: mvp ? mvp.id : null, mvpName: mvp ? mvp.name : '' };
   S.cup.champ = champ;
   S.euHist = [...(S.euHist || []), { season: seasonLabel(), ...champs, cup: champ }].slice(-30);
@@ -2773,7 +2779,7 @@ function recRetire(p) {
 function weekLoader() {
   if (UI.autoPo || typeof document === 'undefined') return false;
   const b = document.getElementById('t-adv'); if (!b) return false;
-  const lbl = S.phase === 'fa' ? 'Mercato' : S.phase === 'po' ? 'Playoff' : S.phase === 'draft' ? 'Draft' : 'Settimana ' + S.week;
+  const lbl = S.phase === 'reg' ? 'Settimana ' + S.week : phaseShort();
   b.classList.add('wk-loading'); b.disabled = true;
   b.innerHTML = `<span class="wk-ball"></span><span>${lbl}</span>`;
   return true;
@@ -2787,7 +2793,8 @@ function advance() {
     return;
   }
   // i playoff si giocano nella loro schermata; si va avanti solo a campione deciso
-  if (S.phase === 'po' && !UI.autoPo && !(S.po && S.po.season === seasonLabel() && S.po.champ != null)) return UI.openPlayoffs();
+  // (finché la lega americana è chiusa si giocano da soli, senza schermata)
+  if (S.phase === 'po' && lgOpen() && !UI.autoPo && !(S.po && S.po.season === seasonLabel() && S.po.champ != null)) return UI.openPlayoffs();
   S.turn++;
   UI.advancing = true; UI.goalQueue = [];
   expireOffers();
@@ -2834,7 +2841,7 @@ function advance() {
     aiTradeWeek();
     if (S.week === TRADE_DEADLINE) addNews('⏰ Chiude il mercato degli scambi: fino all\'estate le rose restano queste.');
     if (chance(0.25)) randomLeagueNews();
-    if (S.week >= REG_WEEKS) { tradeWeek(true); recSeason(); checkPromises(); cupNight = euSeasonEnd(); S.phase = 'po'; S.week = 1; poInit(); addNews('🏆 Stagione regolare finita: si va ai playoff! Le prime sei di ogni conference sono dentro, dalla settima alla decima passano dal play-in.', 'gold'); }
+    if (S.week >= REG_WEEKS) { tradeWeek(true); recSeason(); checkPromises(); cupNight = euSeasonEnd(); S.phase = 'po'; S.week = 1; poInit(); addNews(lgOpen() ? '🏆 Stagione regolare finita: si va ai playoff! Le prime sei di ogni conference sono dentro, dalla settima alla decima passano dal play-in.' : '🏆 Stagione finita: i campionati europei hanno i loro campioni.', 'gold'); }
     else S.week++;
   } else if (S.phase === 'po') {
     if (!S.po || S.po.season !== seasonLabel() || S.po.champ == null) poSimAll();
@@ -2886,8 +2893,9 @@ function advance() {
     } else if (UI.pendingToast) toast(...UI.pendingToast);
     UI.pendingToast = null;
   };
-  const next = cupNight ? () => UI.showCup(after) : after;
-  if (draftNight && S.lastDraft) UI.showDraft(after);
+  const next = cupNight ? () => S.watchCup === false ? UI.showCup(after) : UI.openCup(after) : after;
+  // la serata del Draft si vede solo con la lega americana aperta
+  if (draftNight && S.lastDraft && lgOpen()) UI.showDraft(after);
   else if (played && S.showGames !== false) UI.showWeek(next); else if (weekLoader()) { UI.wkNext = () => { UI.wkNext = null; clearTimeout(UI.wkT); UI.render(); next(); }; UI.wkT = setTimeout(UI.wkNext, 700); } else next();
 }
 
@@ -3010,14 +3018,14 @@ function poFeatured() {
 }
 
 // tabellino di una squadra: i punti della squadra divisi tra chi gioca
-function teamBox(tid, score, ot) {
+function teamBox(tid, score, ot, len = 48) {
   const dc = depthChart(tid);
   const lines = rosterOf(tid).filter(p => !p.injury && dc.get(p.id) && dc.get(p.id).min).sort(rotCmp).map(p => {
     const e = dc.get(p.id), st = e.slot === 'start';
     // ai playoff i titolari giocano di più e la panchina si accorcia
-    let min = e.min * (st ? 1.12 : e.slot === 'bench' ? 0.95 : 0.5) * (1 + gauss() * 0.08) + (st ? ot * randi(3, 5) : ot);
-    min = clamp(Math.round(min), 0, 48 + ot * 5);
-    const q = Math.max(1, p.ovr - 40), f = min / 36;
+    let min = e.min * len / 48 * (st ? 1.12 : e.slot === 'bench' ? 0.95 : 0.5) * (1 + gauss() * 0.08) + (st ? ot * randi(3, 5) : ot);
+    min = clamp(Math.round(min), 0, len + ot * 5);
+    const q = Math.max(1, p.ovr - 40), f = min * 48 / len / 36;
     let form = Math.max(0.25, 1 + gauss() * 0.24); // anche nella serata peggiore i punti non vanno sotto zero
     if (st && chance(0.035)) form *= rand(1.35, 1.8); // serata storica
     const rebK = { PG: .07, SG: .09, SF: .13, PF: .2, C: .24 }[p.pos], astK = { PG: .2, SG: .11, SF: .09, PF: .06, C: .05 }[p.pos];
@@ -3046,6 +3054,18 @@ function simMatch(h, a) {
   const base = randi(94, 112) + ot * randi(8, 13);
   const hs = hw ? base + diff : base, as = hw ? base : base + diff;
   return { h, a, hs, as, ot, box: { h: teamBox(h, hs, ot), a: teamBox(a, as, ot) } };
+}
+// una partita della Final Four europea: campo neutro, quarti da 10 minuti, punteggi europei
+function euMatch(h, a) {
+  const hw = chance(winProb(teamStrength(h), teamStrength(a))), close = chance(0.35);
+  let diff = close ? randi(1, 6) : randi(4, 18);
+  const ot = close && chance(0.15) ? 1 : 0;
+  if (ot) diff = randi(1, 7);
+  const base = randi(70, 84) + ot * randi(6, 10);
+  const hs = hw ? base + diff : base, as = hw ? base : base + diff;
+  const G = { h, a, hs, as, ot, per: 600, box: { h: teamBox(h, hs, ot, 40), a: teamBox(a, as, ot, 40) } };
+  for (const sd of ['h', 'a']) for (const l of G.box[sd]) l.grade = gameGrade(l.pts, l.reb, l.ast, sd === 'h' ? hs > as : as > hs);
+  return G;
 }
 // record nei playoff: di sempre, dal 2026, e il massimo in carriera per i tuoi clienti
 function poRecGame(p, team, l) {
@@ -3174,7 +3194,7 @@ function poSimAll() { if (!S.po || S.po.season !== seasonLabel()) poInit(); whil
 function poFinish() {
   const po = S.po, champ = po.champ;
   const fin = poRound(5)[0];
-  addNews(`🏆 <b>Finali</b>: i ${esc(teamName(S.teams[champ]))} battono i ${esc(teamName(S.teams[poLoser(fin)]))} ${Math.max(fin.wa, fin.wb)}-${Math.min(fin.wa, fin.wb)}! Campioni ${seasonLabel()}.`, 'gold');
+  if (lgOpen()) addNews(`🏆 <b>Finali</b>: i ${esc(teamName(S.teams[champ]))} battono i ${esc(teamName(S.teams[poLoser(fin)]))} ${Math.max(fin.wa, fin.wb)}-${Math.min(fin.wa, fin.wb)}! Campioni ${seasonLabel()}.`, 'gold');
   const playoffTeams = new Set(po.series.filter(s => s.round >= 2).flatMap(s => [s.a, s.b]));
   if (clients().some(p => p.team === champ)) {
     const a = ag(); if (!a.titles.includes(S.season)) a.titles.push(S.season);
@@ -3225,7 +3245,7 @@ function splitPts(pts, pos) {
   return [...Array(t3).fill(3), ...Array(t2).fill(2), ...Array(ft).fill(1)];
 }
 function playByPlay(G) {
-  const end = 4 * PER + G.ot * OTL, ev = [];
+  const PL = G.per || PER, end = 4 * PL + G.ot * OTL, ev = [];
   const sides = { h: [], a: [] };
   // i supplementari partono dal pareggio: i punti di ogni supplementare sono esatti
   const ties = [];
@@ -3246,10 +3266,10 @@ function playByPlay(G) {
       return out;
     };
     for (let k = G.ot; k >= 1; k--) {
-      const from = 4 * PER + (k - 1) * OTL;
+      const from = 4 * PL + (k - 1) * OTL;
       for (const b of take(segs[k])) ev.push({ ...b, t: from + Math.random() * (OTL - 2) });
     }
-    for (const b of pool) ev.push({ ...b, t: Math.random() * (4 * PER - 2) });
+    for (const b of pool) ev.push({ ...b, t: Math.random() * (4 * PL - 2) });
     sides[side] = G.box[side];
   }
   ev.sort((x, y) => x.t - y.t);
@@ -3307,7 +3327,7 @@ function runDraft() {
     }
   }
   const first = pros[0];
-  if (first) addNews(`🎓 Draft ${S.season + 1}: prima scelta assoluta <b>${esc(first.name)}</b> ai ${esc(teamName(teamOf(first)))}.`, 'gold');
+  if (first && lgOpen()) addNews(`🎓 Draft ${S.season + 1}: prima scelta assoluta <b>${esc(first.name)}</b> ai ${esc(teamName(teamOf(first)))}.`, 'gold');
   for (const p of mine) addNews(`🎓 Il tuo cliente <b>${esc(p.name)}</b> scelto con la #${p.draftPick} dai ${esc(teamName(teamOf(p)))} (${fmtM(p.salary)} × ${p.years}).`, 'good');
   if (mine.some(p => p.draftPick <= 5)) checkGoal('top5', true);
   if (mine.length) chalUpdate('draft', Math.min(...mine.map(p => p.draftPick)), 'set');
@@ -3801,7 +3821,7 @@ const UI = {
     if (!S) { app.innerHTML = this.startScreen(); return; }
     const inbox = S.inbox.length;
     const nOffers = S.offers.length;
-    const advLabel = { fa: 'Avanza settimana ▶', reg: 'Gioca settimana ▶', po: S.po && S.po.champ != null && S.po.season === seasonLabel() ? 'Chiudi la stagione ▶' : 'Vai ai playoff ▶', draft: 'Vai al Draft ▶' }[S.phase];
+    const advLabel = { fa: 'Avanza settimana ▶', reg: 'Gioca settimana ▶', po: !lgOpen() || S.po && S.po.champ != null && S.po.season === seasonLabel() ? 'Chiudi la stagione ▶' : 'Vai ai playoff ▶', draft: lgOpen() ? 'Vai al Draft ▶' : 'Vai all\'estate ▶' }[S.phase];
     app.innerHTML = deEmo(`
       <header class="top">
         <div class="top-row">
@@ -3833,6 +3853,7 @@ const UI = {
       <div class="actions"><button class="btn" onclick="UI.closeModal()">Chiudi</button></div>`);
   },
   go(t) { hideToast(); this.tab = t; this.sub[t] = null; this.render(); window.scrollTo(0, 0); },
+  setCup(on) { S.watchCup = on; save(); toast(on ? 'A fine stagione guarderai la Final Four partita per partita.' : 'Della Final Four vedrai solo il riepilogo.', 'info', on ? 'Final Four accesa' : 'Final Four spenta'); },
   setGames(on) { S.showGames = on; save(); toast(on ? 'Dopo ogni settimana vedrai i risultati delle partite.' : 'I risultati delle partite non verranno più mostrati.', 'info', on ? 'Risultati accesi' : 'Risultati spenti'); },
   focusEvents(blocked) {
     this.closeModal();
@@ -3927,7 +3948,7 @@ const UI = {
       ${this.unlCard()}
       ${this.nextMove()}
       <div id="t-ev">
-      ${poOn() ? this.poHomeCard() : ''}
+      ${poOn() && lgOpen() ? this.poHomeCard() : ''}
       <section class="box"><div class="box-h"><h2>Questa settimana</h2>${S.inbox.length ? `<span class="pill warn">${S.inbox.length} da decidere</span>` : ''}</div>
       ${(S.spRes || []).length ? `<div class="evs">${this.spCards()}</div>` : ''}
       ${S.inbox.length ? `<div class="evs">${S.inbox.map(e => this.eventCard(e)).join('')}</div>`
@@ -3994,6 +4015,10 @@ const UI = {
         <label class="switch-row" for="set-games">
           <span><b>Risultati delle partite</b><small>Dopo ogni settimana mostra le partite dei tuoi giocatori, con statistiche e voto.</small></span>
           <input type="checkbox" id="set-games" class="switch" ${S.showGames !== false ? 'checked' : ''} onchange="UI.setGames(this.checked)">
+        </label>
+        <label class="switch-row" for="set-cup">
+          <span><b>Final Four da guardare</b><small>A fine stagione segui semifinali e finale della ${EU_CUP} in diretta. Spenta, vedi solo com'è andata.</small></span>
+          <input type="checkbox" id="set-cup" class="switch" ${S.watchCup !== false ? 'checked' : ''} onchange="UI.setCup(this.checked)">
         </label>
       </div>
       <div class="card savebox"><b>Il tuo salvataggio</b>
@@ -4096,7 +4121,7 @@ const UI = {
   unlSeen() { S.unlNew = []; save(); this.render(); },
   // la prossima mossa sensata, per chi non sa da dove cominciare
   nextMove() {
-    const cl = clients(), adv = { fa: 'Avanza settimana', reg: 'Gioca settimana', po: 'Vai ai playoff', draft: 'Vai al Draft' }[S.phase];
+    const cl = clients(), adv = { fa: 'Avanza settimana', reg: 'Gioca settimana', po: lgOpen() ? 'Vai ai playoff' : 'Chiudi la stagione', draft: lgOpen() ? 'Vai al Draft' : 'Vai all\'estate' }[S.phase];
     const offer = S.offers[0] && P(S.offers[0].pid), unhappy = cl.find(p => p.tradeReq);
     const all = Object.values(S.players).filter(p => !p.retired && !isClient(p));
     const star = S.euStar && wantsYou(P(S.euStar.pid)) ? P(S.euStar.pid) : all.find(p => wantsYou(p) && p.school) || null;
@@ -4900,7 +4925,7 @@ const UI = {
     const myE = clients().map(teamOf).find(t => t && isEuT(t)), myEPos = myE ? euRank(myE.id) : 0;
     const euBox = { ic: 'globe', t: 'Europa', s: 'Cinque campionati e la Coppa', c: '#2a6fdb', n: myEPos ? myEPos + 'ª' : null, on: "UI.open('league','eu')" };
     return `
-      ${S.po ? `<div class="po-banner ${poOn() ? 'live' : ''}">${ic('trophy')}<div><b>${poOn() ? (S.po.champ != null ? 'Playoff finiti: ' + esc(teamName(S.teams[S.po.champ])) + ' campioni' : 'Playoff in corso: ' + PO_ROUNDS[S.po.round].toLowerCase()) : 'Playoff ' + esc(S.po.season)}</b>
+      ${S.po && lgOpen() ? `<div class="po-banner ${poOn() ? 'live' : ''}">${ic('trophy')}<div><b>${poOn() ? (S.po.champ != null ? 'Playoff finiti: ' + esc(teamName(S.teams[S.po.champ])) + ' campioni' : 'Playoff in corso: ' + PO_ROUNDS[S.po.round].toLowerCase()) : 'Playoff ' + esc(S.po.season)}</b>
         <small>${!poOn() && S.po.champ != null ? 'Campioni: ' + esc(teamName(S.teams[S.po.champ])) : 'Tabellone, risultati e partite in diretta'}</small></div><button class="btn sm primary" onclick="UI.openPlayoffs()">Tabellone</button></div>` : ''}
       ${!v ? `<h2 class="pg">Lega</h2><p class="pg-sub">${seasonLabel()} · ${phaseLabel()}</p>${this.caselle([
         ...(lgOpen() ? [] : [euBox]),
@@ -4924,7 +4949,7 @@ const UI = {
       const st = cupStandings(), ff = cupOn() && S.cup.ff;
       body = st.length ? `<div class="tbl-wrap"><table><tr><th>#</th><th>Squadra</th><th>Paese</th><th class="num">V</th><th class="num">P</th></tr>
           ${st.map((id, i) => `<tr class="${myTeams.has(id) ? 'mine' : ''}${i === 4 ? ' cutline' : ''}"><td>${i + 1}</td><td>${tl(id)}${S.cup.champ === id ? ' ' + ic('trophy', 'in') : ''}</td><td>${nat(S.teams[id].lg)}</td><td class="num">${S.cup.rec[id][0]}</td><td class="num">${S.cup.rec[id][1]}</td></tr>`).join('')}</table></div>
-        ${ff ? `<p>Final Four di ${esc(ff.host)}: campione il <b class="gold">${esc(S.teams[S.cup.champ].name)}</b>.</p>` : ''}
+        ${ff ? `<p>Final Four di ${esc(ff.host)}: campione il <b class="gold">${esc(S.teams[S.cup.champ].name)}</b>.</p>${ff.fin.G && [...ff.semis, ff.fin].every(g => UI.cupOk(g.G)) ? `<button class="btn sm" id="cup-again" onclick="UI.openCup(null, true)">${ic('play')} Rivedi la Final Four</button>` : ''}` : ''}
         <p class="small muted">Le 16 squadre più forti d'Europa: le prime tre di ogni campionato e la migliore delle altre. Le prime quattro vanno alla Final Four, una sera sola con semifinali e finale, quando nella lega americana partono i playoff.</p>`
         : `<p class="muted">La ${EU_CUP} parte con la stagione: per ora è tempo di mercato.</p>${last && last.cup != null ? `<p>Campione in carica: <b class="gold">${esc(S.teams[last.cup].name)}</b>.</p>` : ''}`;
     } else if (tab === 'HIST') {
@@ -5173,7 +5198,7 @@ Object.assign(UI, {
   poMine(G) {
     const out = [];
     for (const side of ['h', 'a']) for (const l of G.box[side]) {
-      const p = S.players[l.pid]; if (!isClient(p)) continue;
+      const p = S.players[l.pid]; if (!p || !isClient(p)) continue;
       out.push(`<div class="po-me tap" onclick="UI.player(${p.id})" role="button">${avatarSVG(p, 30)}<span><b>${esc(p.name)}</b><small>${l.min}' · ${l.pts} pt · ${l.reb} rb · ${l.ast} as</small></span><span class="grade ${gradeClass(l.grade)}">${l.grade}</span></div>`);
     }
     return out.join('');
@@ -5272,7 +5297,74 @@ Object.assign(UI, {
     save();
     G.mine = true;
     this.poLast = { po, title: 'Risultati di oggi', games: [G, ...others.map(o => (o.mine = [o.h, o.a].some(id => myTeamIds().has(id)), o))] };
-    const pbp = playByPlay(G);
+    this.liveView(G, { title: PO_ROUNDS[round], pre, badge: g7 ? '<span class="po-g7 big">Gara 7</span>' : '',
+      top: () => G.result ? `<div class="po-sres">${ic('trophy')} <b>${esc(G.result)}</b></div>` : `<div class="po-sres small">${this.poStatus(po.series[sid])}</div>`,
+      btn: '<button class="btn primary big" onclick="UI.poDraw()">Torna al tabellone</button>' });
+  },
+  /* ---------- Final Four europea: semifinali e finale da guardare ---------- */
+  openCup(after, review) {
+    const F = S.cup && S.cup.ff;
+    if (!F || !F.fin.G) return this.showCup(after);
+    const key = S.season + F.host;
+    if (review || this.cupKey !== key) { this.cupKey = key; this.cupSeen = review ? 3 : 0; }
+    this.cupAfter = after || null; this.cupReview = !!review;
+    let box = document.getElementById('poview');
+    if (!box) { box = document.createElement('div'); box.id = 'poview'; document.body.appendChild(box); }
+    box.hidden = false; document.body.classList.add('po-open');
+    hideToast();
+    this.cupDraw();
+  },
+  cupGames() { const F = S.cup.ff; return [[F.semis[0], 'Prima semifinale'], [F.semis[1], 'Seconda semifinale'], [F.fin, 'Finale']]; },
+  cupDraw() {
+    const F = S.cup.ff, box = document.getElementById('poview'); if (!box) return;
+    clearInterval(this.poTimer); this.poTimer = null;
+    const seen = this.cupSeen, my = myTeamIds();
+    const card = ([g, lbl], i) => {
+      const mine = my.has(g.a) || my.has(g.b), done = i < seen, next = i === seen;
+      const sc = done ? `<b>${g.sa}</b><span class="muted">-</span><b>${g.sb}</b>` : '<span class="muted">contro</span>';
+      return `<div class="po-game cup-game ${mine ? 'mine' : ''} ${i === 2 ? 'g7' : ''}">
+        <div class="po-gl">${teamChip(g.a)}${sc}${teamChip(g.b)}</div>
+        <div class="po-gm">${i === 2 ? `<span class="po-g7">Finale</span> ` : lbl + ' · '}${esc(S.teams[g.a].name)} contro ${esc(S.teams[g.b].name)}${done ? ` · vince il <b>${esc(S.teams[g.w].name)}</b>` : ''}</div>
+        ${done ? (this.cupReview && this.cupOk(g.G) ? `<button class="btn sm" onclick="UI.cupWatch(${i})">${ic('play')} Rivedi</button>` : '') + this.poMine(g.G)
+          : next ? `<div class="po-acts2"><button class="btn sm primary" id="cup-w${i}" onclick="UI.cupWatch(${i})">${ic('play')} Guarda in diretta</button><button class="btn sm" onclick="UI.cupSeen++;UI.cupDraw()">Solo il risultato</button></div>`
+          : '<small class="muted">Si gioca dopo le semifinali.</small>'}</div>`;
+    };
+    // in finale ci vanno le vincenti: finché le semifinali non sono finite non si sa chi gioca
+    const games = this.cupGames().map((x, i) => i === 2 && seen < 2 ? `<div class="po-game g7"><div class="po-gm"><span class="po-g7">Finale</span> tra le vincenti delle semifinali</div></div>` : card(x, i)).join('');
+    const end = seen >= 3;
+    box.innerHTML = deEmo(`<div class="po-panel" role="dialog" aria-label="Final Four">
+      <div class="po-head"><div><div class="po-title">Final Four</div><small>${EU_CUP} · ${esc(F.host)}</small></div>
+        ${this.cupReview ? `<button class="btn help" onclick="UI.cupEnd()" aria-label="Chiudi">${ic('x')}</button>` : ''}</div>
+      <p class="small cup-intro">Le quattro migliori d'Europa, una sera sola: semifinali e finale. ${seen ? '' : 'Guarda le partite in diretta o vai dritto al risultato.'}</p>
+      <div class="po-today">${games}</div>
+      <div class="po-acts">${end ? `<button class="btn primary big" id="cup-end" onclick="UI.cupEnd()">${this.cupReview ? 'Chiudi' : 'Il campione ▶'}</button>`
+        : `<button class="btn sm po-skip" id="cup-skip" onclick="UI.cupEnd()">Salta al campione</button>`}</div>
+      <p class="small muted po-legend"><i class="po-dot"></i> squadre con tuoi clienti · Se non vuoi guardarla, puoi spegnere la Final Four nelle Impostazioni.</p></div>`);
+    box.scrollTop = 0;
+  },
+  // si può rivedere solo se tutti i giocatori ci sono ancora (chi si ritira d'estate sparisce)
+  cupOk(G) { return !!G && ['h', 'a'].every(sd => G.box[sd].every(l => S.players[l.pid])); },
+  cupWatch(i) {
+    const [g, lbl] = this.cupGames()[i], G = g.G;
+    if (!this.cupOk(G)) return;
+    const top = () => {
+      if (i === 2) return `<div class="po-sres">${ic('trophy')} <b>${esc(S.teams[g.w].name)} campione d'Europa!</b></div>`;
+      return `<div class="po-sres small">Il ${esc(S.teams[g.w].name)} va in finale.</div>`;
+    };
+    if (!this.cupReview && i === this.cupSeen) this.cupSeen++;
+    this.liveView(G, { title: i === 2 ? 'Finale' : lbl, pre: `${EU_CUP} · Final Four di ${esc(S.cup.ff.host)}`, badge: i === 2 ? '<span class="po-g7 big">Finale</span>' : '',
+      top, btn: `<button class="btn primary big" onclick="UI.cupDraw()">Torna alla Final Four</button>` });
+  },
+  cupEnd() {
+    const after = this.cupAfter, review = this.cupReview;
+    this.cupAfter = null; this.cupSeen = 3;
+    this.poClose();
+    if (review) return;
+    this.showCup(after);
+  },
+  // una partita in diretta: telecronaca, punteggio, cronometro, i tuoi clienti (playoff e Final Four)
+  liveView(G, o) {
+    const pbp = playByPlay(G), PL = G.per || PER;
     const my = new Set(clients().map(p => p.id));
     const inBox = [...G.box.h, ...G.box.a];
     let follow = inBox.filter(l => my.has(l.pid)).map(l => l.pid);
@@ -5281,16 +5373,16 @@ Object.assign(UI, {
     for (const l of inBox) L.st[l.pid] = { pts: 0, reb: 0, ast: 0 };
     const nm = pid => { const p = S.players[pid]; return `<b class="tap ${my.has(pid) ? 'me' : ''}" onclick="UI.player(${pid})">${esc(p.name)}</b>`; };
     const clockTxt = t => {
-      const reg = 4 * PER, per = t < reg ? Math.min(3, Math.floor(t / PER)) : Math.floor((t - reg) / OTL);
-      const len = t < reg ? PER : OTL, into = t < reg ? t - per * PER : t - reg - per * OTL, left = Math.max(0, Math.ceil(len - into));
+      const reg = 4 * PL, per = t < reg ? Math.min(3, Math.floor(t / PL)) : Math.floor((t - reg) / OTL);
+      const len = t < reg ? PL : OTL, into = t < reg ? t - per * PL : t - reg - per * OTL, left = Math.max(0, Math.ceil(len - into));
       return [t < reg ? `${per + 1}° quarto` : per ? `${per + 1}° suppl.` : 'Supplementare', `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`];
     };
-    const perEnds = []; for (let k = 1; k <= 4 + G.ot; k++) perEnds.push(k <= 4 ? k * PER : 4 * PER + (k - 4) * OTL);
+    const perEnds = []; for (let k = 1; k <= 4 + G.ot; k++) perEnds.push(k <= 4 ? k * PL : 4 * PL + (k - 4) * OTL);
     let pe = 0;
-    const box = document.getElementById('poview');
+    const box = o.box || document.getElementById('poview');
     const hT = S.teams[G.h], aT = S.teams[G.a];
     box.innerHTML = deEmo(`<div class="po-panel po-livep" role="dialog" aria-label="Partita in diretta">
-      <div class="po-head"><div><div class="po-title">${PO_ROUNDS[round]}</div><small>${pre}</small></div>${g7 ? '<span class="po-g7 big">Gara 7</span>' : ''}</div>
+      <div class="po-head"><div><div class="po-title">${o.title}</div><small>${o.pre}</small></div>${o.badge || ''}</div>
       <div class="po-board">
         <div class="po-tm">${teamChip(G.h, true)}<small>${esc(hT.name)}</small></div>
         <div class="po-sc"><b id="pl-hs">0</b><span>-</span><b id="pl-as">0</b><small id="pl-clk"></small></div>
@@ -5348,14 +5440,13 @@ Object.assign(UI, {
       paint();
       $('pl-ctl').hidden = true;
       const top = sd => [...G.box[sd]].sort((x, y) => y.pts - x.pts)[0];
-      const s2 = po.series[sid];
       $('pl-final').innerHTML = deEmo(`<div class="po-endc">
-        ${G.result ? `<div class="po-sres">${ic('trophy')} <b>${esc(G.result)}</b></div>` : `<div class="po-sres small">${this.poStatus(s2)}</div>`}
+        ${o.top()}
         ${this.poNotes(G)}
         <div class="po-ch">Migliori in campo</div>
         ${['h', 'a'].map(sd => { const l = top(sd), p = S.players[l.pid]; return `<div class="po-top tap" onclick="UI.player(${p.id})" role="button">${teamChip(G[sd])} <b>${esc(p.name)}</b> <span class="muted">${l.pts} pt · ${l.reb} rb · ${l.ast} as</span></div>`; }).join('')}
         ${this.poMine(G) ? `<div class="po-ch">I tuoi clienti</div>${this.poMine(G)}` : ''}
-        <button class="btn primary big" onclick="UI.poDraw()">Torna al tabellone</button></div>`);
+        ${o.btn}</div>`);
       $('pl-final').scrollIntoView({ block: 'nearest', behavior: 'smooth' });
     };
     box.querySelectorAll('[data-sp]').forEach(b => b.onclick = () => { this.poSpeed = +b.dataset.sp; box.querySelectorAll('[data-sp]').forEach(x => x.classList.toggle('on', x === b)); });
