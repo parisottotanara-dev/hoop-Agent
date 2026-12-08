@@ -48,6 +48,7 @@ const EU_NAT = { ESP: 'ESP', ITA: 'ITA', FRA: 'FRA', TUR: 'TUR', GRC: 'GRC' };
 const EU_FOREIGN = ['SRB', 'SRB', 'LTU', 'SVN', 'DEU', 'GBR', 'ESP', 'ITA', 'FRA', 'GRC', 'TUR', 'NGA', 'SEN', 'CMR', 'BRA', 'ARG', 'AUS', 'USA', 'USA', 'USA'];
 const EU_LG_ADJ = { ESP: 1.5, TUR: 1, GRC: 0.5, FRA: -0.5, ITA: -1 };
 const EU_CEIL = 68; // chi vale di più non resta (o non va) in Europa: i club non se lo possono permettere
+const JUMP_MIN = 68; // sotto questo valore nessuna squadra della lega cerca un giocatore che sta in Europa
 const LG_FLOOR = 60; // sotto questo valore la lega americana non ti vuole: si gioca in Europa
 const EU_SLOTS = [69, 66, 63, 60, 58, 56, 54, 52, 50, 48, 46]; // in Europa si gioca un gradino sotto la lega
 const SPONSOR_CUT = 0.30; // percentuale dell'agente sugli sponsor (era 0.15: pesavano troppo poco, scelta dell'utente del 04/12/2026)
@@ -908,7 +909,7 @@ function preferredYears(p) {
   return p.age <= 24 ? randi(3, 5) : p.age <= 29 ? randi(2, 4) : p.age <= 32 ? randi(1, 3) : randi(1, 2);
 }
 // la lega americana guarda i giocatori europei solo se sono davvero forti, e i tuoi clienti solo quando ti conosce
-const lgWants = p => !p.euLoyal && (!isClient(p) || lgOpen()) && (inEu(p) ? p.ovr >= 66 && chance(clamp((p.ovr - 64) / 10, 0, 0.9)) : p.ovr >= LG_FLOOR);
+const lgWants = p => !p.euLoyal && (!isClient(p) || lgOpen()) && (inEu(p) ? p.ovr >= JUMP_MIN && chance(clamp((p.ovr - 66) / 12, 0, 0.8)) : p.ovr >= LG_FLOOR);
 function makeOffersFor(p, n, fromTeam = null, ext = fromTeam != null) {
   const existing = new Set(S.offers.filter(o => o.pid === p.id).map(o => o.teamId));
   const sz = rosterSizes(), free = t => sz[t.id] < (t.lg ? EU_ROSTER : 15) && !existing.has(t.id);
@@ -2264,11 +2265,15 @@ function svInterest(p, tid) {
   const room = affordable(tid) - pendingOffers(tid), val = marketValue(p, tid) * fsMarketMult(), eu = isEuT(S.teams[tid]);
   if (rosterOf(tid).length >= (eu ? EU_ROSTER : 15) || room < salMin(tid)) return 0.03;
   // la lega guarda gli europei solo se sono forti; in Europa un campione della lega costa troppo
-  if (!eu && inEu(p) && p.ovr < 66) return 0.03;
+  // dall'Europa alla lega americana il salto è difficile: lì non lo conoscono, lo vogliono solo se migliora davvero la squadra
+  const jump = !eu && inEu(p);
+  if (jump && p.ovr < JUMP_MIN) return 0.03;
   if (eu && p.ovr >= 80) return 0.03;
   if (!eu && !lgOpen()) return 0; // la lega americana ancora non ti conosce
   if (p.team === tid) return 0.03;
-  const c = 0.12 + teamRel(tid) / 100 * 0.45 + needOf(tid, p.pos).lvl * 0.12 + (room >= val ? 0.12 : room >= val * 0.7 ? 0.04 : -0.1) - (p.team != null ? 0.03 * (p.years || 1) : 0); // c'è da pagare la clausola
+  const gain = jump ? fitGain(tid, p) : 0, need = jump && gain < -2 ? 0 : needOf(tid, p.pos).lvl; // un europeo che farebbe la riserva della riserva non serve, bisogno o no
+  let c = 0.12 + teamRel(tid) / 100 * 0.45 + need * 0.12 + (room >= val ? 0.12 : room >= val * 0.7 ? 0.04 : -0.1) - (p.team != null ? 0.03 * (p.years || 1) : 0); // c'è da pagare la clausola
+  if (jump) c += -0.3 + clamp(gain, -10, 8) * 0.025 + (p.ovr - 72) * 0.02 - (p.team != null ? 0.06 * (p.years || 1) : 0); // e la clausola europea pesa di più
   return clamp(c, 0.03, 0.95);
 }
 const svLevel = c => c >= 0.6 ? 'alto' : c >= 0.32 ? 'medio' : 'basso';
@@ -2320,6 +2325,8 @@ function pushChance(p, tid, salary, years, lavish) {
   const val = marketValue(p, tid) * fsMarketMult(), room = affordable(tid) - pendingOffers(tid, r.oid);
   if (!(salary >= salMin(tid)) || salary > room + 0.001 || salary > salMax(tid) || rosterOf(tid).length >= (isEuT(S.teams[tid]) ? EU_ROSTER : 15)) return 0;
   const c = r.c / 100 * 0.6 + (1 - salary / val) * 1.1 + (lavish ? 0.2 : 0) + (years === preferredYears(p) ? 0.03 : 0);
+  // a un europeo la lega americana non apre la porta solo perché costa poco
+  if (!isEuT(S.teams[tid]) && inEu(p)) return clamp(c * 0.6 - 0.05, 0.02, 0.6);
   return clamp(c, 0.02, 0.92);
 }
 function pushOffer(pid, tid, salary, years, lavish) {
@@ -4576,10 +4583,12 @@ const UI = {
     const picked = [...pre].filter(tid => !inZone(S.teams[tid]));
     const pickedHtml = pre.size ? `<p class="small sv-sel">Scelte: ${[...pre].map(tid => `<b>${esc(teamName(S.teams[tid]))}</b>`).join(', ')}${picked.length ? ` <span class="muted">(${picked.length} in altri paesi)</span>` : ''}</p>` : '';
     const chips = `<div class="pv-chips sv-zones">${zones.map(([k, l]) => `<button class="${this.svZone === k ? 'on' : ''}" onclick="UI.svZone='${k}';UI.svModal(${pid})">${l}</button>`).join('')}</div>`;
+    const jumpTxt = this.svZone === 'L' && inEu(p) ? `<p class="small warn">Dall'Europa la lega americana è un altro mondo: i GM lo prendono solo se è più forte di chi hanno già in quel ruolo. Quando il suo contratto è scaduto è un po' più facile.</p>` : '';
     const late = S.phase === 'reg' ? `<p class="small warn">La stagione è iniziata: le squadre offrono un po' meno ogni settimana, e dopo la ${SV_REG_WEEKS}ª non cercano più nessuno.</p>` : '';
     const done = Object.entries(res);
     this.openModal(`<h3>${ic('search')} Cerca una squadra per ${esc(p.name)}</h3>
       <p class="small">Senti fino a ${SV_MAX} squadre alla volta: vedi quanto sono interessate e cosa ne pensa lui. Chi è molto interessato offre subito, chi lo è meno offre meno.${unl('asta') ? ' A chi è tiepido puoi <b>proporre tu</b> un contratto.' : ''}</p>${late}
+      ${jumpTxt}
       ${p.team != null ? `<p class="small warn">Ha ancora ${p.years} ann${p.years > 1 ? 'i' : 'o'} di contratto con i ${esc(S.teams[p.team].name)}: chi lo prende deve pagare la clausola, quindi qualcuno ci pensa due volte. Se se ne va, il rapporto con i ${esc(S.teams[p.team].name)} cala di ${mktHit(p)}.</p>` : ''}
       <div class="pref">${PREFS[prefOf(p)][0]} Per lui conta soprattutto <b>${PREFS[prefOf(p)][1]}</b>.</div>
       ${offers.length ? `<div class="actions"><button class="btn primary" onclick="UI.negotiation(${pid})">Vai alle offerte (${offers.length})</button></div>` : ''}
