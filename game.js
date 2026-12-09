@@ -3915,7 +3915,7 @@ const UI = {
     return `<div class="start">
       <div class="start-hero">${heroSVG(null)}</div>
       <h1>Hoop <span>Agent</span></h1>
-      <p>Un telefono, due clienti in Europa e trecentomila dollari. Il sogno è la lega americana.</p>
+      <p>Un telefono, due clienti in Europa e cinquantamila dollari. Il sogno è la lega americana.</p>
       ${UI.installHint()}
       <form onsubmit="event.preventDefault(); UI.start(this)">
         <label>Il tuo nome<input id="f-agent" name="agent" maxlength="30" placeholder="Es. Marco Rossi" required></label>
@@ -3926,7 +3926,7 @@ const UI = {
         <p>Firma i campioni che gli altri agenti non riescono nemmeno a incontrare, fai crescere la tua agenzia e prova a portare un tuo cliente oltre i record di Walt Ciambella e LeRoy Jambalaya.</p></div>
       ${has ? '<p class="small">C\'è una partita salvata: verrà sovrascritta.</p>' : ''}
       <p class="start-links"><button class="linkbtn" onclick="UI.importModal()">Hai un salvataggio? Caricalo</button> · <button class="linkbtn" onclick="openFeedback()">Dai un parere</button></p>
-      <p class="small muted">Squadre, giocatori, sponsor e personaggi famosi sono parodie con nomi storpiati.</p>
+      <p class="small muted">Squadre, giocatori, sponsor e personaggi famosi sono parodie con nomi storpiati. <a href="privacy.html">Privacy</a></p>
     </div>`;
   },
   // Invito a installare l'app: solo nel browser del telefono, non quando è già installata

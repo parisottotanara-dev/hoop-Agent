@@ -18,6 +18,7 @@ Claude Code legge questo file da solo all'inizio di ogni sessione su questo prog
 - **Progetto:** GitHub `parisottotanara-dev/hoop-Agent`, pubblico. Prima si chiamava `Agente-nba`.
 - **Sito:** https://parisottotanara-dev.github.io/hoop-Agent/ (GitHub Pages).
 - **Ramo:** il sito viene pubblicato dal ramo `claude/nba-agent-game-6bdwpp`, l'unico e quello predefinito. Ogni push su quel ramo va online da solo in circa un minuto. Lavora e fai push su quel ramo.
+- **Nome del sito:** l'utente ha comprato **hoopagent.it** su Register.it (09/12/2026). Titolo, descrizione, anteprima per i social (`icons/og.png`, 1200×630), dati per Google, `robots.txt`, `sitemap.xml` e `privacy.html` puntano già a https://hoopagent.it/. Il file `CNAME` con il nome va aggiunto solo quando i DNS su Register.it puntano a GitHub (A 185.199.108.153/109/110/111, CNAME www → parisottotanara-dev.github.io), altrimenti il sito si rompe. Cambiando indirizzo i salvataggi non passano da soli: chi gioca deve esportare e reimportare.
 - **Nomi:** non rinominare il progetto né il ramo senza dirlo all'utente. Cambierebbe l'indirizzo, e chi ha installato l'app la perderebbe.
 - **Copia nella chat:** c'è anche una copia privata dentro claude.ai, https://claude.ai/artifact/HK9QifuLeLSMqDC6nJ3BWB, solo per l'utente, con il salvataggio nel suo account Claude.
   - Per aggiornarla: `python3 tools/build_artifact.py /percorso/hoop-agent.html`, poi pubblica con lo strumento Artifact passando quell'URL come `url`.
@@ -52,7 +53,7 @@ Claude Code legge questo file da solo all'inizio di ogni sessione su questo prog
 
 ## Regole da rispettare sempre
 0. **Prima di ogni push aggiorna la mappa della chat e ripubblicala nella pagina privata**: `chatmap.py update`, poi `digest` e le note delle richieste nuove con `annotate` (vedi la skill `chatmap`), poi `chatmap.py privata --esporta` e pubblica con lo strumento Artifact come dice, sullo stesso url. **Mai fare il commit di `.claude/chatmap/`**: il repository è pubblico e l'utente vuole la mappa privata. Se non la ripubblichi, quello che l'utente ha chiesto in questa sessione si perde quando il container viene chiuso.
-1. **Ad ogni rilascio** cambia il numero di `CACHE` in `sw.js` (ora `hoop-agent-v82`), così i telefoni scaricano la versione nuova.
+1. **Ad ogni rilascio** cambia il numero di `CACHE` in `sw.js` (ora `hoop-agent-v83`), così i telefoni scaricano la versione nuova.
 2. **I salvataggi vecchi devono continuare a funzionare.**
    - Lo stato è l'oggetto globale `S`, salvato in localStorage con la chiave `SAVE_KEY = 'superAgenteNBA.save.v2'`. Non cambiare la chiave.
    - Ogni campo nuovo va gestito anche quando manca, nella riga `if (S) { ... }` in fondo a `game.js` e/o con valori predefiniti (`|| 0`).
