@@ -52,7 +52,7 @@ Claude Code legge questo file da solo all'inizio di ogni sessione su questo prog
 
 ## Regole da rispettare sempre
 0. **Prima di ogni push aggiorna la mappa della chat e ripubblicala nella pagina privata**: `chatmap.py update`, poi `digest` e le note delle richieste nuove con `annotate` (vedi la skill `chatmap`), poi `chatmap.py privata --esporta` e pubblica con lo strumento Artifact come dice, sullo stesso url. **Mai fare il commit di `.claude/chatmap/`**: il repository è pubblico e l'utente vuole la mappa privata. Se non la ripubblichi, quello che l'utente ha chiesto in questa sessione si perde quando il container viene chiuso.
-1. **Ad ogni rilascio** cambia il numero di `CACHE` in `sw.js` (ora `hoop-agent-v81`), così i telefoni scaricano la versione nuova.
+1. **Ad ogni rilascio** cambia il numero di `CACHE` in `sw.js` (ora `hoop-agent-v82`), così i telefoni scaricano la versione nuova.
 2. **I salvataggi vecchi devono continuare a funzionare.**
    - Lo stato è l'oggetto globale `S`, salvato in localStorage con la chiave `SAVE_KEY = 'superAgenteNBA.save.v2'`. Non cambiare la chiave.
    - Ogni campo nuovo va gestito anche quando manca, nella riga `if (S) { ... }` in fondo a `game.js` e/o con valori predefiniti (`|| 0`).
@@ -63,6 +63,7 @@ Claude Code legge questo file da solo all'inizio di ogni sessione su questo prog
 4. **Scrivi come una persona, non come un'IA.**
    - Niente elenchi con emoji e grassetti a inizio riga, niente lineette lunghe (—), niente frasi a effetto vuote.
    - Il tono del gioco è ironico e scanzonato, ma i testi di presentazione devono far venire voglia di giocare e parlare del cuore del gioco: scoprire talenti, trattare, creare campioni.
+4b. **Spiegazioni lunghe dietro il "?"** (scelta dell'utente del 09/12/2026: "troppe scritte danno noia"): le spiegazioni di come funziona una schermata non stanno in vista ma dietro un pulsante "? Come funziona" che le apre e le chiude (`qh(testo, etichetta)`, `UI.qhToggle`, `.qh`). Usalo per ogni testo nuovo più lungo di due righe; in vista restano solo i numeri e le frasi brevi.
 5. **Niente emoji come icone nell'interfaccia.** Usa le icone SVG di `art.js` (`ic('nome')`). La funzione `deEmo()` toglie le emoji rimaste nei testi.
 6. **Telefono prima di tutto.**
    - Tutto deve stare nello schermo di un iPhone SE (320 px) e di un iPhone 15. Lo controlla `tools/test_overflow.js`.

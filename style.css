@@ -1423,3 +1423,10 @@ button.pk.on { background: var(--acqua); font-weight: 800; }
 .stake-row > div { min-width: 0; flex: 1 1 160px; }
 .stake-buy { flex-wrap: wrap; margin: 10px 0; }
 .stake-buy #stake-team { flex: 1 1 100%; font-size: 16px; }
+
+/* "?" che apre le spiegazioni lunghe */
+.qh { margin: 6px 0 8px; }
+.qh-btn { display: inline-flex; align-items: center; gap: 6px; background: #fbecc6; border: 2px solid #1d1530; border-radius: 999px; padding: 3px 12px 3px 4px; color: #1d1530; font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; box-shadow: 2px 2px 0 #1d1530; }
+.qh-i { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; border: 2px solid currentColor; font-weight: 800; font-size: 13px; line-height: 1; }
+.qh-btn[aria-expanded="true"] .qh-i { background: #ffd23f; color: #1d1530; border-color: #1d1530; }
+.qh-txt { margin: 4px 0 0; }

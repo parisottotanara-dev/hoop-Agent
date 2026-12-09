@@ -3741,6 +3741,9 @@ function checkGoals() {
 /* ================================================================== */
 /* Interfaccia                                                         */
 /* ================================================================== */
+// spiegazioni lunghe nascoste dietro un "?": si aprono e si chiudono toccandolo
+let qhN = 0;
+const qh = (html, label = 'Come funziona') => { const id = 'qh' + (++qhN); return `<div class="qh"><button class="qh-btn" onclick="UI.qhToggle('${id}', this)" aria-expanded="false"><span class="qh-i">?</span>${label}</button><p class="small muted qh-txt" id="${id}" hidden>${html}</p></div>`; };
 let toastTimer = null;
 function hideToast() { const el = document.getElementById('toast'); if (el && el.classList.contains('show')) el.classList.add('hidden'); }
 // un tocco ovunque fa sparire il banner
@@ -4397,7 +4400,7 @@ const UI = {
           <input id="f-q" placeholder="Cerca nome…" value="${esc(this.q)}" onchange="UI.q=this.value;UI.render()" aria-label="Cerca">
           <select id="f-zone" onchange="UI.zone=this.value;UI.render()" aria-label="Dove">${[['', 'Ovunque'], ['E', 'Europa'], ...EU_LEAGUES.map(([lg]) => [lg, '· ' + NATIONS[EU_NAT[lg]].name]), ['L', 'Lega americana' + (lgOpen() ? '' : ' (chiusa)')]].map(([k, x]) => `<option value="${k}" ${(this.zone || '') === k ? 'selected' : ''}>${x}</option>`).join('')}</select>
         </div>
-        ${!lgOpen() ? `<p class="small muted">${ic('lock', 'in')} I giocatori della lega americana e dei college per ora non ti rispondono: arriverà il momento quando avrai reputazione ${LEAGUE_REP}, o prima se un tuo cliente viene scelto al Draft quando hai già un po' di nome.</p>` : ''}
+        ${!lgOpen() ? `${qh(`I giocatori della lega americana e dei college per ora non ti rispondono: arriverà il momento quando avrai reputazione ${LEAGUE_REP}, o prima se un tuo cliente viene scelto al Draft quando hai già un po' di nome.`, 'Perché il lucchetto')}` : ''}
         ${this.figure(list, 'market', v, v === 'target' ? 'Nessun obiettivo ancora: apri un prospetto e premi <b>Coltiva</b> per creare un legame.' : 'Nessun giocatore con questi filtri.')}`;
     }
     const c = k => { const [i, l, s, col] = T[k]; return { ic: i, t: l, s, c: col, n: G[k].length, on: `UI.open('market','${k}')`, pip: k === 'target' ? hot : 0, id: k === 'fa' ? 't-mk-fa' : '' }; };
@@ -4569,7 +4572,7 @@ const UI = {
       </div>
       ${unl('promesse') ? `<div class="promises"><b>🤝 Promesse</b> <span class="small muted">possono convincerlo, ma poi vanno mantenute entro fine stagione regolare</span>
         ${Object.entries(PROMISES).filter(([k]) => promiseFeasible(p, k)).map(([k, pr]) => `<label class="pr-row"><input type="checkbox" id="tk-pr-${k}"><span>${pr.label}${pr.likes.some(t => hasTrait(p, t)) ? ' <span class="good small">· gli piace molto</span>' : ''}</span></label>`).join('')}</div>` : ''}
-      <p class="small muted">Più commissione chiedi, più guadagni ogni anno, ma più si irrita. Un bonus alla firma generoso lo rende più disponibile. Se tiri troppo si offende e chiede di più. Un'agenzia rivale può sempre intromettersi: non tirarla per le lunghe.</p>
+      ${qh(`Più commissione chiedi, più guadagni ogni anno, ma più si irrita. Un bonus alla firma generoso lo rende più disponibile. Se tiri troppo si offende e chiede di più. Un'agenzia rivale può sempre intromettersi: non tirarla per le lunghe.`)}
       <div class="actions">
         <button class="btn primary" onclick="UI.doTalkOffer(${pid})">Fai l'offerta</button>
         <button class="btn good" onclick="UI.doTalkAccept(${pid})">Accetta la sua richiesta</button>
@@ -4714,7 +4717,7 @@ const UI = {
       : p.team == null ? `Consiglia ${esc(p.name)} a una squadra: se ti ascoltano, gli fanno un'offerta.`
         : `Proponi ${esc(p.name)} a un'altra squadra: se ti ascoltano, organizzano uno scambio.`;
     this.openModal(`<h3>${ic('megaphone')} Consiglia ${esc(p.name)}</h3><p class="small">${intro}</p>
-      <p class="small muted">Accanto a ogni squadra vedi i ruoli in cui ha più bisogno: se cerca proprio ${POS_ART[p.pos]}, ti ascolta più volentieri. Più è buono il tuo rapporto con la squadra, più ti danno retta. Se non ti ascoltano, il rapporto cala un po'. Puoi parlarne con una squadra a settimana.</p>
+      ${qh(`Accanto a ogni squadra vedi i ruoli in cui ha più bisogno: se cerca proprio ${POS_ART[p.pos]}, ti ascolta più volentieri. Più è buono il tuo rapporto con la squadra, più ti danno retta. Se non ti ascoltano, il rapporto cala un po'. Puoi parlarne con una squadra a settimana.`)}
       ${done ? '<p class="warn">Ne hai già parlato con una squadra questa settimana.</p>' : ''}
       <div class="rec-list">${teams.map(({ t, c, slot, rel }) => `<div class="rec">
         <span class="rec-t"><b>${esc(teamName(t))}</b><span class="needs">${needChips(t.id, p.pos)}</span><small>${p.school ? `scelta #${slot} · ` : ''}rapporto ${relLabel(rel)}</small></span>
@@ -4776,7 +4779,7 @@ const UI = {
         <div class="lbl">Stipendio che chiedi (all'anno)${salStepper('ask', sel.salary * 1.12, sel.teamId)}</div>
         <label>Anni<select id="yrs">${[1, 2, 3, 4, 5].map(y => `<option ${y === sel.years ? 'selected' : ''}>${y}</option>`).join('')}</select></label>
       </div>
-      <p class="small muted">Chiedere troppo fa perdere pazienza al GM. <b>Contratto corto</b>: se migliora, il prossimo sarà più ricco (e anche la tua commissione), ma rischi se si infortuna o cala. <b>Contratto lungo</b>: soldi sicuri. ${p.age >= 30 ? 'A questa età preferisce la sicurezza.' : hasTrait(p, 'ambizioso') && p.age <= 25 ? 'Da ambizioso preferirebbe un contratto corto.' : ''}</p>
+      ${qh(`Chiedere troppo fa perdere pazienza al GM. <b>Contratto corto</b>: se migliora, il prossimo sarà più ricco (e anche la tua commissione), ma rischi se si infortuna o cala. <b>Contratto lungo</b>: soldi sicuri. ${p.age >= 30 ? 'A questa età preferisce la sicurezza.' : hasTrait(p, 'ambizioso') && p.age <= 25 ? 'Da ambizioso preferirebbe un contratto corto.' : ''}`)}
       <div class="actions">
         <button class="btn good" onclick="UI.doAccept(${sel.id})">Accetta ${fmtM(sel.salary)} × ${sel.years}</button>
         <button class="btn primary" onclick="UI.doCounter(${pid}, ${sel.id})" ${sel.final ? 'disabled' : ''}>Controproposta</button>
@@ -4785,7 +4788,7 @@ const UI = {
       ${svOpen(p) && isClient(p) ? `<div class="actions"><button class="btn" id="t-offri" onclick="UI.svModal(${pid})">${ic('search')} Offri ad altre squadre</button></div>` : ''}
       ${sel.lev || sel.final || !unl('asta') ? '' : `<div class="lev">
         <b>📢 Gioca la carta dell'asta</b>
-        <p class="small muted">Dì ai ${esc(S.teams[sel.teamId].name)} che hai un'offerta più alta: possono rilanciare, fermarsi o ritirarsi. ${best ? `La tua offerta migliore vera è <b>${fmtM(best)}</b>.` : 'Non hai altre offerte: sarebbe un bluff.'} Se bluffi e ti scoprono, ritirano l'offerta. Una volta sola per squadra.</p>
+        ${qh(`Dì ai ${esc(S.teams[sel.teamId].name)} che hai un'offerta più alta: possono rilanciare, fermarsi o ritirarsi. ${best ? `La tua offerta migliore vera è <b>${fmtM(best)}</b>.` : 'Non hai altre offerte: sarebbe un bluff.'} Se bluffi e ti scoprono, ritirano l'offerta. Una volta sola per squadra.`)}
         <div class="lev-row">${salStepper('claim', best > sel.salary ? best : sel.salary * 1.15, isEuT(S.teams[sel.teamId]) && best <= EU_MAX ? sel.teamId : null)}<button class="btn sm" onclick="UI.doLeverage(${pid}, ${sel.id})">Cita questa offerta</button></div>
       </div>`}`);
   },
@@ -4948,7 +4951,7 @@ const UI = {
         ${st.map((t, i) => { const gb = gamesBehind(t, lead); return `<tr class="${myTeams.has(t.id) ? 'mine' : ''}${i === 6 ? ' cutline' : ''}${i === 10 ? ' cutline out' : ''}"><td>${i + 1}</td><td><a class="tlink" href="#" onclick="UI.teamModal(${t.id});return false">${esc(teamName(t))}</a>${myTeams.has(t.id) ? ' <i class="po-dot"></i>' : ''}</td><td class="num">${t.w}</td><td class="num">${t.l}</td>
           <td class="num">${winPct(t).toFixed(3).replace(/^0/, '')}</td><td class="num">${gb ? String(gb).replace('.', ',') : '-'}</td><td class="num">${last10(t)}</td><td class="num">${streakTxt(t)}</td></tr>`; }).join('')}
       </table></div>
-      <p class="small muted">Conference ${CONF_NAME[c]}. Le prime 6 vanno dritte ai playoff, dalla 7ª alla 10ª si giocano gli ultimi due posti nel play-in. Righe evidenziate: squadre con tuoi clienti. Tocca una squadra per vedere la rosa.</p>`;
+      ${qh(`Conference ${CONF_NAME[c]}. Le prime 6 vanno dritte ai playoff, dalla 7ª alla 10ª si giocano gli ultimi due posti nel play-in. Righe evidenziate: squadre con tuoi clienti. Tocca una squadra per vedere la rosa.`)}`;
   },
   v_power(myTeams) {
     const pw = powerRanking(), prev = S.powerPrev || {};
@@ -4958,7 +4961,7 @@ const UI = {
           return `<tr class="${myTeams.has(t.id) ? 'mine' : ''}"><td>${i + 1}</td><td class="pw-mv ${mv > 0 ? 'good' : mv < 0 ? 'bad' : 'muted'}">${mv > 0 ? '↑' + mv : mv < 0 ? '↓' + (-mv) : '='}</td><td><a class="tlink" href="#" onclick="UI.teamModal(${t.id});return false">${esc(teamName(t))}</a> <small class="muted">${CONF_NAME[confOf(t)]}</small></td><td class="num">${t.w}-${t.l}</td>
           <td class="num">${teamStrength(t.id).toFixed(1)}</td><td class="num">${fmtM(pr)}</td><td class="num ${CAP - pr > 0 ? 'good' : 'muted'}">${CAP - pr > 0 ? fmtM(CAP - pr) : '-'}</td><td>${relLabel(teamRel(t.id))} <span class="muted">${teamRel(t.id)}</span></td></tr>`; }).join('')}
       </table></div>
-      <p class="small muted">Le 30 squadre in ordine di forza vera: conta la rosa, ma con il passare delle settimane contano sempre di più i risultati e la forma delle ultime partite. Le frecce dicono quanti posti hanno guadagnato o perso dalla settimana scorsa. Tocca una squadra per vedere la rosa. Salary cap: ${fmtM(CAP)}.</p>`;
+      ${qh(`Le 30 squadre in ordine di forza vera: conta la rosa, ma con il passare delle settimane contano sempre di più i risultati e la forma delle ultime partite. Le frecce dicono quanti posti hanno guadagnato o perso dalla settimana scorsa. Tocca una squadra per vedere la rosa. Salary cap: ${fmtM(CAP)}.`)}`;
   },
   v_league() {
     if (!this.lgTab) { const t = clients().map(teamOf).find(t => t && !isEuT(t)); this.lgTab = t ? confOf(t) : 'E'; }
@@ -4993,7 +4996,7 @@ const UI = {
       body = st.length ? `<div class="tbl-wrap"><table><tr><th>#</th><th>Squadra</th><th>Paese</th><th class="num">V</th><th class="num">P</th></tr>
           ${st.map((id, i) => `<tr class="${myTeams.has(id) ? 'mine' : ''}${i === 4 ? ' cutline' : ''}"><td>${i + 1}</td><td>${tl(id)}${S.cup.champ === id ? ' ' + ic('trophy', 'in') : ''}</td><td>${nat(S.teams[id].lg)}</td><td class="num">${S.cup.rec[id][0]}</td><td class="num">${S.cup.rec[id][1]}</td></tr>`).join('')}</table></div>
         ${ff ? `<p>Final Four di ${esc(ff.host)}: campione il <b class="gold">${esc(S.teams[S.cup.champ].name)}</b>.</p>${ff.fin.G && [...ff.semis, ff.fin].every(g => UI.cupOk(g.G)) ? `<button class="btn sm" id="cup-again" onclick="UI.openCup(null, true)">${ic('play')} Rivedi la Final Four</button>` : ''}` : ''}
-        <p class="small muted">Le 16 squadre più forti d'Europa: le prime tre di ogni campionato e la migliore delle altre. Le prime quattro vanno alla Final Four, una sera sola con semifinali e finale, quando nella lega americana partono i playoff.</p>`
+        ${qh(`Le 16 squadre più forti d'Europa: le prime tre di ogni campionato e la migliore delle altre. Le prime quattro vanno alla Final Four, una sera sola con semifinali e finale, quando nella lega americana partono i playoff.`)}`
         : `<p class="muted">La ${EU_CUP} parte con la stagione: per ora è tempo di mercato.</p>${last && last.cup != null ? `<p>Campione in carica: <b class="gold">${esc(S.teams[last.cup].name)}</b>.</p>` : ''}`;
     } else if (tab === 'HIST') {
       const h = [...(S.euHist || [])].reverse();
@@ -5073,7 +5076,7 @@ const UI = {
       }).join('')}</div>`;
     }
     return `<h2>Record della lega</h2>
-      <p class="small muted">Sono i grandi record della storia della lega. Le classifiche di carriera mettono insieme le leggende del passato e chi gioca oggi: i tuoi clienti possono scalarle stagione dopo stagione.</p>
+      ${qh(`Sono i grandi record della storia della lega. Le classifiche di carriera mettono insieme le leggende del passato e chi gioca oggi: i tuoi clienti possono scalarle stagione dopo stagione.`)}
       <div class="filters"><div class="seg">${[['game', 'Partita'], ['season', 'Stagione'], ['po', 'Playoff'], ['career', 'Carriera'], ['awards', 'Premi']].map(([k, l]) =>
         `<button class="${tab === k ? 'on' : ''}" onclick="UI.recTab='${k}';UI.tab='league';UI.render();document.getElementById('t-rec').scrollIntoView()">${l}</button>`).join('')}</div></div>
       ${body}`;
@@ -5111,7 +5114,7 @@ const UI = {
         : `<p class="muted small">La banca ti può prestare fino a <b>${fmt$(loanOffer().max)}</b>, da restituire a rate in qualche stagione. Più sei famoso, meno interessi paghi.</p>
         <button class="btn sm" onclick="UI.loanModal()">Chiedi un prestito</button>`}</div>
 ` : `      <h2>Investimenti</h2>
-      <p class="muted small">Compra una squadra un 5% alla volta. Un club europeo costa molto meno di una squadra della lega americana${lgOpen() ? '' : ', dove per ora non ti conoscono'}. A fine stagione ogni quota paga i dividendi, di più se la squadra ha vinto, e la squadra tratta meglio te e i tuoi clienti. La quota vale di più quando la squadra vince e di meno quando perde; se la rivendi lasci un decimo in spese. Con il 51% sei presidente, con il 100% la squadra è tua, ma le altre parlano di conflitto d'interessi.</p>
+      ${qh(`Compra una squadra un 5% alla volta. Un club europeo costa molto meno di una squadra della lega americana${lgOpen() ? '' : ', dove per ora non ti conoscono'}. A fine stagione ogni quota paga i dividendi, di più se la squadra ha vinto, e la squadra tratta meglio te e i tuoi clienti. La quota vale di più quando la squadra vince e di meno quando perde; se la rivendi lasci un decimo in spese. Con il 51% sei presidente, con il 100% la squadra è tua, ma le altre parlano di conflitto d'interessi.`)}
       ${Object.keys(S.stakes || {}).length ? `<div class="stake-own">${Object.entries(S.stakes).map(([tid, pct]) => { const t = S.teams[tid]; return `<div class="card stake-row"><div><b>${esc(teamName(t))}</b> <span class="gold">${pct}%</span><div class="muted small">Vale ${fmt$(pct / 5 * stakePrice(t))} · l'ultima stagione ha reso ${fmt$(pct / 5 * stakeDiv(t))}</div></div>
         <button class="btn sm" onclick="UI.doSellStake(${tid})">Vendi il 5% (${fmt$(Math.round(stakePrice(t) * (1 - STAKE_FEE) / 1000) * 1000)})</button></div>`; }).join('')}</div>` : ''}
       <div class="lev-row stake-buy">
@@ -5122,6 +5125,7 @@ const UI = {
       <div class="card"><h3>Fondazione benefica</h3><div class="muted small">Dona $1M una volta a stagione: +3 reputazione e un rapporto migliore con tutti gli sponsor.</div>
         <div class="actions"><button class="btn sm" onclick="UI.doDonate()" ${S.donated === S.season || S.cash < 1e6 ? 'disabled' : ''}>Dona $1M</button></div></div>`}`;
   },
+  qhToggle(id, b) { const el = document.getElementById(id); if (!el) return; el.hidden = !el.hidden; b.setAttribute('aria-expanded', String(!el.hidden)); },
   stakeSel: null, // la squadra scelta resta scelta dopo l'acquisto
   doStake() { const tid = +document.getElementById('stake-team').value, r = buyStake(tid); this.stakeSel = tid; save(); this.render(); toast(r.msg, r.type, r.type === 'good' ? 'Investimento!' : undefined); },
   doSellStake(tid) { const r = sellStake(tid); save(); this.render(); toast(r.msg, r.type); },
@@ -5132,8 +5136,8 @@ const UI = {
     let t = S.teams[this.stakeSel];
     if (!ok(t)) { const first = (lgOpen() ? LT() : euTeams(EU_LEAGUES[0][0])).filter(ok).sort((x, y) => stakePrice(x) - stakePrice(y))[0]; t = first; this.stakeSel = t ? t.id : null; }
     if (!t) return '';
-    const v = t.val || 1, trend = v >= 1.08 ? 'vale più del solito perché vince' : v <= 0.92 ? 'vale meno del solito perché perde' : 'vale il giusto';
-    return `${esc(teamName(t))}: il 5% costa ${fmt$(stakePrice(t))} e ${trend}. Con i risultati dell'ultima stagione renderebbe circa ${fmt$(stakeDiv(t))} l'anno.`;
+    const v = t.val || 1, trend = v >= 1.08 ? ', più del solito perché vince' : v <= 0.92 ? ', meno del solito perché perde' : '';
+    return `Il 5% costa ${fmt$(stakePrice(t))}${trend}. Rende circa ${fmt$(stakeDiv(t))} l'anno.`;
   },
   doDonate() { const r = donate(); save(); this.render(); toast(r.msg, r.type); },
   upgrade(k) {
@@ -5536,7 +5540,7 @@ Object.assign(UI, {
       }).sort((x, y) => y.n.lvl - x.n.lvl || y.c - x.c);
       return this.openModal(`${head}
         <p class="small">Scegli la squadra a cui proporlo. Accanto vedi i ruoli in cui hanno più bisogno: se cercano proprio ${POS_ART[p.pos]}, ti ascoltano più volentieri.</p>
-        <p class="small muted">Dopo ${TRADE_EVAL} settimane le due squadre giudicano lo scambio. Chi ci ha guadagnato ti manda un premio (fino a ${fmt$(tradeFee(p))} per un giocatore come lui) e si fida di più di te; chi ci ha perso se lo ricorda. Se dicono di no, il rapporto cala un po'.</p>
+        ${qh(`Dopo ${TRADE_EVAL} settimane le due squadre giudicano lo scambio. Chi ci ha guadagnato ti manda un premio (fino a ${fmt$(tradeFee(p))} per un giocatore come lui) e si fida di più di te; chi ci ha perso se lo ricorda. Se dicono di no, il rapporto cala un po'.`)}
         ${why ? `<p class="warn">${esc(why)}</p>` : ''}
         <div class="tr-list">${rows.map(({ t, c, role }) => `<div class="rec tr-team">
           <span class="rec-t"><b>${esc(teamName(t))}</b><span class="needs">${needChips(t.id, p.pos)}</span><small>Da loro sarebbe: ${role} · rapporto ${relLabel(teamRel(t.id))}</small></span>
