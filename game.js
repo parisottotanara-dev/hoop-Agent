@@ -451,7 +451,7 @@ const Cloud = {
 /* Pareri, statistiche anonime e copia del salvataggio                 */
 /* ================================================================== */
 // Indirizzo del modulo per i pareri (Tally o Google Form). Vuoto = non ancora pronto.
-const FEEDBACK_URL = '';
+const FEEDBACK_URL = 'https://tally.so/r/GezAle';
 const GAME_VERSION = '1.0';
 // Statistiche anonime senza cookie (GoatCounter): si caricano solo dal sito, non dalla chat.
 function track(name) {

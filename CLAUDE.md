@@ -53,7 +53,7 @@ Claude Code legge questo file da solo all'inizio di ogni sessione su questo prog
 
 ## Regole da rispettare sempre
 0. **Prima di ogni push aggiorna la mappa della chat e ripubblicala nella pagina privata**: `chatmap.py update`, poi `digest` e le note delle richieste nuove con `annotate` (vedi la skill `chatmap`), poi `chatmap.py privata --esporta` e pubblica con lo strumento Artifact come dice, sullo stesso url. **Mai fare il commit di `.claude/chatmap/`**: il repository è pubblico e l'utente vuole la mappa privata. Se non la ripubblichi, quello che l'utente ha chiesto in questa sessione si perde quando il container viene chiuso.
-1. **Ad ogni rilascio** cambia il numero di `CACHE` in `sw.js` (ora `hoop-agent-v85`), così i telefoni scaricano la versione nuova.
+1. **Ad ogni rilascio** cambia il numero di `CACHE` in `sw.js` (ora `hoop-agent-v86`), così i telefoni scaricano la versione nuova.
 2. **I salvataggi vecchi devono continuare a funzionare.**
    - Lo stato è l'oggetto globale `S`, salvato in localStorage con la chiave `SAVE_KEY = 'superAgenteNBA.save.v2'`. Non cambiare la chiave.
    - Ogni campo nuovo va gestito anche quando manca, nella riga `if (S) { ... }` in fondo a `game.js` e/o con valori predefiniti (`|| 0`).
@@ -157,9 +157,10 @@ Servono Node e Playwright (`require('playwright')`). Ogni script si lancia da so
 - **Pareri e statistiche:** `FEEDBACK_URL` (in cima alla sezione "Pareri" di `game.js`), `track(evento)` per GoatCounter, `exportSave` / `copySaveCode` / `readSave` / `applyImport`.
 
 ## Cose da fare (al 23/11/2026)
-1. **Link del modulo dei pareri:** l'utente deve creare un modulo su tally.so e mandare il link, da mettere in `FEEDBACK_URL` in `game.js`.
+1. **Modulo dei pareri:** fatto il 09/12/2026, https://tally.so/r/GezAle in `FEEDBACK_URL` in `game.js`.
    - Campi nascosti già inviati dal gioco: `versione`, `stagione`, `stagioni_giocate`, `clienti`, `dispositivo`.
-2. **Account GoatCounter:** l'utente deve crearlo con il codice **hoop-agent**. Lo script è già in `index.html`.
+2. **Account GoatCounter:** creato dall'utente il 09/12/2026 (nome account hoop-agent). Se la sua pagina non è hoop-agent.goatcounter.com, cambiare l'indirizzo nello script in `index.html`.
+5b. **Google Search Console:** sito verificato (tag in `index.html`), sitemap inviata il 09/12/2026.
 3. **Test con persone vere** (2-4 settimane): leggere i pareri e le statistiche, soprattutto i ritorni del giorno dopo.
 4. **Prima degli store:**
    - **Proprietà intellettuale:** deciso con l'utente l'08/12/2026: i giocatori veri hanno nomi più lontani dai reali (stesse iniziali, ruolo, nazionalità e record); squadre, celebrità e sponsor restano parodie, perché secondo l'utente non sono un problema reale. La parola "NBA" è già sparita dai testi (04/12/2026): si dice "la lega"; resta solo nei commenti del codice e nella chiave del salvataggio, che non va cambiata.
