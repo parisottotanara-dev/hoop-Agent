@@ -2617,13 +2617,22 @@ function academyClass() {
 }
 
 /* ================================================================== */
-/* Investimenti di lungo periodo: quote di una squadra della lega, fondazione */
+/* Investimenti di lungo periodo: quote delle squadre (lega americana e club europei), fondazione */
 /* ================================================================== */
-const stakePrice = t => Math.round((10 + t.market * 20) * 1e6); // prezzo di un 5%
+// prezzo di un 5%: nella lega da $14M a $30M, un club europeo da $300k a $750k circa.
+// il valore sale e scende con i risultati (t.val, aggiornato a fine stagione)
+const STAKE_FEE = 0.1; // chi rivende lascia un decimo tra banche e avvocati
+const stakeBase = t => isEuT(t) ? (0.15 + t.market * 0.6) * 1e6 : (10 + t.market * 20) * 1e6;
+const stakePrice = t => Math.round(stakeBase(t) * (t.val || 1) / 1000) * 1000;
 const stakeOf = tid => (S.stakes || {})[tid] || 0;
+// dividendi di una stagione: dal 2% al 6% del valore secondo le vittorie, un punto in più per chi vince un titolo
+const stakeYield = t => 0.02 + (t.pct != null ? t.pct : 0.5) * 0.04 + (t.champ ? 0.01 : 0);
+const stakeDiv = t => Math.round(stakePrice(t) * stakeYield(t) / 1000) * 1000; // per ogni 5%
+const stakeOpen = t => isEuT(t) || lgOpen() || stakeOf(t.id) > 0;
 function buyStake(tid) {
   const t = S.teams[tid], cur = stakeOf(tid), price = stakePrice(t);
   if (cur >= 100) return { msg: 'Possiedi già tutta la squadra.', type: 'warn' };
+  if (!stakeOpen(t)) return { msg: 'Nella lega americana non ti conoscono ancora: per ora puoi investire solo nei club europei.', type: 'warn' };
   if (S.cash < price) return { msg: `Servono ${fmt$(price)} per un altro 5%.`, type: 'bad' };
   spend(price); S.stakes = S.stakes || {}; S.stakes[tid] = cur + 5;
   S.teamRel[tid] = Math.max(teamRel(tid), Math.min(100, 60 + S.stakes[tid] / 2));
@@ -2632,15 +2641,34 @@ function buyStake(tid) {
   checkGoal('majority', S.stakes[tid] >= 51);
   if (S.stakes[tid] >= 100) {
     checkGoal('fullowner', true);
-    // conflitto d'interessi: le altre squadre si fidano meno di te
-    for (const o of LT()) if (o.id !== tid) changeTeamRel(o.id, -8);
+    // conflitto d'interessi: le altre squadre si fidano meno di te (in Europa quelle del suo campionato)
+    for (const o of isEuT(t) ? euTeams(t.lg) : LT()) if (o.id !== tid) changeTeamRel(o.id, -8);
     addNews(`👑 <b>I ${esc(teamName(t))} sono tuoi al 100%.</b> Da proprietario decidi tu chi gioca lì, ma le altre squadre parlano di conflitto d'interessi.`, 'gold');
   }
   return { msg: `Ora possiedi il ${S.stakes[tid]}% dei ${t.name}.`, type: 'good' };
 }
+function sellStake(tid) {
+  const t = S.teams[tid], cur = stakeOf(tid);
+  if (!cur) return { msg: 'Non hai quote di questa squadra.', type: 'warn' };
+  const got = Math.round(stakePrice(t) * (1 - STAKE_FEE) / 1000) * 1000;
+  S.cash += got; // è un rimborso, non un guadagno della stagione
+  S.stakes[tid] = cur - 5; if (!S.stakes[tid]) delete S.stakes[tid];
+  addNews(`🏟️ Hai venduto il 5% dei ${esc(teamName(t))} per ${fmt$(got)}${S.stakes[tid] ? `: ti resta il ${S.stakes[tid]}%` : ''}.`, 'info');
+  return { msg: `Venduto il 5% dei ${t.name} per ${fmt$(got)}.`, type: 'good' };
+}
+// fine stagione: chi ha vinto vale di più, chi ha perso di meno (prima che si azzerino le vittorie)
+function teamValues() {
+  const lab = seasonLabel(), lgCh = S.po && S.po.season === lab ? S.po.champ : null;
+  const eh = (S.euHist || []).slice(-1)[0], euCh = eh && eh.season === lab ? Object.entries(eh).filter(([k]) => k !== 'season').map(([, v]) => v) : [];
+  for (const t of S.teams) {
+    const g = t.w + t.l;
+    t.pct = g ? r2(t.w / g) : 0.5; t.champ = t.id === lgCh || euCh.includes(t.id);
+    t.val = r2(clamp((t.val || 1) * 0.6 + (0.8 + t.pct * 0.4 + (t.champ ? 0.1 : 0)) * 0.4, 0.75, 1.3));
+  }
+}
 function payDividends() {
   let tot = 0;
-  for (const [tid, pct] of Object.entries(S.stakes || {})) { const v = pct / 5 * stakePrice(S.teams[tid]) * 0.04; tot += v; S.teamRel[tid] = Math.max(teamRel(+tid), Math.min(100, 60 + pct / 2)); }
+  for (const [tid, pct] of Object.entries(S.stakes || {})) { const t = S.teams[tid]; tot += pct / 5 * stakeDiv(t); S.teamRel[tid] = Math.max(teamRel(+tid), Math.min(100, 60 + pct / 2)); }
   if (tot) { earn(tot); addNews(`🏟️ Dividendi dalle tue quote societarie: ${fmt$(tot)}.`, 'good'); }
 }
 function donate() {
@@ -3552,6 +3580,7 @@ function offseason() {
   // il budget dipende dalla città, non da quanto hanno speso finora: così non vincono sempre le stesse
   for (const t of euTeams()) t.budget = r2(Math.max(payroll(t.id) * 1.02, 2.6 + t.market * 2.4 + rand(-0.3, 0.3)));
   euFlagsSeason();
+  teamValues();
   for (const t of S.teams) { t.w = 0; t.l = 0; t.last = []; if (S.teamRel[t.id] != null) S.teamRel[t.id] = Math.round(S.teamRel[t.id] + (50 - S.teamRel[t.id]) * 0.2); }
   for (const b of Object.keys(S.brandRel)) S.brandRel[b] = Math.round(S.brandRel[b] + (50 - S.brandRel[b]) * 0.2);
   closeChallenges();
@@ -3617,7 +3646,7 @@ const GOAL_REWARDS = {
   rich: { rep: 3, staff: 'marketing' },
   legend: { cash: 1000, title: true },
   owner: { rep: 3, teamRel: 3 },
-  majority: { cash: 2000, badge: true },
+  majority: { cash: 500, badge: true }, // con i club europei il 51% costa pochi milioni
   fullowner: { rep: 5 },
   homegrown: { cash: 1500, rep: 5, star: true },
   // traguardi da leggenda: premi in soldi contenuti, a quel punto della carriera contano di più titoli e reputazione
@@ -5082,16 +5111,30 @@ const UI = {
         : `<p class="muted small">La banca ti può prestare fino a <b>${fmt$(loanOffer().max)}</b>, da restituire a rate in qualche stagione. Più sei famoso, meno interessi paghi.</p>
         <button class="btn sm" onclick="UI.loanModal()">Chiedi un prestito</button>`}</div>
 ` : `      <h2>Investimenti</h2>
-      <p class="muted small">Quando l'agenzia è grande, i soldi servono a crescere ancora. Ogni 5% di una squadra rende il 4% l'anno in dividendi, migliora il rapporto con lei e le sue offerte ai tuoi clienti. Con il 51% diventi presidente. Con il 100% la squadra è tua: decidi tu chi ci gioca, ma le altre squadre e le agenzie rivali parlano di conflitto d'interessi.</p>
-      ${Object.keys(S.stakes || {}).length ? `<div class="rels">${Object.entries(S.stakes).map(([tid, pct]) => `<span class="rel">${esc(teamName(S.teams[tid]))} <b>${pct}%</b></span>`).join('')}</div>` : ''}
-      <div class="lev-row" style="margin:10px 0">
-        <select id="stake-team" aria-label="Squadra">${LT().sort((a, b) => stakePrice(a) - stakePrice(b)).map(t => `<option value="${t.id}">${esc(teamName(t))} · 5% a ${fmt$(stakePrice(t))}${stakeOf(t.id) ? ` (hai il ${stakeOf(t.id)}%)` : ''}</option>`).join('')}</select>
+      <p class="muted small">Compra una squadra un 5% alla volta. Un club europeo costa molto meno di una squadra della lega americana${lgOpen() ? '' : ', dove per ora non ti conoscono'}. A fine stagione ogni quota paga i dividendi, di più se la squadra ha vinto, e la squadra tratta meglio te e i tuoi clienti. La quota vale di più quando la squadra vince e di meno quando perde; se la rivendi lasci un decimo in spese. Con il 51% sei presidente, con il 100% la squadra è tua, ma le altre parlano di conflitto d'interessi.</p>
+      ${Object.keys(S.stakes || {}).length ? `<div class="stake-own">${Object.entries(S.stakes).map(([tid, pct]) => { const t = S.teams[tid]; return `<div class="card stake-row"><div><b>${esc(teamName(t))}</b> <span class="gold">${pct}%</span><div class="muted small">Vale ${fmt$(pct / 5 * stakePrice(t))} · l'ultima stagione ha reso ${fmt$(pct / 5 * stakeDiv(t))}</div></div>
+        <button class="btn sm" onclick="UI.doSellStake(${tid})">Vendi il 5% (${fmt$(Math.round(stakePrice(t) * (1 - STAKE_FEE) / 1000) * 1000)})</button></div>`; }).join('')}</div>` : ''}
+      <div class="lev-row stake-buy">
+        <select id="stake-team" aria-label="Squadra" onchange="UI.stakeInfo()">${(lgOpen() ? [['Lega americana', LT()]] : []).concat(EU_LEAGUES.map(([lg, n]) => [n, euTeams(lg)])).map(([n, ts]) => `<optgroup label="${esc(n)}">${ts.filter(t => stakeOf(t.id) < 100).sort((x, y) => stakePrice(x) - stakePrice(y)).map(t => `<option value="${t.id}"${t.id === UI.stakeSel ? ' selected' : ''}>${esc(teamName(t))} · 5% a ${fmt$(stakePrice(t))}${stakeOf(t.id) ? ` (hai il ${stakeOf(t.id)}%)` : ''}</option>`).join('')}</optgroup>`).join('')}</select>
         <button class="btn primary sm" onclick="UI.doStake()">Compra il 5%</button>
       </div>
+      <p class="muted small" id="stake-info">${UI.stakeTxt()}</p>
       <div class="card"><h3>Fondazione benefica</h3><div class="muted small">Dona $1M una volta a stagione: +3 reputazione e un rapporto migliore con tutti gli sponsor.</div>
         <div class="actions"><button class="btn sm" onclick="UI.doDonate()" ${S.donated === S.season || S.cash < 1e6 ? 'disabled' : ''}>Dona $1M</button></div></div>`}`;
   },
-  doStake() { const r = buyStake(+document.getElementById('stake-team').value); save(); this.render(); toast(r.msg, r.type, r.type === 'good' ? 'Investimento!' : undefined); },
+  stakeSel: null, // la squadra scelta resta scelta dopo l'acquisto
+  doStake() { const tid = +document.getElementById('stake-team').value, r = buyStake(tid); this.stakeSel = tid; save(); this.render(); toast(r.msg, r.type, r.type === 'good' ? 'Investimento!' : undefined); },
+  doSellStake(tid) { const r = sellStake(tid); save(); this.render(); toast(r.msg, r.type); },
+  stakeInfo() { const sel = document.getElementById('stake-team'); this.stakeSel = +sel.value; document.getElementById('stake-info').innerHTML = this.stakeTxt(); },
+  // sotto la scelta: quanto costa, come va la squadra e quanto renderebbe
+  stakeTxt() {
+    const ok = t => t && stakeOpen(t) && stakeOf(t.id) < 100;
+    let t = S.teams[this.stakeSel];
+    if (!ok(t)) { const first = (lgOpen() ? LT() : euTeams(EU_LEAGUES[0][0])).filter(ok).sort((x, y) => stakePrice(x) - stakePrice(y))[0]; t = first; this.stakeSel = t ? t.id : null; }
+    if (!t) return '';
+    const v = t.val || 1, trend = v >= 1.08 ? 'vale più del solito perché vince' : v <= 0.92 ? 'vale meno del solito perché perde' : 'vale il giusto';
+    return `${esc(teamName(t))}: il 5% costa ${fmt$(stakePrice(t))} e ${trend}. Con i risultati dell'ultima stagione renderebbe circa ${fmt$(stakeDiv(t))} l'anno.`;
+  },
   doDonate() { const r = donate(); save(); this.render(); toast(r.msg, r.type); },
   upgrade(k) {
     const cost = upgradeCost(S.staff[k] || 0, k);

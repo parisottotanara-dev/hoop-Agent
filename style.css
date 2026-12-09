@@ -1416,3 +1416,10 @@ button.pk.on { background: var(--acqua); font-weight: 800; }
 #poview.cup-mode { background-color: #0e2f63 !important; background-image: radial-gradient(rgba(242, 201, 76, .22) 1.2px, transparent 1.4px), linear-gradient(180deg, #123b7a 0%, #0b2552 100%) !important; background-size: 9px 9px, 100% 100% !important; }
 #poview.cup-mode .po-title { color: #ffd65a !important; }
 #poview.cup-mode .po-board { background: #08193a !important; }
+
+/* Investimenti: le quote che possiedi, con il pulsante per rivenderle */
+.stake-own { display: grid; gap: 8px; margin: 10px 0; }
+.stake-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin: 0; }
+.stake-row > div { min-width: 0; flex: 1 1 160px; }
+.stake-buy { flex-wrap: wrap; margin: 10px 0; }
+.stake-buy #stake-team { flex: 1 1 100%; font-size: 16px; }

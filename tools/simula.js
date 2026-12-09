@@ -216,7 +216,7 @@ function play([PROF, SEASONS]) {
     }
     if (PROF === 'prestiti' && !S.loan) { const { max } = loanOffer(); if (max > 0) { takeLoan(max, 5); act('prestito'); } }
     if (PROF === 'prestiti') for (const k of ['academy', 'hq', 'marketing', 'legal']) up(k);
-    if (PROF === 'quote') { const t = [...LT()].sort((a, b) => stakePrice(a) - stakePrice(b))[0]; while (S.cash > stakePrice(t) + 300000 && stakeOf(t.id) < 100) { buyStake(t.id); act('quota'); } }
+    if (PROF === 'quote') { const t = S.teams.filter(x => stakeOpen(x) && stakeOf(x.id) < 100).sort((a, b) => stakeOf(b.id) - stakeOf(a.id) || stakePrice(a) - stakePrice(b))[0]; while (t && S.cash > stakePrice(t) + 300000 && stakeOf(t.id) < 100) { buyStake(t.id); act('quota'); } }
     if (PROF === 'lusso') {
       for (const p of clients()) { if (!p.pstaff && p.salary >= 15 && S.cash > 3e6) { togglePstaff(p.id); act('staff personale'); } if (p.ovr >= 80 && p.campaignSeason !== S.season && S.cash > 3e6) { imageCampaign(p.id); act('campagna'); } }
       if (S.cash > 40e6) { const t = [...LT()].sort((a, b) => stakeOf(b.id) - stakeOf(a.id) || stakePrice(a) - stakePrice(b))[0]; if (stakeOf(t.id) < 100) { buyStake(t.id); act('quota'); } }
