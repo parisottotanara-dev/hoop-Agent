@@ -40,7 +40,7 @@ Claude Code legge questo file da solo all'inizio di ogni sessione su questo prog
 | `map_data.js` | Confini di paesi e Stati americani per la Mappa dei clienti (`MAP_WORLD`, `MAP_US`, `MAP_CITY`, `MAP_LBL`). Si rigenera con `tools/build_map.mjs`, che usa pacchetti npm installati a parte (vedi l'inizio del file) |
 | `game.js` | Tutta la logica e l'interfaccia (oggetto `UI`, tutorial `Tutorial`) |
 | `sw.js` | Service worker: prima la rete, poi la copia salvata; l'app si aggiorna da sola |
-| `manifest.webmanifest`, `icons/` | Nome e icone dell'app |
+| `manifest.webmanifest`, `icons/` | Nome e icone dell'app. L'icona nei risultati di Google e nelle schede del browser è il solo pallone, senza scritta (`favicon.ico` nella cartella principale, `icons/favicon.svg`, `favicon-96.png`, `favicon-192.png`), perché a 16-48 px la scritta non si legge |
 | `voice/` | La voce di Coach Gigi: un mp3 per ogni fumetto del tutorial (`t1`-`t7`) e delle missioni (`first1`-`first8`, `team1`-`team9`). Anche nella lista `APP` di `sw.js`; `tools/build_artifact.py` li mette dentro la copia nella chat (`VOICE_DATA`) |
 | `tools/` | Test e simulazioni (vedi sotto) |
 | `.claude/chatmap/` | Copia di lavoro della mappa privata delle chat (`CHAT_MAP.md`, `graph.json`, `notes.json`, `graph.html`). Git la ignora: non va mai nel repository |
@@ -53,7 +53,7 @@ Claude Code legge questo file da solo all'inizio di ogni sessione su questo prog
 
 ## Regole da rispettare sempre
 0. **Prima di ogni push aggiorna la mappa della chat e ripubblicala nella pagina privata**: `chatmap.py update`, poi `digest` e le note delle richieste nuove con `annotate` (vedi la skill `chatmap`), poi `chatmap.py privata --esporta` e pubblica con lo strumento Artifact come dice, sullo stesso url. **Mai fare il commit di `.claude/chatmap/`**: il repository è pubblico e l'utente vuole la mappa privata. Se non la ripubblichi, quello che l'utente ha chiesto in questa sessione si perde quando il container viene chiuso.
-1. **Ad ogni rilascio** cambia il numero di `CACHE` in `sw.js` (ora `hoop-agent-v89`), così i telefoni scaricano la versione nuova.
+1. **Ad ogni rilascio** cambia il numero di `CACHE` in `sw.js` (ora `hoop-agent-v90`), così i telefoni scaricano la versione nuova.
 2. **I salvataggi vecchi devono continuare a funzionare.**
    - Lo stato è l'oggetto globale `S`, salvato in localStorage con la chiave `SAVE_KEY = 'superAgenteNBA.save.v2'`. Non cambiare la chiave.
    - Ogni campo nuovo va gestito anche quando manca, nella riga `if (S) { ... }` in fondo a `game.js` e/o con valori predefiniti (`|| 0`).
