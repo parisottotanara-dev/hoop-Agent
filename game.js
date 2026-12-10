@@ -4068,6 +4068,7 @@ const UI = {
     return `<div class="start">
       <div class="start-hero">${heroSVG(null)}</div>
       <h1>Hoop <span>Agent</span></h1>
+      <p class="tagline">Il gioco manageriale di basket</p>
       <p>Un telefono, due clienti in Europa e cinquantamila dollari. Il sogno è la lega americana.</p>
       ${UI.installHint()}
       <form onsubmit="event.preventDefault(); UI.start(this)">
@@ -4087,13 +4088,14 @@ const UI = {
     return `<div class="start welcome">
       <div class="start-hero">${heroSVG(null)}</div>
       <h1>Hoop <span>Agent</span></h1>
+      <p class="tagline">Il gioco manageriale di basket</p>
       <p>Scopri talenti, tratta contratti, crea campioni. Con un account ritrovi la tua agenzia su ogni telefono.</p>
       <div class="acct-btns">
         ${FB.gClient ? `<button class="btn big acct-g" id="w-google" onclick="Acct.google()">${ic('google')}Entra con Google</button>` : ''}
         <button class="btn big" id="w-email" onclick="UI.acctModal()">${ic('mail')}Entra con l'email</button>
         <button class="btn primary big" id="w-guest" onclick="UI.acctGuest()">Gioca senza account</button>
       </div>
-      <p class="small muted">Puoi entrare anche più tardi dalle Impostazioni: la partita che hai la porti con te. <a href="privacy.html">Privacy</a></p>
+      <p class="small muted">Puoi entrare anche più tardi dalle Impostazioni: la partita che hai la porti con te. <a href="gioco.html">Come si gioca</a> · <a href="privacy.html">Privacy</a></p>
     </div>`;
   },
   acctGuest() { Acct.welcomeDone(); track('senza-account'); this.render(); window.scrollTo(0, 0); },

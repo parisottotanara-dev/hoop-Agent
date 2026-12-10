@@ -1446,3 +1446,6 @@ button.pk.on { background: var(--acqua); font-weight: 800; }
 .start > p a, .start-links .linkbtn { color: #fff3d6; }
 .acct-form p { margin: 0; }
 .acct-form .actions { margin-top: 6px; }
+
+/* Sottotitolo sotto il nome nelle schermate iniziali (serve anche a Google) */
+.start > p.tagline { margin: -6px 0 10px; font: 800 italic 19px/1.1 BarlowC, sans-serif; text-transform: uppercase; letter-spacing: .5px; color: #ffd36b; }
