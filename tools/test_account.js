@@ -24,6 +24,7 @@ async function fake(route) {
     const ok = u => json(route, 200, { localId: u.uid, email: u.email, idToken: 'tok-' + u.uid, refreshToken: 'ref-' + u.uid, expiresIn: '3600' });
     if (op === 'signUp') { if (!/@/.test(b.email)) return err(route, 'INVALID_EMAIL'); if (users[b.email]) return err(route, 'EMAIL_EXISTS'); if ((b.password || '').length < 6) return err(route, 'WEAK_PASSWORD : Password should be at least 6 characters'); users[b.email] = { uid: 'u' + (++n), email: b.email, pw: b.password }; return ok(users[b.email]); }
     if (op === 'signInWithPassword') { const u = users[b.email]; if (!u || u.pw !== b.password) return err(route, 'INVALID_LOGIN_CREDENTIALS'); return ok(u); }
+    if (op === 'signInWithIdp') { const t = new URLSearchParams(b.postBody).get('id_token'), pl = JSON.parse(Buffer.from(t.split('.')[1], 'base64url')); const u = users[pl.email] = users[pl.email] || { uid: 'u' + (++n), email: pl.email }; return ok(u); }
     if (op === 'sendOobCode') return json(route, 200, { email: b.email });
     if (op === 'delete') { for (const k in users) if ('tok-' + users[k].uid === b.idToken) delete users[k]; return json(route, 200, {}); }
     return err(route, 'UNKNOWN');
@@ -56,8 +57,10 @@ const check = (ok, what) => { console.log((ok ? 'ok   ' : 'NO   ') + what); if (
   // telefono A: benvenuto
   const A = await phone();
   check(await A.isVisible('#w-email') && await A.isVisible('#w-guest'), 'A: alla prima apertura c\'è la schermata di benvenuto');
+  const gid = await A.evaluate(() => FB.gClient);
+  await A.evaluate(() => { FB.gClient = ''; UI.render(); });
   check(!(await A.isVisible('#w-google')), 'A: senza il codice di Google il pulsante Google non c\'è');
-  await A.evaluate(() => { FB.gClient = 'prova.apps.googleusercontent.com'; UI.render(); });
+  await A.evaluate(g => { FB.gClient = g || 'prova.apps.googleusercontent.com'; UI.render(); }, gid);
   check(await A.isVisible('#w-google') && await wide(A), 'A: con il codice di Google compaiono tre pulsanti e niente esce dallo schermo');
   await A.screenshot({ path: path.join(SHOTS, 'acct-1-benvenuto.png') });
   await A.evaluate(() => { FB.gClient = ''; UI.render(); });
@@ -117,7 +120,18 @@ const check = (ok, what) => { console.log((ok ? 'ok   ' : 'NO   ') + what); if (
   await C.reload(); await C.waitForTimeout(400);
   check(!(await C.isVisible('#w-guest')), 'C: riaprendo il benvenuto non torna');
 
-  for (const [k, pg] of [['A', A], ['B', B], ['C', C]]) check(!pg.errs.length, k + ': nessun errore' + (pg.errs.length ? ' → ' + pg.errs.join(' | ') : ''));
+  // telefono D: ritorno dalla pagina di Google con il lasciapassare nell'indirizzo
+  const D = await phone();
+  check(await D.isVisible('#w-google'), 'D: il pulsante "Entra con Google" c\'è');
+  const jwt = 'x.' + Buffer.from(JSON.stringify({ email: 'gigi.g@gmail.com', nonce: 'N1' })).toString('base64url') + '.y';
+  await D.evaluate(() => localStorage.setItem('hoopAgent.google', JSON.stringify({ state: 'S1', nonce: 'N1' })));
+  await D.goto('about:blank'); await D.goto(URL0 + '#id_token=' + jwt + '&state=S1'); await D.waitForTimeout(1200);
+  check(await D.evaluate(() => Acct.user && Acct.user.email) === 'gigi.g@gmail.com' && !/id_token/.test(await D.evaluate(() => location.href)), 'D: tornato da Google è dentro, e il lasciapassare sparisce dall\'indirizzo');
+  check(await D.isVisible('#f-agency'), 'D: senza partita online si fonda l\'agenzia');
+  await D.evaluate(() => { Acct.signOut(true); localStorage.setItem('hoopAgent.google', JSON.stringify({ state: 'S2', nonce: 'N2' })); });
+  await D.goto('about:blank'); await D.goto(URL0 + '#id_token=' + jwt + '&state=S2'); await D.waitForTimeout(1000);
+  check(!(await D.evaluate(() => Acct.user)), 'D: un lasciapassare non suo (nonce diverso) viene rifiutato');
+  for (const [k, pg] of [['A', A], ['B', B], ['C', C], ['D', D]]) check(!pg.errs.length, k + ': nessun errore' + (pg.errs.length ? ' → ' + pg.errs.join(' | ') : ''));
   console.log(fails ? `\n${fails} controlli non passati` : '\ntutto a posto');
   await b.close(); srv.close(); process.exit(fails ? 1 : 0);
 })();
