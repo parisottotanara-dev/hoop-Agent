@@ -23,6 +23,7 @@ Claude Code legge questo file da solo all'inizio di ogni sessione su questo prog
 - **Copia nella chat:** c'è anche una copia privata dentro claude.ai, https://claude.ai/artifact/HK9QifuLeLSMqDC6nJ3BWB, solo per l'utente, con il salvataggio nel suo account Claude.
   - Per aggiornarla: `python3 tools/build_artifact.py /percorso/hoop-agent.html`, poi pubblica con lo strumento Artifact passando quell'URL come `url`.
   - Ai tester si dà sempre il link del sito, non questo.
+- **itch.io** (scelta dell'utente del 10/12/2026, per farsi trovare): il gioco si può giocare anche dentro la pagina di itch.io dell'utente. Lo zip si crea con `python3 tools/build_itch.py /percorso/hoop-agent-itch.zip` (niente service worker; l'account si spegne da solo sugli indirizzi di itch, `Acct.enabled`, e la partita resta nel browser). Dopo un rilascio importante l'utente carica lo zip nuovo da "Edit game" → Uploads. La descrizione su itch rimanda a https://hoopagent.it/ per l'account e l'app.
 
 ## File principali
 | File | Cosa contiene |
@@ -53,7 +54,7 @@ Claude Code legge questo file da solo all'inizio di ogni sessione su questo prog
 
 ## Regole da rispettare sempre
 0. **Prima di ogni push aggiorna la mappa della chat e ripubblicala nella pagina privata**: `chatmap.py update`, poi `digest` e le note delle richieste nuove con `annotate` (vedi la skill `chatmap`), poi `chatmap.py privata --esporta` e pubblica con lo strumento Artifact come dice, sullo stesso url. **Mai fare il commit di `.claude/chatmap/`**: il repository è pubblico e l'utente vuole la mappa privata. Se non la ripubblichi, quello che l'utente ha chiesto in questa sessione si perde quando il container viene chiuso.
-1. **Ad ogni rilascio** cambia il numero di `CACHE` in `sw.js` (ora `hoop-agent-v91`), così i telefoni scaricano la versione nuova.
+1. **Ad ogni rilascio** cambia il numero di `CACHE` in `sw.js` (ora `hoop-agent-v92`), così i telefoni scaricano la versione nuova.
 2. **I salvataggi vecchi devono continuare a funzionare.**
    - Lo stato è l'oggetto globale `S`, salvato in localStorage con la chiave `SAVE_KEY = 'superAgenteNBA.save.v2'`. Non cambiare la chiave.
    - Ogni campo nuovo va gestito anche quando manca, nella riga `if (S) { ... }` in fondo a `game.js` e/o con valori predefiniti (`|| 0`).

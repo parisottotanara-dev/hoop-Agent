@@ -462,7 +462,7 @@ const FB = {
 const ACCT_KEY = 'hoopAgent.account', WELCOME_KEY = 'hoopAgent.benvenuto';
 const Acct = {
   st: null, timer: null, busy: false,
-  get enabled() { return /^https?:$/.test(location.protocol) && !window.claude && typeof CompressionStream !== 'undefined'; },
+  get enabled() { return /^https?:$/.test(location.protocol) && !window.claude && !/(^|\.)itch\.(zone|io)$/.test(location.hostname) && typeof CompressionStream !== 'undefined'; },
   get user() { return this.st && this.st.uid ? this.st : null; },
   read() { try { this.st = JSON.parse(localStorage.getItem(ACCT_KEY) || 'null'); } catch (e) { this.st = null; } return this.st; },
   write() { try { this.st ? localStorage.setItem(ACCT_KEY, JSON.stringify(this.st)) : localStorage.removeItem(ACCT_KEY); } catch (e) { /* ignora */ } },
@@ -4170,7 +4170,7 @@ const UI = {
     let framed = true; try { framed = window.self !== window.top; } catch (e) { /* dentro un'altra pagina */ }
     if (standalone || framed || window.claude || !/^https?:/.test(location.protocol)) return '';
     const ios = /iPhone|iPad|iPod/.test(navigator.userAgent);
-    return `<div class="install"><b>📲 Installa l'app</b><span>${ios
+    return `<div class="install"><b>${ic('phone')} Installa l'app</b><span>${ios
       ? 'In Safari tocca <b>Condividi</b> (il quadrato con la freccia) e poi <b>Aggiungi alla schermata Home</b>.'
       : 'Apri il menu del browser e scegli <b>Installa app</b> o <b>Aggiungi alla schermata Home</b>.'}
       Si aprirà a schermo intero e funzionerà anche senza internet.</span></div>`;
