@@ -457,7 +457,7 @@ const FB = {
   key: 'AIzaSyDWbKwWF2r4rGRCix4MS7usC7NFsHTfqyU',
   project: 'hoop-agent',
   // "ID client web" dell'accesso con Google (Firebase → Authentication → Google). Vuoto = pulsante Google nascosto.
-  gClient: '', // pronto: '70858337691-7lmaue8uitg07dnshs7ecu6tv7i0e1si.apps.googleusercontent.com', si accende quando Google accetta https://hoopagent.it/
+  gClient: '70858337691-7lmaue8uitg07dnshs7ecu6tv7i0e1si.apps.googleusercontent.com',
 };
 const ACCT_KEY = 'hoopAgent.account', WELCOME_KEY = 'hoopAgent.benvenuto';
 const Acct = {
