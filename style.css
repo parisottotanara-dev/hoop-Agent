@@ -1430,3 +1430,19 @@ button.pk.on { background: var(--acqua); font-weight: 800; }
 .qh-i { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; border: 2px solid currentColor; font-weight: 800; font-size: 13px; line-height: 1; }
 .qh-btn[aria-expanded="true"] .qh-i { background: #ffd23f; color: #1d1530; border-color: #1d1530; }
 .qh-txt { margin: 4px 0 0; }
+
+/* Account: schermata di benvenuto, accesso con email, scelta tra due partite */
+.welcome .acct-btns { display: grid; gap: 10px; margin: 18px 0 14px; }
+.welcome .acct-btns .btn { width: 100%; justify-content: center; display: inline-flex; align-items: center; gap: 8px; }
+.acct-btns .ic, .savebox .actions .ic { width: 18px; height: 18px; }
+.acct-form { display: grid; gap: 10px; margin: 10px 0; }
+.acct-form label { display: grid; gap: 4px; font-weight: 700; }
+.acct-form input { width: 100%; padding: 10px 12px; background: var(--panel); color: var(--ink); border: 2px solid var(--ink); border-radius: 6px; }
+.card.acct-pick { display: grid; gap: 6px; margin: 10px 0; }
+.card.acct-pick .btn { justify-self: start; }
+#set-acct .linkbtn { justify-self: start; margin-top: 2px; }
+/* testo sulla schermata iniziale: crema sul verde acqua, così si legge */
+.start > p, .start > p.small, .start > p.muted, .start-links { color: #fbecc6; }
+.start > p a, .start-links .linkbtn { color: #fff3d6; }
+.acct-form p { margin: 0; }
+.acct-form .actions { margin-top: 6px; }

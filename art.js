@@ -190,6 +190,8 @@ const ICON_PATHS = {
   pin: 'M12 21s-6.5-6.2-6.5-11a6.5 6.5 0 0 1 13 0c0 4.8-6.5 11-6.5 11ZM12 12.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5Z',
   sound: 'M3.5 9.5h3.5L11.5 5.5v13l-4.5-4H3.5ZM15 9a4 4 0 0 1 0 6M17.8 6.5a7.5 7.5 0 0 1 0 11',
   mute: 'M3.5 9.5h3.5L11.5 5.5v13l-4.5-4H3.5ZM15.5 9.5l5 5M20.5 9.5l-5 5',
+  mail: 'M3.5 6h17v12h-17zM3.5 6.5 12 13l8.5-6.5',
+  google: 'M20 12.2h-8M20 12.2A8 8 0 1 1 17.6 6.4',
 };
 function ic(name, cls = '') {
   const d = ICON_PATHS[name] || ICON_PATHS.spark;

@@ -401,6 +401,7 @@ function save() {
   S.savedAt = Date.now();
   try { localStorage.setItem(SAVE_KEY, JSON.stringify(S)); } catch (e) { /* storage pieno o bloccato */ }
   Cloud.schedule();
+  Acct.schedule();
 }
 // salvataggi vecchi: aggiorna i nomi parodia che sono stati cambiati (giocatori, record, premi, notizie, tutto)
 function fixNames() {
@@ -446,6 +447,158 @@ const Cloud = {
     try { await this.doc.set({ data: await gzip(JSON.stringify(S)), savedAt: S.savedAt, v: 1 }); } catch (e) { /* riprova al prossimo salvataggio */ }
   },
   async clear() { clearTimeout(this.timer); if (this.doc) try { await this.doc.delete(); } catch (e) { /* ignora */ } },
+};
+/* ================================================================== */
+/* Account (Firebase): accesso con Google o con email e partita online */
+/* ================================================================== */
+// Niente librerie di Firebase: si parla direttamente con i suoi indirizzi, così il gioco resta leggero.
+// La partita sta in Firestore in saves/{uid}, compressa. Le regole di Firestore fanno leggere a ognuno solo la sua.
+const FB = {
+  key: 'AIzaSyDWbKwWF2r4rGRCix4MS7usC7NFsHTfqyU',
+  project: 'hoop-agent',
+  // "ID client web" dell'accesso con Google (Firebase → Authentication → Google). Vuoto = pulsante Google nascosto.
+  gClient: '',
+};
+const ACCT_KEY = 'hoopAgent.account', WELCOME_KEY = 'hoopAgent.benvenuto';
+const Acct = {
+  st: null, timer: null, busy: false,
+  get enabled() { return /^https?:$/.test(location.protocol) && !window.claude && typeof CompressionStream !== 'undefined'; },
+  get user() { return this.st && this.st.uid ? this.st : null; },
+  read() { try { this.st = JSON.parse(localStorage.getItem(ACCT_KEY) || 'null'); } catch (e) { this.st = null; } return this.st; },
+  write() { try { this.st ? localStorage.setItem(ACCT_KEY, JSON.stringify(this.st)) : localStorage.removeItem(ACCT_KEY); } catch (e) { /* ignora */ } },
+  welcomeDone() { try { localStorage.setItem(WELCOME_KEY, '1'); } catch (e) { /* ignora */ } },
+  showWelcome() { let seen = false; try { seen = !!localStorage.getItem(WELCOME_KEY); } catch (e) { /* ignora */ } return this.enabled && !this.user && !seen; },
+  // errori di Firebase tradotti per chi gioca
+  msg(code) {
+    code = String(code || '');
+    if (/INVALID_LOGIN_CREDENTIALS|INVALID_PASSWORD|EMAIL_NOT_FOUND/.test(code)) return 'Email o password sbagliate.';
+    if (/EMAIL_EXISTS/.test(code)) return 'C\'è già un account con questa email: tocca "Entra".';
+    if (/WEAK_PASSWORD/.test(code)) return 'La password deve avere almeno 6 caratteri.';
+    if (/INVALID_EMAIL|MISSING_EMAIL/.test(code)) return 'Questa email non sembra giusta.';
+    if (/MISSING_PASSWORD/.test(code)) return 'Scrivi la password.';
+    if (/TOO_MANY_ATTEMPTS/.test(code)) return 'Troppi tentativi. Riprova tra qualche minuto.';
+    if (/USER_DISABLED/.test(code)) return 'Questo account è stato bloccato.';
+    if (/CREDENTIAL_TOO_OLD|TOKEN_EXPIRED|USER_NOT_FOUND/.test(code)) return 'Per sicurezza esci, rientra e riprova.';
+    if (/NET/.test(code)) return 'Serve internet per farlo. Controlla la connessione.';
+    return 'Qualcosa non ha funzionato. Riprova tra poco.';
+  },
+  async api(path, body) {
+    let r;
+    try { r = await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:${path}?key=${FB.key}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }); }
+    catch (e) { throw new Error('NET'); }
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error((j.error && j.error.message) || 'HTTP_' + r.status);
+    return j;
+  },
+  logged(j, how) {
+    const old = this.st && this.st.uid === j.localId ? this.st : {};
+    this.st = { uid: j.localId, email: j.email || old.email || '', how, idToken: j.idToken, refresh: j.refreshToken, exp: Date.now() + (+j.expiresIn || 3600) * 1000, syncT: old.syncT, dirty: old.dirty };
+    this.write(); this.welcomeDone(); track('accesso-' + how);
+  },
+  async token() {
+    if (!this.user) throw new Error('USER_NOT_FOUND');
+    if (Date.now() < this.st.exp - 60000) return this.st.idToken;
+    let r;
+    try { r = await fetch(`https://securetoken.googleapis.com/v1/token?key=${FB.key}`, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: 'grant_type=refresh_token&refresh_token=' + encodeURIComponent(this.st.refresh) }); }
+    catch (e) { throw new Error('NET'); }
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) { const m = (j.error && j.error.message) || 'TOKEN_EXPIRED'; if (/TOKEN_EXPIRED|USER_NOT_FOUND|USER_DISABLED|INVALID_REFRESH/.test(m)) this.signOut(true); throw new Error(m); }
+    Object.assign(this.st, { idToken: j.id_token, refresh: j.refresh_token, exp: Date.now() + (+j.expires_in || 3600) * 1000 }); this.write();
+    return this.st.idToken;
+  },
+  async signIn(email, pw) { this.logged(await this.api('signInWithPassword', { email, password: pw, returnSecureToken: true }), 'email'); },
+  async signUp(email, pw) { this.logged(await this.api('signUp', { email, password: pw, returnSecureToken: true }), 'email'); },
+  async resetPw(email) { await this.api('sendOobCode', { requestType: 'PASSWORD_RESET', email }); },
+  // Google: si va alla pagina di Google e si torna qui con il lasciapassare nell'indirizzo (funziona anche con l'app installata)
+  google() {
+    if (!FB.gClient) return;
+    const rnd = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, '0')).join('');
+    const g = { state: rnd(), nonce: rnd() };
+    try { localStorage.setItem('hoopAgent.google', JSON.stringify(g)); } catch (e) { /* ignora */ }
+    const q = new URLSearchParams({ client_id: FB.gClient, redirect_uri: location.origin + '/', response_type: 'id_token', scope: 'openid email profile', nonce: g.nonce, state: g.state, prompt: 'select_account' });
+    location.href = 'https://accounts.google.com/o/oauth2/v2/auth?' + q;
+  },
+  async googleBack() {
+    if (!/id_token=|error=/.test(location.hash)) return false;
+    const h = new URLSearchParams(location.hash.slice(1));
+    history.replaceState(null, '', location.pathname + location.search);
+    let g = null; try { g = JSON.parse(localStorage.getItem('hoopAgent.google') || 'null'); localStorage.removeItem('hoopAgent.google'); } catch (e) { /* ignora */ }
+    const t = h.get('id_token');
+    if (!t || !g || h.get('state') !== g.state) { if (h.get('error') !== 'access_denied') toast('L\'accesso con Google non è andato a buon fine. Riprova.', 'bad', 'Accesso'); return false; }
+    try {
+      const pl = JSON.parse(atob(t.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));
+      if (pl.nonce !== g.nonce) throw new Error('NONCE');
+      this.logged(await this.api('signInWithIdp', { postBody: `id_token=${t}&providerId=google.com`, requestUri: location.origin + '/', returnSecureToken: true, returnIdpCredential: true }), 'google');
+      return true;
+    } catch (e) { toast(this.msg(e.message), 'bad', 'Accesso con Google'); return false; }
+  },
+  signOut(quiet) {
+    clearTimeout(this.timer); this.st = null; this.write();
+    if (!quiet) { track('uscita'); toast('Sei uscito. La partita resta su questo telefono.', 'info', 'Account'); }
+    UI.closeModal(); UI.render();
+  },
+  docUrl() { return `https://firestore.googleapis.com/v1/projects/${FB.project}/databases/(default)/documents/saves/${this.st.uid}`; },
+  async pull() {
+    const r = await fetch(this.docUrl(), { headers: { Authorization: 'Bearer ' + await this.token() } }).catch(() => { throw new Error('NET'); });
+    if (r.status === 404) return null;
+    if (!r.ok) throw new Error('HTTP_' + r.status);
+    const f = (await r.json()).fields || {}, v = k => f[k] ? (f[k].stringValue != null ? f[k].stringValue : f[k].integerValue) : null;
+    return { d: v('d'), t: +v('t') || 0, season: v('s') || '', agency: v('a') || '' };
+  },
+  async push() {
+    if (!this.user || !S) return;
+    clearTimeout(this.timer);
+    const t = Date.now();
+    const body = { fields: { d: { stringValue: await gzip(JSON.stringify(S)) }, t: { integerValue: String(t) }, s: { stringValue: seasonLabel() }, a: { stringValue: S.agency || '' }, v: { integerValue: '1' } } };
+    const r = await fetch(this.docUrl(), { method: 'PATCH', headers: { Authorization: 'Bearer ' + await this.token(), 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).catch(() => { throw new Error('NET'); });
+    if (!r.ok) throw new Error('HTTP_' + r.status);
+    if (this.user) { this.st.syncT = t; this.st.dirty = false; this.write(); }
+  },
+  // dopo ogni salvataggio: la copia online parte qualche secondo dopo, così non si manda una copia a ogni tocco
+  schedule() {
+    if (!this.user || this.busy) return;
+    if (!this.st.dirty) { this.st.dirty = true; this.write(); }
+    clearTimeout(this.timer);
+    this.timer = setTimeout(() => this.push().catch(() => { /* riprova al prossimo salvataggio */ }), 4000);
+  },
+  flush() { if (this.user && this.st.dirty && this.timer) this.push().catch(() => { /* ignora */ }); },
+  async adopt(rem) {
+    const obj = JSON.parse(await gunzip(rem.d));
+    this.busy = true;
+    try { localStorage.setItem(SAVE_KEY, JSON.stringify(obj)); } catch (e) { this.busy = false; throw new Error('SPACE'); }
+    this.st.syncT = rem.t; this.st.dirty = false; this.write();
+    try { sessionStorage.setItem('hoopAgent.ritrovata', obj.agency || '1'); } catch (e) { /* ignora */ }
+    location.reload();
+  },
+  // all'avvio e dopo l'accesso: chi è più nuovo, la partita sul telefono o quella online?
+  async sync(after) {
+    if (!this.user) return;
+    let rem;
+    try { rem = await this.pull(); } catch (e) { return; }
+    const st = this.st;
+    if (!rem || !rem.d) { if (S) await this.push().catch(() => {}); return after && after(); }
+    if (!S) return this.adopt(rem);
+    if (rem.t === st.syncT) { if (st.dirty) await this.push().catch(() => {}); return after && after(); }
+    if (st.syncT && rem.t > st.syncT && !st.dirty) return this.adopt(rem);
+    UI.acctConflict(rem);
+  },
+  async init() {
+    if (!this.enabled) return;
+    this.read();
+    try { const a = sessionStorage.getItem('hoopAgent.ritrovata'); if (a) { sessionStorage.removeItem('hoopAgent.ritrovata'); toast(`Bentornato! Ecco la partita di ${a}.`, 'good', 'Partita ritrovata'); } } catch (e) { /* ignora */ }
+    const back = await this.googleBack();
+    if (back) UI.render();
+    if (this.user) await this.sync(back ? () => { UI.render(); toast('Da ora la partita si salva anche online.', 'good', 'Sei dentro'); } : null);
+    addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') this.flush(); });
+  },
+  // cancella la partita online e l'account
+  async remove() {
+    const tok = await this.token();
+    const r = await fetch(this.docUrl(), { method: 'DELETE', headers: { Authorization: 'Bearer ' + tok } }).catch(() => { throw new Error('NET'); });
+    if (!r.ok && r.status !== 404) throw new Error('HTTP_' + r.status);
+    await this.api('delete', { idToken: tok });
+    track('account-cancellato'); this.signOut(true);
+  },
 };
 /* ================================================================== */
 /* Pareri, statistiche anonime e copia del salvataggio                 */
@@ -3862,7 +4015,7 @@ const UI = {
 
   render() {
     const app = document.getElementById('app');
-    if (!S) { app.innerHTML = this.startScreen(); return; }
+    if (!S) { app.innerHTML = Acct.showWelcome() ? this.welcomeScreen() : this.startScreen(); return; }
     const inbox = S.inbox.length;
     const nOffers = S.offers.length;
     const advLabel = { fa: 'Avanza settimana ▶', reg: 'Gioca settimana ▶', po: !lgOpen() || S.po && S.po.champ != null && S.po.season === seasonLabel() ? 'Chiudi la stagione ▶' : 'Vai ai playoff ▶', draft: lgOpen() ? 'Vai al Draft ▶' : 'Vai all\'estate ▶' }[S.phase];
@@ -3925,10 +4078,90 @@ const UI = {
       <div class="rules"><p>Si comincia dai palazzetti d'Europa: scopri un ragazzo nelle giovanili prima di tutti, conquista la sua fiducia e portalo fino al Draft. Il giorno che un tuo cliente arriva nella lega americana, quelle porte si aprono anche per te.</p>
         <p>Firma i campioni che gli altri agenti non riescono nemmeno a incontrare, fai crescere la tua agenzia e prova a portare un tuo cliente oltre i record di Walt Ciambella e LeRoy Jambalaya.</p></div>
       ${has ? '<p class="small">C\'è una partita salvata: verrà sovrascritta.</p>' : ''}
-      <p class="start-links"><button class="linkbtn" onclick="UI.importModal()">Hai un salvataggio? Caricalo</button> · <button class="linkbtn" onclick="openFeedback()">Dai un parere</button></p>
+      <p class="start-links">${Acct.enabled && !Acct.user ? '<button class="linkbtn" onclick="UI.acctModal()">Hai un account? Entra</button> · ' : ''}<button class="linkbtn" onclick="UI.importModal()">Hai un salvataggio? Caricalo</button> · <button class="linkbtn" onclick="openFeedback()">Dai un parere</button></p>
       <p class="small muted">Squadre, giocatori, sponsor e personaggi famosi sono parodie con nomi storpiati. <a href="privacy.html">Privacy</a></p>
     </div>`;
   },
+  /* ---------- Account ---------- */
+  welcomeScreen() {
+    return `<div class="start welcome">
+      <div class="start-hero">${heroSVG(null)}</div>
+      <h1>Hoop <span>Agent</span></h1>
+      <p>Scopri talenti, tratta contratti, crea campioni. Con un account ritrovi la tua agenzia su ogni telefono.</p>
+      <div class="acct-btns">
+        ${FB.gClient ? `<button class="btn big acct-g" id="w-google" onclick="Acct.google()">${ic('google')}Entra con Google</button>` : ''}
+        <button class="btn big" id="w-email" onclick="UI.acctModal()">${ic('mail')}Entra con l'email</button>
+        <button class="btn primary big" id="w-guest" onclick="UI.acctGuest()">Gioca senza account</button>
+      </div>
+      <p class="small muted">Puoi entrare anche più tardi dalle Impostazioni: la partita che hai la porti con te. <a href="privacy.html">Privacy</a></p>
+    </div>`;
+  },
+  acctGuest() { Acct.welcomeDone(); track('senza-account'); this.render(); window.scrollTo(0, 0); },
+  acctModal(mode = 'in') {
+    const reg = mode === 'up';
+    this.openModal(`<h3>${reg ? 'Crea il tuo account' : 'Entra con l\'email'}</h3>
+      <form class="acct-form" onsubmit="event.preventDefault(); UI.acctGo('${mode}')">
+        <label>Email<input type="email" id="a-email" autocomplete="email" required value="${esc(this.acctMail || '')}"></label>
+        <label>Password<input type="password" id="a-pw" autocomplete="${reg ? 'new-password' : 'current-password'}" minlength="6" required></label>
+        ${reg ? '<p class="small muted">Almeno 6 caratteri.</p>' : ''}
+        <p class="bad small" id="a-err" hidden></p>
+        <div class="actions"><button class="btn primary" id="a-go">${reg ? 'Crea l\'account' : 'Entra'}</button><button type="button" class="btn" onclick="UI.closeModal()">Annulla</button></div>
+      </form>
+      <p class="small">${reg ? 'Hai già un account? <button class="linkbtn" onclick="UI.acctKeep(); UI.acctModal(\'in\')">Entra</button>'
+        : 'Prima volta? <button class="linkbtn" id="a-new" onclick="UI.acctKeep(); UI.acctModal(\'up\')">Crea un account</button> · <button class="linkbtn" onclick="UI.acctReset()">Password dimenticata?</button>'}</p>`);
+  },
+  acctKeep() { const e = document.getElementById('a-email'); if (e) this.acctMail = e.value.trim(); },
+  acctErr(t) { const e = document.getElementById('a-err'); if (e) { e.hidden = false; e.textContent = t; } const b = document.getElementById('a-go'); if (b) b.disabled = false; },
+  async acctGo(mode) {
+    const email = document.getElementById('a-email').value.trim(), pw = document.getElementById('a-pw').value;
+    this.acctMail = email;
+    const b = document.getElementById('a-go'); if (b) b.disabled = true;
+    try { await (mode === 'up' ? Acct.signUp(email, pw) : Acct.signIn(email, pw)); }
+    catch (e) { return this.acctErr(Acct.msg(e.message)); }
+    this.closeModal();
+    await Acct.sync(() => { this.render(); toast(S ? 'Da ora la partita si salva anche online.' : 'Fonda la tua agenzia: si salverà anche online.', 'good', mode === 'up' ? 'Account creato' : 'Sei dentro'); });
+  },
+  async acctReset() {
+    const email = (document.getElementById('a-email') || {}).value;
+    if (!email || !email.includes('@')) return this.acctErr('Scrivi qui sopra la tua email, poi tocca di nuovo "Password dimenticata?".');
+    try { await Acct.resetPw(email.trim()); } catch (e) { if (!/EMAIL_NOT_FOUND/.test(e.message)) return this.acctErr(Acct.msg(e.message)); }
+    this.closeModal(); toast('Se c\'è un account con questa email, ti arriva un messaggio per scegliere una password nuova. Guarda anche nella posta indesiderata.', 'info', 'Controlla la posta');
+  },
+  acctBox() {
+    if (!Acct.enabled) return '';
+    const u = Acct.user;
+    if (!u) return `<div class="card savebox" id="set-acct"><b>Account</b>
+      <span class="small muted">Entra per salvare la partita anche online e ritrovarla su ogni telefono.</span>
+      <div class="actions">${FB.gClient ? `<button class="btn primary sm" onclick="Acct.google()">${ic('google')}Google</button>` : ''}<button class="btn ${FB.gClient ? '' : 'primary '}sm" onclick="UI.acctModal()">${ic('mail')}Email</button></div></div>`;
+    return `<div class="card savebox" id="set-acct"><b>Account</b>
+      <span class="small muted">Sei dentro come <b>${esc(u.email || 'giocatore Google')}</b>. La partita si salva anche online${u.dirty ? '; l\'ultima copia partirà appena c\'è internet' : ''}.</span>
+      <div class="actions"><button class="btn sm" onclick="UI.acctSave()">Salva ora</button><button class="btn sm" onclick="Acct.signOut()">Esci</button></div>
+      <button class="linkbtn small" onclick="UI.acctDelAsk()">Cancella l'account e la partita online</button></div>`;
+  },
+  async acctSave() { try { await Acct.push(); toast('Partita salvata online.', 'good', 'Fatto'); } catch (e) { toast(Acct.msg(e.message), 'bad', 'Non salvata'); } },
+  acctDelAsk() {
+    this.openModal(`<h3>Cancellare l'account?</h3><p>Spariscono l'account e la partita online. Quella su questo telefono resta.</p>
+      <p class="bad small" id="a-err" hidden></p>
+      <div class="actions"><button class="btn bad" id="a-go" onclick="UI.acctDel()">Sì, cancella</button><button class="btn" onclick="UI.closeModal()">No</button></div>`);
+  },
+  async acctDel() {
+    const b = document.getElementById('a-go'); if (b) b.disabled = true;
+    try { await Acct.remove(); } catch (e) { return this.acctErr(Acct.msg(e.message)); }
+    toast('Account e partita online cancellati.', 'info', 'Fatto');
+  },
+  // la partita sul telefono e quella online sono diverse: decide chi gioca
+  acctConflict(rem) {
+    this.acctRem = rem;
+    const when = t => t ? new Date(t).toLocaleString('it-IT', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '';
+    this.openModal(`<h3>Due partite diverse</h3>
+      <p class="small">Su questo telefono e online ci sono due partite diverse. Quale vuoi tenere? L'altra verrà sostituita.</p>
+      <div class="card acct-pick"><b>Su questo telefono</b><span class="small">${esc(S.agency)} · stagione ${esc(seasonLabel())}${S.savedAt ? ' · ' + when(S.savedAt) : ''}</span>
+        <button class="btn sm" id="a-local" onclick="UI.acctKeepLocal()">Tieni questa</button></div>
+      <div class="card acct-pick"><b>Online</b><span class="small">${esc(rem.agency)} · stagione ${esc(rem.season)} · ${when(rem.t)}</span>
+        <button class="btn primary sm" id="a-remote" onclick="UI.acctKeepRemote()">Tieni questa</button></div>`);
+  },
+  async acctKeepLocal() { this.closeModal(); try { await Acct.push(); toast('Hai tenuto la partita di questo telefono, ora è anche online.', 'good', 'Fatto'); } catch (e) { toast(Acct.msg(e.message), 'bad', 'Non salvata'); } },
+  async acctKeepRemote() { this.closeModal(); try { await Acct.adopt(this.acctRem); } catch (e) { toast(Acct.msg(e.message), 'bad', 'Non caricata'); } },
   // Invito a installare l'app: solo nel browser del telefono, non quando è già installata
   installHint() {
     const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
@@ -4065,8 +4298,9 @@ const UI = {
           <input type="checkbox" id="set-cup" class="switch" ${S.watchCup !== false ? 'checked' : ''} onchange="UI.setCup(this.checked)">
         </label>
       </div>
+      ${this.acctBox()}
       <div class="card savebox"><b>Il tuo salvataggio</b>
-        <span class="small muted">La partita è salvata solo su questo dispositivo, e Safari a volte cancella i dati dei siti che non apri da un po'. Esportala ogni tanto: con il file (o il codice) la riprendi anche su un altro telefono.${S.lastExport != null ? ` Ultima esportazione: stagione ${S.lastExport}-${String(S.lastExport + 1).slice(2)}.` : ''}</span>
+        <span class="small muted">${Acct.user ? 'Oltre che online, puoi tenerne una copia in un file o in un codice.' : 'La partita è salvata solo su questo dispositivo, e Safari a volte cancella i dati dei siti che non apri da un po\'. Esportala ogni tanto: con il file (o il codice) la riprendi anche su un altro telefono.'}${S.lastExport != null ? ` Ultima esportazione: stagione ${S.lastExport}-${String(S.lastExport + 1).slice(2)}.` : ''}</span>
         <div class="actions"><button class="btn primary sm" onclick="UI.doExport()">Esporta file</button><button class="btn sm" onclick="UI.doCopyCode()">Copia codice</button><button class="btn sm" onclick="UI.importModal()">Importa</button></div></div>
       <div class="card savebox"><b>Ti piace il gioco? Cosa cambieresti?</b>
         <span class="small muted">È ancora in prova: ogni parere aiuta a migliorarlo. Bastano due minuti.</span>
@@ -5840,3 +6074,4 @@ if (S) for (const p of Object.values(S.players)) if (p.school === 'Liceo di Akro
 if (S && S.phase === 'fa') for (const p of clients()) if (p.tradeDone === S.season) p.tradeDone = null;
 UI.render();
 Cloud.init();
+Acct.init();
