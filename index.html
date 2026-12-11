@@ -2,6 +2,9 @@
 <html lang="it">
 <head>
   <meta charset="utf-8">
+  <!-- Sicurezza: il sito può parlare solo con i servizi che usa davvero (account, partita online, contatore) -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://gc.zgo.at; connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com https://hoop-agent.goatcounter.com; img-src 'self' data: https://hoop-agent.goatcounter.com; style-src 'self' 'unsafe-inline'; font-src 'self'; media-src 'self' data:; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
   <meta name="theme-color" content="#4b2c83">
   <title>Hoop Agent · Gioco manageriale di basket gratis, in italiano</title>
