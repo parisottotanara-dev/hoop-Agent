@@ -1449,3 +1449,17 @@ button.pk.on { background: var(--acqua); font-weight: 800; }
 
 /* Sottotitolo sotto il nome nelle schermate iniziali (serve anche a Google) */
 .start > p.tagline { margin: -6px 0 10px; font: 800 italic 19px/1.1 BarlowC, sans-serif; text-transform: uppercase; letter-spacing: .5px; color: #ffd36b; }
+
+/* Esito di un imprevisto: resta dove c'era l'imprevisto, con la scelta fatta e com'è andata */
+.ev-res .res-tag { display: inline-block; margin-bottom: 4px; padding: 1px 8px; border: 1.5px solid var(--ink); border-radius: 4px; background: var(--panel);
+  font-family: var(--disp); font-weight: 800; font-style: italic; font-size: 14px; text-transform: uppercase; color: var(--ink); }
+.ev-res.ok .res-tag { background: #8fd6a0; }
+.ev-res.ko .res-tag { background: #f3a08f; }
+.ev-res.ok { border-left: 6px solid #2e9e57 !important; }
+.ev-res.ko { border-left: 6px solid #d2553f !important; }
+.ev-res .res-ch { margin-top: 2px !important; }
+.ev-res .res-ch b { color: var(--ink); }
+.ev p.res-story { margin: 10px 0 0; font-size: 15px; line-height: 1.4; color: var(--ink) !important; }
+.ev p.res-fx { margin: 8px 0 0; font-size: 13px; }
+.ev p.res-risk { color: #b3412c !important; }
+.ev-res .actions { margin-top: 10px; display: flex; gap: 8px; flex-wrap: wrap; }

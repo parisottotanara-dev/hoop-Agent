@@ -1867,12 +1867,13 @@ function resolveEvent(instId, idx) {
   const f = { ...ch.fx }, pr = choiceProb(ch, inst, p);
   // cambia il rapporto con squadra e sponsor in base alla scelta
   applyFx({ tr: ch.tr, br: ch.br }, inst, p);
-  let out;
+  // good: true è andata bene, false è andata male, null non c'era niente di incerto
+  let good = null, fx;
   if (f.odds) {
     const [, win, bad] = f.odds; delete f.odds;
-    const ok = chance(pr), res = ok ? win : bad;
+    good = chance(pr); const res = good ? win : bad;
     applyFx(f, inst, p); applyFx(res, inst, p);
-    out = (ok ? '✅ È andata bene! ' : '❌ Non è andata come speravi. ') + [fxText(f, inst), fxText(res, inst)].filter(Boolean).join(' · ');
+    fx = [fxText(f, inst), fxText(res, inst)].filter(Boolean).join(' · ');
   } else if (ch.ask && !chance(pr)) {
     // la controparte dice di no: paghi comunque i costi e il rapporto peggiora
     const no = { cash: f.cash < 0 ? f.cash : 0 };
@@ -1880,20 +1881,29 @@ function resolveEvent(instId, idx) {
     if (ch.ask === 'team') no.tr = -3;
     if (ch.ask === 'brand') no.br = -3;
     applyFx(no, inst, p);
-    out = `❌ ${WHO_TXT[ch.ask].replace(/^./, c => c.toUpperCase())} non ha accettato. ${fxText(no, inst)}`;
+    good = false; fx = fxText(no, inst);
   } else {
     applyFx(f, inst, p);
-    out = (ch.ask ? '✅ Ha accettato! ' : '') + (fxText(f, inst) || 'Fatto.');
+    if (ch.ask) good = true;
+    fx = fxText(f, inst);
   }
+  // com'è andata, raccontato: la frase dell'esito se c'è, altrimenti quella di sempre
+  const story = good == null ? '' : fillText((good ? ch.ok : ch.ko) || '', inst.data)
+    || (ch.ask && !ch.fx.odds ? (good ? 'Ha accettato!' : `${WHO_TXT[ch.ask].replace(/^./, c => c.toUpperCase())} non ha accettato.`)
+      : good ? 'È andata bene!' : 'Non è andata come speravi.');
+  let risk = '';
   if (ch.risk && p && !(ch.risk.fx.dropSponsor && !p.sponsors.length) && chance(ch.risk.p)) {
     applyFx(ch.risk.fx, inst, p);
-    out += ` · ⚠️ ${ch.risk.note.replace(/^./, c => c.toUpperCase())}: ${fxText(ch.risk.fx, inst)}`;
+    risk = `${ch.risk.note.replace(/^./, c => c.toUpperCase())}: ${fxText(ch.risk.fx, inst)}`;
   }
   S.inbox = S.inbox.filter(x => x.id !== instId);
-  addNews(`${inst.ico} <b>${esc(inst.title)}</b> → ${esc(chLabel(ch, inst))}. ${esc(out)}`);
-  const after = evAfter; evAfter = null;
+  const label = chLabel(ch, inst);
+  addNews(`${inst.ico} <b>${esc(inst.title)}</b> → ${esc(label)}. ${esc([story, fx, risk].filter(Boolean).join(' · '))}`);
+  const after = evAfter && P(evAfter.pid) ? evAfter : null; evAfter = null;
+  // l'esito resta scritto dove c'era l'imprevisto, finché non tocchi "Ho capito" o passa la settimana
+  S.evDone = S.evDone || [];
+  S.evDone.push({ id: inst.id, ico: inst.ico, title: inst.title, pid: inst.pid, rare: inst.rare, label, story, good, fx, risk, after });
   save(); UI.render();
-  if (after && P(after.pid)) UI.evAfterModal(after, `${chLabel(ch, inst)}: ${out}`); else toast(`${chLabel(ch, inst)}: ${out}`);
 }
 function lose(p) {
   if (S.chal) for (const c of S.chal.list) if (c.id === 'loyal' && !c.done) c.failed = true;
@@ -2985,6 +2995,7 @@ function advance() {
     toast(`Hai ${S.inbox.length === 1 ? 'un imprevisto' : S.inbox.length + ' imprevisti'} da risolvere prima di andare avanti.`, 'warn', 'Prima decidi!');
     return;
   }
+  S.evDone = [];
   // i playoff si giocano nella loro schermata; si va avanti solo a campione deciso
   // (finché la lega americana è chiusa si giocano da soli, senza schermata)
   if (S.phase === 'po' && lgOpen() && !UI.autoPo && !(S.po && S.po.season === seasonLabel() && S.po.champ != null)) return UI.openPlayoffs();
@@ -4230,7 +4241,7 @@ const UI = {
       ${poOn() && lgOpen() ? this.poHomeCard() : ''}
       <section class="box"><div class="box-h"><h2>Questa settimana</h2>${S.inbox.length ? `<span class="pill warn">${S.inbox.length} da decidere</span>` : ''}</div>
       ${(S.spRes || []).length ? `<div class="evs">${this.spCards()}</div>` : ''}
-      ${S.inbox.length ? `<div class="evs">${S.inbox.map(e => this.eventCard(e)).join('')}</div>`
+      ${S.inbox.length || (S.evDone || []).length ? `<div class="evs">${[...S.inbox, ...(S.evDone || [])].sort((a, b) => a.id - b.id).map(e => e.label != null ? this.evResCard(e) : this.eventCard(e)).join('')}</div>`
         : (S.spRes || []).length ? '' : `<div class="ev calm"><div class="ev-top"><div class="ev-ico">${ic('ball')}</div><div><h3>Settimana tranquilla</h3><p>${CALM[S.turn % CALM.length]} Premi <b>${{ fa: 'Avanza settimana', reg: 'Gioca settimana', po: 'Vai ai playoff', draft: 'Vai al Draft' }[S.phase]}</b> per andare avanti.</p></div></div></div>`}
       </section>
       </div>
@@ -4321,6 +4332,20 @@ const UI = {
         return `<button onclick="resolveEvent(${e.id}, ${i})">${esc(chLabel(ch, e))}<small>${esc(choiceHint(ch, e, p))}</small></button>`;
       }).join('')}</div></div>`;
   },
+  // Com'è andato un imprevisto: resta al suo posto in Home con la scelta fatta, il racconto e gli effetti
+  evResCard(r) {
+    const p = r.pid != null ? P(r.pid) : null, a = r.after, tag = r.good === true ? 'ok' : r.good === false ? 'ko' : '';
+    return `<div class="ev ev-res ${tag} ${r.rare ? 'rare' : ''}">
+      <div class="ev-top">${p ? `<div class="ev-av">${avatarSVG(p, 54)}<span>${ic(emoIcon(r.ico))}</span></div>` : `<div class="ev-ico">${ic(emoIcon(r.ico))}</div>`}
+        <div><span class="res-tag">${tag === 'ok' ? 'È andata bene' : tag === 'ko' ? 'È andata male' : 'Fatto'}</span><h3>${esc(r.title)}</h3>
+        <p class="res-ch">Hai scelto: <b>${esc(r.label)}</b></p></div></div>
+      ${r.story ? `<p class="res-story">${esc(r.story)}</p>` : ''}
+      ${a ? `<p class="res-story"><b>${esc(a.title)}</b> ${a.text}</p>` : ''}
+      ${r.fx ? `<p class="res-fx">${esc(r.fx)}</p>` : ''}
+      ${r.risk ? `<p class="res-fx res-risk">${esc(r.risk)}</p>` : ''}
+      <div class="actions">${a ? `<button class="btn primary sm" id="ev-go" onclick="UI.player(${a.pid})">Vai al giocatore</button>` : ''}<button class="btn sm ${a ? '' : 'primary'}" onclick="UI.evSeen(${r.id})">Ho capito</button></div></div>`;
+  },
+  evSeen(id) { S.evDone = (S.evDone || []).filter(x => x.id !== id); save(); this.render(); },
   agencyRanking() {
     const tot = {}; RIVALS.forEach(r => tot[r] = 0);
     let mine = 0;
@@ -5387,12 +5412,6 @@ const UI = {
   },
 
   /* ---------- Modale ---------- */
-  evAfterModal(a, sub) {
-    const p = P(a.pid);
-    this.openModal(`<div class="tk-head">${avatarSVG(p, 56)}<div><h3>${esc(a.title)}</h3><p class="muted small">${esc(p.name)}</p></div></div>
-      <p>${a.text}</p><p class="muted small">${esc(sub)}</p>
-      <div class="actions"><button class="btn primary" id="ev-go" onclick="UI.player(${p.id})">Vai al giocatore</button><button class="btn" onclick="UI.closeModal()">Chiudi</button></div>`);
-  },
   openModal(html) { hideToast(); document.getElementById('modal-body').innerHTML = deEmo(html); document.getElementById('modal').classList.remove('hidden'); },
   closeModal() { document.getElementById('modal').classList.add('hidden'); },
   loanModal() {

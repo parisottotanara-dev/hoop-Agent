@@ -1,5 +1,5 @@
 // Prova che gli imprevisti facciano succedere davvero quello che raccontano. Uso: node tools/test_imprevisti.js [telefono] [cartella foto]
-// Controlla: lo scout che trova un ragazzo (in Europa e nella lega americana) e la finestra che porta alla sua scheda,
+// Controlla: lo scout che trova un ragazzo (in Europa e nella lega americana) e l'esito, scritto al posto dell'imprevisto, che porta alla sua scheda,
 // il gemello che diventa cliente, la cessione con la squadra nuova, il cambio di college, gli imprevisti sugli sponsor
 // solo per chi ne ha uno, e niente che esca dallo schermo.
 const { chromium, devices } = require('playwright');
@@ -16,7 +16,8 @@ const DEV = process.argv[2] || 'iPhone SE', DIR = process.argv[3];
   const wide = () => pg.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1);
   const shot = async n => { if (DIR) await pg.screenshot({ path: `${DIR}/${n}.png` }); };
   await pg.evaluate(() => {
-    Tutorial.end(); S.missionsDone = true; S.cash = 5e6; window.TOASTS = []; window.toast = m => TOASTS.push(m);
+    Tutorial.end(); S.missionsDone = true; S.cash = 5e6; window.TOASTS = []; window.toast = m => TOASTS.push(m); UI.go('home');
+    window.card = () => { const c = [...document.querySelectorAll('.ev-res')].pop(); return c ? c.innerText : ''; };
     window.fire = (id, pid, ci) => { const e = EVENTS.find(x => x.id === id); createEvent(e, pid == null ? null : P(pid)); const inst = S.inbox[S.inbox.length - 1]; resolveEvent(inst.id, ci); return inst; };
   });
 
@@ -25,13 +26,13 @@ const DEV = process.argv[2] || 'iPhone SE', DIR = process.argv[3];
     const before = new Set(Object.keys(S.players)); fire('osservatore', null, 0);
     const g = Object.values(S.players).find(p => !before.has(String(p.id)));
     const t0 = S.turn; S.turn = Math.max(S.turn, 6); const mv = g && UI.nextMove().includes(g.name); S.turn = t0;
-    return g && { id: g.id, mv, eu: inEu(g), school: g.school, ch: openChance(g), modal: !document.getElementById('modal').classList.contains('hidden'), go: !!document.getElementById('ev-go') };
+    return g && { id: g.id, mv, eu: inEu(g), school: g.school, ch: openChance(g), card: card(), go: !!document.getElementById('ev-go') };
   });
   ok(g1, 'lo scout non ha trovato nessuno');
   ok(g1 && g1.eu, 'con la lega chiusa il ragazzo deve stare in Europa: ' + (g1 && g1.school));
   ok(g1 && g1.ch > 0.9, 'il ragazzo trovato deve accettare di incontrarti: ' + (g1 && g1.ch));
-  ok(g1 && g1.modal && g1.go, 'dopo il viaggio deve aprirsi la finestra con "Vai al giocatore"');
-  ok(!(await wide()), 'la finestra dello scout esce dallo schermo');
+  ok(g1 && g1.go && /trovato/i.test(g1.card), 'dopo il viaggio l\'esito deve restare in Home con "Vai al giocatore": ' + (g1 && g1.card));
+  ok(!(await wide()), 'l\'esito dello scout esce dallo schermo');
   ok(g1 && g1.mv, '"Cosa fare ora" deve indicare il ragazzo trovato dallo scout');
   await shot('1-scout-finestra');
   await pg.click('#ev-go'); await pg.waitForTimeout(300);
@@ -64,10 +65,10 @@ const DEV = process.argv[2] || 'iPhone SE', DIR = process.argv[3];
   const tr = await pg.evaluate(() => {
     const p = clients().find(x => x.team != null && x.twin == null), from = p.team, _r = Math.random;
     Math.random = () => 0.01; fire('scambio', p.id, 0); Math.random = _r;
-    return { moved: p.team !== from, txt: document.getElementById('modal-body').innerText, team: teamName(teamOf(p)) };
+    return { moved: p.team !== from, txt: card(), team: teamName(teamOf(p)) };
   });
-  ok(tr.moved && tr.txt.includes(tr.team), 'dopo la cessione la finestra deve dire la squadra nuova: ' + tr.txt.slice(0, 120));
-  ok(!(await wide()), 'la finestra della cessione esce dallo schermo');
+  ok(tr.moved && tr.txt.includes(tr.team), 'dopo la cessione l\'esito deve dire la squadra nuova: ' + tr.txt.slice(0, 120));
+  ok(!(await wide()), 'l\'esito della cessione esce dallo schermo');
   await shot('4-cessione');
   await pg.evaluate(() => UI.closeModal());
 
@@ -75,7 +76,7 @@ const DEV = process.argv[2] || 'iPhone SE', DIR = process.argv[3];
   const co = await pg.evaluate(() => {
     const p = newPlayer('prospect'); p.school = US_SCHOOLS.find(s => !/G-League/.test(s)); p.eclub = null; p.agency = S.agency; S.players[p.id] = p; S.clients.push(p.id);
     const from = p.school; TOASTS = []; fire('trasferimento', p.id, 0);
-    return { from, to: p.school, toast: TOASTS.join(' ') };
+    return { from, to: p.school, toast: card() };
   });
   ok(co.to !== co.from && co.toast.includes(co.to), 'il ragazzo deve passare a un altro college e il messaggio deve dirlo: ' + JSON.stringify(co));
 
