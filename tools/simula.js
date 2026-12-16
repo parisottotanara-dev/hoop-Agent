@@ -97,7 +97,7 @@ function play([PROF, SEASONS]) {
     const TRICK = PROF === 'sondaggio' || PROF === 'affondo';
     for (const p of clients().filter(p => svOpen(p) && (TRICK || !S.offers.some(o => o.pid === p.id)))) {
       const rounds = PROF === 'sondaggio' ? 6 : PROF === 'affondo' ? 3 : EXP ? 2 : 1;
-      for (let k = 0; k < rounds && (TRICK || !S.offers.some(o => o.pid === p.id && o.salary >= marketValue(p, o.teamId) * 0.95 * fsMarketMult())); k++) {
+      for (let k = 0; k < rounds && (TRICK || !S.offers.some(o => o.pid === p.id && o.salary >= marketValue(p, o.teamId) * 0.95 * fsMarketMult(o.teamId))); k++) {
         const tids = svPre(p).slice(0, SV_MAX); if (!tids.length) break;
         const had = Object.values(svRes(p)).filter(r => r.oid).length;
         survey(p.id, tids); act('sondaggio'); M.survey.n++;
@@ -106,7 +106,7 @@ function play([PROF, SEASONS]) {
         // affondo con chi è tiepido
         const tiep = Object.entries(svRes(p)).filter(([, r]) => (r.lvl === 'medio' || (PROF === 'affondo' && r.lvl === 'basso')) && !r.pushed).sort((a, b) => b[1].c - a[1].c);
         for (const [tid] of tiep.slice(0, PROF === 'affondo' ? 5 : 1)) {
-          const val = marketValue(p, +tid) * fsMarketMult(), room = affordable(+tid) - pendingOffers(+tid, svRes(p)[tid].oid);
+          const val = marketValue(p, +tid) * fsMarketMult(+tid), room = affordable(+tid) - pendingOffers(+tid, svRes(p)[tid].oid);
           const sal = rs(Math.max(salMin(+tid), Math.min(room, val * (PROF === 'affondo' ? 1.25 : 0.95), salMax(+tid))), +tid);
           const lav = PROF === 'affondo' || S.cash > pushCost(p, +tid) * 20;
           if (!pushChance(p, +tid, sal, preferredYears(p), lav)) continue;
