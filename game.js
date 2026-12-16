@@ -22,7 +22,7 @@ const fmtM = m => m < 1 ? '$' + Math.round(m * 1000) + 'k'
   : '$' + (Math.round(m * 100) % 10 ? r2(m).toLocaleString('it-IT', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : r1(m).toLocaleString('it-IT', { minimumFractionDigits: 1, maximumFractionDigits: 1 })) + 'M';
 function fmt$(d) {
   const s = d < 0 ? '-' : ''; d = Math.abs(d);
-  if (d >= 1e6) return s + '$' + (d / 1e6).toLocaleString('it-IT', { maximumFractionDigits: 2 }) + 'M';
+  if (d >= 999500) return s + '$' + (d / 1e6).toLocaleString('it-IT', { maximumFractionDigits: 2 }) + 'M';
   if (d >= 1e3) return s + '$' + (d < 1e4 ? (d / 1e3).toLocaleString('it-IT', { maximumFractionDigits: 1 }) : Math.round(d / 1e3).toLocaleString('it-IT')) + 'k';
   return s + '$' + Math.round(d);
 }
@@ -1338,14 +1338,14 @@ function startTalk(pid, lux = false) {
   S.talks[pid] = { want: w, ask, patience, max: patience, turn: S.turn, log: [`🤝 Ha accettato di incontrarti. Chiede ${talkTxt(ask)}.`] };
   return { ok: true };
 }
-const talkTxt = o => `${o.comm}% di commissione${o.bonus ? ` + $${o.bonus}k alla firma` : ''}`;
+const talkTxt = o => `${o.comm}% di commissione${o.bonus ? ` + ${fmt$(o.bonus * 1000)} alla firma` : ''}`;
 // Probabilità che un'agenzia rivale si intrometta a ogni giro di trattativa
 const rivalCut = p => 0.12 + (p.agency ? 0.08 : 0) + (starPower(p) >= 80 ? 0.08 : 0) + (Object.values(S.stakes || {}).some(v => v >= 100) ? 0.06 : 0);
 function talkOffer(pid, comm, bonus, promises = []) {
   const p = P(pid), t = S.talks[pid]; if (!t) return;
   promises = promises.filter(k => promiseFeasible(p, k));
   comm = clamp(roundHalf(comm), 1, 4); bonus = Math.max(0, Math.round(bonus));
-  if (bonus * 1000 > S.cash) return { msg: `Non hai $${bonus}k da dare alla firma.`, type: 'bad' };
+  if (bonus * 1000 > S.cash) return { msg: `Non hai ${fmt$(bonus * 1000)} da dare alla firma.`, type: 'bad' };
   t.log.push(`➡️ Offri ${talkTxt({ comm, bonus })}${promises.length ? ` e prometti: ${promises.map(k => PROMISES[k].label.toLowerCase()).join(', ')}` : ''}.`);
   // quanto è lontana l'offerta da ciò che vuole davvero (le promesse accorciano la distanza)
   // un bonus sopra il suo minimo compensa un po' la commissione alta: al massimo mezzo punto (15)
@@ -1392,7 +1392,7 @@ function talkOffer(pid, comm, bonus, promises = []) {
   t.log.push(`⬅️ ${mood} Controfferta: ${talkTxt(t.ask)}.`);
   return { msg: `Controfferta: ${talkTxt(t.ask)}`, type: gap > 30 ? 'warn' : 'info' };
 }
-function talkAcceptAsk(pid) { const t = S.talks[pid]; if (!t) return; if (t.ask.bonus * 1000 > S.cash) return { msg: `Non hai $${t.ask.bonus}k da dare alla firma.`, type: 'bad' }; return talkSign(pid, t.ask.comm, t.ask.bonus, []); }
+function talkAcceptAsk(pid) { const t = S.talks[pid]; if (!t) return; if (t.ask.bonus * 1000 > S.cash) return { msg: `Non hai ${fmt$(t.ask.bonus * 1000)} da dare alla firma.`, type: 'bad' }; return talkSign(pid, t.ask.comm, t.ask.bonus, []); }
 function talkSign(pid, comm, bonus, promises = []) {
   const p = P(pid);
   delete S.talks[pid];
@@ -1407,13 +1407,13 @@ function talkSign(pid, comm, bonus, promises = []) {
   const pSeason = S.phase === 'po' || S.phase === 'draft' || (S.phase === 'reg' && S.week > REG_WEEKS / 2) ? S.season + 1 : S.season;
   p.promises = promises.map(k => ({ k, season: pSeason, base: p.sponsorCount || 0 }));
   chalUpdate('sign', p.ovr, 'max');
-  addNews(`🤝 <b>${esc(p.name)}</b> (${p.pos}, ${p.ovr}) è il tuo nuovo assistito! Commissione ${comm}%${bonus ? `, bonus alla firma $${bonus}k` : ''}${promises.length ? `. Gli hai promesso: ${promises.map(k => PROMISES[k].label.toLowerCase()).join(', ')}` : ''}.`, 'good');
+  addNews(`🤝 <b>${esc(p.name)}</b> (${p.pos}, ${p.ovr}) è il tuo nuovo assistito! Commissione ${comm}%${bonus ? `, bonus alla firma ${fmt$(bonus * 1000)}` : ''}${promises.length ? `. Gli hai promesso: ${promises.map(k => PROMISES[k].label.toLowerCase()).join(', ')}` : ''}.`, 'good');
   if (p.team == null && !p.school && S.phase === 'fa') {
     const n = makeOffersFor(p, offersCountFor(p));
     if (n) addNews(`📨 Già ${n} offert${n > 1 ? 'e' : 'a'} per ${esc(p.name)}!`);
   }
   checkGoals();
-  return { msg: `${p.name} ha firmato con la tua agenzia: ${comm}%${bonus ? ` e $${bonus}k alla firma` : ''}.`, type: 'good', done: true };
+  return { msg: `${p.name} ha firmato con la tua agenzia: ${comm}%${bonus ? ` e ${fmt$(bonus * 1000)} alla firma` : ''}.`, type: 'good', done: true };
 }
 function talkQuit(pid) { delete S.talks[pid]; }
 // osservare un prospetto: viaggio e biglietti costano, all'estero di più. La rete di scout fa risparmiare.
@@ -1747,7 +1747,7 @@ function fxNow(inst, p) {
 }
 function fxText(f, inst, now) {
   const o = [];
-  if (f.cash) { const c = gain(f, inst); o.push(`${c > 0 ? '+' : '−'}$${Math.abs(c)}k`); }
+  if (f.cash) { const c = gain(f, inst); o.push(`${c > 0 ? '+' : '−'}${fmt$(Math.abs(c) * 1000)}`); }
   if (f.rep) o.push(`reputazione ${f.rep > 0 ? '+' : ''}${f.rep}${now ? ` (ora ${now.rep})` : ''}`);
   if (f.mor) o.push(f.all ? `rapporto con tutti i clienti ${f.mor > 0 ? '+' : ''}${f.mor}` : `rapporto col giocatore ${fxD('mor', f.mor, now)}`);
   if (f.tr) o.push(`rapporto con la squadra ${fxD('tr', f.tr, now)}`);
@@ -1869,7 +1869,7 @@ function choiceProb(ch, inst, p) {
 function chLabel(ch, inst) {
   const f = ch.fx.cash < 0 ? ch.fx : ch.fx.odds && ch.fx.odds[2] && ch.fx.odds[2].cash < 0 ? ch.fx.odds[2] : null;
   if (!f) return ch.label;
-  return ch.label.replace('$' + -f.cash + 'k', '$' + Math.abs(gain(f, inst)) + 'k');
+  return ch.label.replace('$' + -f.cash + 'k', fmt$(Math.abs(gain(f, inst)) * 1000));
 }
 function choiceHint(ch, inst, p) {
   const pr = choiceProb(ch, inst, p), now = fxNow(inst, p);
@@ -3950,28 +3950,48 @@ function hideToast() { const el = document.getElementById('toast'); if (el && el
 let toastAt = 0;
 // pulsanti − / + per le cifre: un tocco = un passo, tenendo premuto scorre veloce
 let stepTimer = null;
-// campo cifra con − e +: si può toccare i pulsanti oppure scrivere il numero
+// campo cifra con − e +: si può toccare i pulsanti oppure scrivere il numero.
+// Il valore vero sta in un campo nascosto con l'id (in migliaia per 'k'); quello che si vede da 1000k in su
+// si scrive in milioni ("1,2 M" e non "1200 k"; richiesta dell'utente del 16/12/2026).
+const stepShow = (v, suf) => suf === 'k' && v >= 1000 ? [+(v / 1000).toFixed(4), 'M'] : [v, suf];
+const stepTxt = n => String(n).replace('.', ',');
 function stepper(id, v, step, min, max, suf) {
-  return `<div class="stepper" data-id="${id}" data-step="${step}" data-min="${min}" data-max="${max}">
+  const [dv, ds] = stepShow(v, suf);
+  return `<div class="stepper" data-id="${id}" data-step="${step}" data-min="${min}" data-max="${max}" data-suf="${suf}">
     <button type="button" class="st-btn" data-d="-1" aria-label="Diminuisci" ${v <= min ? 'disabled' : ''}>−</button>
-    <label class="st-mid"><span>$</span><input id="${id}" type="number" inputmode="decimal" step="any" min="${min}" max="${max}" value="${v}" style="width:${String(v).length + 0.7}ch" oninput="this.style.width=(this.value.length + 0.7)+'ch'" onchange="stepFix(this)"><span>${suf}</span></label>
+    <label class="st-mid"><span>$</span><input type="hidden" id="${id}" value="${v}"><input id="${id}-v" type="text" inputmode="decimal" value="${stepTxt(dv)}" style="width:${stepTxt(dv).length + 0.7}ch" oninput="stepType(this)" onchange="stepFix(this)"><span class="st-suf">${ds}</span></label>
     <button type="button" class="st-btn" data-d="1" aria-label="Aumenta" ${v >= max ? 'disabled' : ''}>+</button></div>`;
 }
-// stipendio con − e +: nella lega in milioni, in Europa in migliaia (da $50k a $1.150k)
+// stipendio con − e +: nella lega in milioni, in Europa in migliaia (da $50k a $1,15M)
 function salStepper(id, v, tid, max) {
   if (tid != null && isEuT(S.teams[tid])) { const mx = Math.round(Math.min(max ?? EU_MAX, EU_MAX) * 1000 / 50) * 50; return stepper(id, clamp(Math.round(v * 1000 / 50) * 50, 50, Math.max(50, mx)), 50, 50, Math.max(50, mx), 'k'); }
   return stepper(id, r1(v), 0.5, MIN_SAL, Math.max(MIN_SAL, Math.min(MAX_SAL, r1(max ?? MAX_SAL))), 'M');
 }
 const salRead = (id, tid) => { const v = +document.getElementById(id).value; return tid != null && isEuT(S.teams[tid]) ? v / 1000 : v; };
+// quello che si scrive nel campo, letto nell'unità che si vede (milioni o migliaia)
+function stepTyped(vis) {
+  const box = vis.closest('.stepper'), n = parseFloat(vis.value.replace(',', '.'));
+  if (!isFinite(n)) return NaN;
+  const unit = box.querySelector('.st-suf').textContent;
+  // in un campo in migliaia, un numero piccolo scritto a mano ("1,2") vuol dire milioni
+  return box.dataset.suf === 'k' && ((unit === 'M' && n < 1000) || (n < +box.dataset.min && n * 1000 <= +box.dataset.max)) ? n * 1000 : n;
+}
+function stepType(vis) {
+  vis.style.width = (vis.value.length + 0.7) + 'ch';
+  const v = stepTyped(vis), box = vis.closest('.stepper'), inp = document.getElementById(box.dataset.id);
+  if (isFinite(v)) { inp.value = v; inp.dispatchEvent(new Event('input')); }
+}
 function stepSet(box, v) {
-  const inp = document.getElementById(box.dataset.id), min = +box.dataset.min, max = +box.dataset.max;
+  const inp = document.getElementById(box.dataset.id), vis = document.getElementById(box.dataset.id + '-v'), min = +box.dataset.min, max = +box.dataset.max;
   v = clamp(Math.round(v * 10) / 10, min, max);
-  inp.value = v; inp.style.width = (String(v).length + 0.7) + 'ch';
+  inp.value = v;
+  const [dv, ds] = stepShow(v, box.dataset.suf);
+  if (vis) { vis.value = stepTxt(dv); vis.style.width = (vis.value.length + 0.7) + 'ch'; box.querySelector('.st-suf').textContent = ds; }
   inp.dispatchEvent(new Event('input'));
   box.querySelectorAll('.st-btn').forEach(b => { b.disabled = (+b.dataset.d < 0 && v <= min) || (+b.dataset.d > 0 && v >= max); });
   return v;
 }
-function stepFix(inp) { const box = inp.closest('.stepper'); stepSet(box, isFinite(+inp.value) && inp.value !== '' ? +inp.value : +box.dataset.min); }
+function stepFix(vis) { const box = vis.closest('.stepper'), v = stepTyped(vis); stepSet(box, isFinite(v) ? v : +box.dataset.min); }
 function stepBy(btn) {
   const box = btn.closest('.stepper'), inp = document.getElementById(box.dataset.id);
   stepSet(box, (+inp.value || 0) + +box.dataset.step * +btn.dataset.d);
