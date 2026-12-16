@@ -390,9 +390,9 @@ const EVENTS = [
   { id: 'panchina', ico: '🪑', title: '{P} conta le mattonelle della panchina',
     text: 'Gioca così poco che ormai saluta per nome i raccattapalle. Vuole che tu telefoni alla dirigenza, «ma con la voce arrabbiata».', cond: { team: true },
     choices: [
-      { label: 'Chiama il GM', fx: { odds: [0.5, { mor: 8 }, { mor: -3, rep: -0.5 }] },
-        ok: 'Il GM ha ascoltato e il coach ha capito l\'antifona: da stasera {P} gioca di più.',
-        ko: 'Il GM ha risposto che le scelte tecniche le fa il coach. E ha messo giù.' },
+      { label: 'Chiama il direttore sportivo', fx: { odds: [0.5, { mor: 8 }, { mor: -3, rep: -0.5 }] },
+        ok: 'Il direttore sportivo ha ascoltato e il coach ha capito l\'antifona: da stasera {P} gioca di più.',
+        ko: 'Il direttore sportivo ha risposto che le scelte tecniche le fa il coach. E ha messo giù.' },
       { label: 'Consiglia pazienza e allenamenti extra', fx: { mor: -4, odds: [0.5, { ovr: 1 }, {}] },
         ok: 'Tiri extra all\'alba per un mese: ora {P} è più forte e lo vedono tutti.',
         ko: 'Tanti tiri all\'alba, tanto sonno arretrato, e i minuti sono sempre quelli.' },
@@ -400,9 +400,9 @@ const EVENTS = [
   { id: 'scambio', ico: '😤', title: '{P} ha già fatto le valigie',
     text: 'Ha contato le sconfitte dei {T} e ha finito le dita. Ti chiama alle due di notte: «Portami via, anche in una squadra di bocce.»', cond: { team: true, losing: true, ovr: 72 },
     choices: [
-      { label: 'Chiama il GM e chiedi la cessione', fx: { odds: [0.6, { trade: true, mor: 15 }, { mor: -10, rep: -1 }] },
-        ok: 'Il GM ha detto sì. {P} ha fatto le valigie per davvero, stavolta.',
-        ko: 'Il GM non lo vuole cedere, e ora lo sa anche lo spogliatoio. Che imbarazzo.' },
+      { label: 'Chiama il direttore sportivo e chiedi la cessione', fx: { odds: [0.6, { trade: true, mor: 15 }, { mor: -10, rep: -1 }] },
+        ok: 'Il direttore sportivo ha detto sì. {P} ha fatto le valigie per davvero, stavolta.',
+        ko: 'Il direttore sportivo non lo vuole cedere, e ora lo sa anche lo spogliatoio. Che imbarazzo.' },
       { label: 'Offrigli una pizza e convincilo a restare', fx: { mor: -8 }, tr: 3 },
     ] },
   { id: 'allenamento_estivo', ico: '🏋️', title: 'Allenamento con una leggenda',
@@ -605,7 +605,7 @@ const EVENTS = [
     choices: [
       { label: 'Scuse a tutti', fx: { rep: -1, mor: 3 } },
       { label: 'Fallo passare per strategia', fx: { odds: [0.4, { rep: 1, hype: 4 }, { rep: -2.5 }] },
-        ok: 'Tutti credono che sia stata una mossa geniale. Tre GM ti hanno già chiamato per parlarne.',
+        ok: 'Tutti credono che sia stata una mossa geniale. Tre direttori sportivi ti hanno già chiamato per parlarne.',
         ko: 'Nessuno ci ha creduto. In lega ora sei «quello delle email».' },
     ] },
   { id: 'causa', ico: '⚖️', title: 'Causa di un ex agente',
@@ -631,7 +631,7 @@ const EVENTS = [
       { label: 'Lavora da casa per un po\'', fx: { rep: -1 } },
     ] },
   { id: 'hacker', ico: '💻', title: 'Email hackerate',
-    text: 'Qualcuno ha pubblicato le tue email con i GM. Si legge che hai chiamato un GM "Mister Tirchio".',
+    text: 'Qualcuno ha pubblicato le tue email con i dirigenti. Si legge che hai chiamato un direttore sportivo "Mister Tirchio".',
     choices: [
       { label: 'Scuse pubbliche', fx: { rep: -1.5 } },
       { label: 'Esperto di sicurezza ($20k)', fx: { cash: -20, rep: -0.5 } },

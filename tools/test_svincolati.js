@@ -52,11 +52,14 @@ const { chromium, devices } = require('playwright');
     while (S.phase === 'fa') { for (const e of [...S.inbox]) resolveEvent(e.id, 0); S.inbox = []; S.offers = S.offers.filter(o => o.pid !== q.id); advance(); }
     if (q.team == null) {
       out.inStagione = svOpen(q) ? 'aperto alla settimana ' + S.week : 'CHIUSO';
-      out.moltStagione = fsMarketMult();
+      out.moltStagione = fsMarketMult(0); out.moltEuropa = fsMarketMult(S.teams.find(isEuT).id);
       survey(q.id, S.teams.map(t => t.id).slice(0, 5));
       out.offerteStagione = S.offers.filter(o => o.pid === q.id).length;
-      while (S.phase === 'reg' && S.week <= SV_REG_WEEKS) { for (const e of [...S.inbox]) resolveEvent(e.id, 0); S.inbox = []; advance(); }
+      while (S.phase === 'reg' && S.week <= SV_REG_WEEKS) {  for (const e of [...S.inbox]) resolveEvent(e.id, 0); S.inbox = []; advance(); }
       out.dopoSettimana6 = svOpen(q) ? 'APERTO' : 'chiuso';
+      out.lgSettimana8 = svInterest(q, S.teams.find(t => !isEuT(t)).id) === 0 ? 'lega chiusa' : 'LEGA APERTA';
+      while (S.phase === 'reg' && S.week <= EU_REG_WEEKS) { for (const e of [...S.inbox]) resolveEvent(e.id, 0); S.inbox = []; advance(); if (S.week === EU_REG_WEEKS) out.europaSett18 = svOpen(q) || q.team != null ? 'aperto' : 'CHIUSO'; }
+      out.dopoSettimana18 = q.team == null && svOpen(q) ? 'APERTO' : 'chiuso';
     }
     return out;
   });
