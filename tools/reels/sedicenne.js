@@ -23,8 +23,8 @@ module.exports = {
       say: '[excited] Arriva prima degli altri e fallo firmare!',
       run: async R => {
         await R.js(() => { missionEasy = KID; });
-        await R.tap('#modal-body [onclick^="UI.doStartTalk"]', { pause: 250 });
-        await R.wait(500); await R.tap('#modal-body [onclick^="UI.doTalkAccept"]', { pause: 250 });
+        await R.tap('#modal-body [onclick^="UI.doStartTalk"]', { pause: 100 });
+        await R.wait(250); await R.tap('#modal-body [onclick^="UI.doTalkAccept"]', { pause: 100 });
       } },
     { cap: '3 stagioni dopo: *80!*', capCls: 'big foot',
       say: '[excited] Tre stagioni dopo? Ottanta!',

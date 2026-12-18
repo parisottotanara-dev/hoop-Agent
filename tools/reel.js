@@ -146,7 +146,7 @@ async function main() {
     const start = now(); marks.push(start);
     if (s.cap !== undefined) await R.cap(typeof s.cap === 'function' ? await s.cap(R) : s.cap, s.capCls || '');
     if (s.run) { try { await s.run(R); } catch (e) { await pg.screenshot({ path: '/tmp/reel-errore.png' }); console.log(`La scena ${i + 1} non è riuscita: foto in /tmp/reel-errore.png`); throw e; } }
-    const left = s.len + (s.gap ?? 0.1) - (now() - start);
+    const left = s.len + (s.gap ?? 0) - (now() - start);
     if (left > 0) await sleep(left * 1000);
     console.log(`scena ${i + 1}: ${start.toFixed(1)}s ${s.mp3 ? 'voce ' + s.len.toFixed(1) + 's' : '(senza voce)'}`);
   }

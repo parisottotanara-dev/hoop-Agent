@@ -21,7 +21,7 @@ module.exports = {
       say: '[excited] Scopri i talenti di mezzo mondo!',
       run: async R => {
         await R.cut(async () => { await R.js(() => { UI.closeModal(); scrollTo(0, 260); }); });
-        await R.scroll(1700, 2300);
+        await R.scroll(1700, 1600);
       } },
     { cap: 'Tratta. *Firma.*',
       say: '[excited] Tratta... e fallo firmare!',
@@ -30,7 +30,7 @@ module.exports = {
           UI.zone = ''; S.rep = 5; S.cash += 100000; const p = Object.values(S.players).filter(p => !p.retired && p.team == null && !p.school && openChance(p) > 0).sort((a, b) => b.pot - a.pot)[0];
           missionEasy = p.id; startTalk(p.id); scrollTo(0, 0); UI.go('market'); UI.pitchModal(p.id);
         }); });
-        await R.wait(500); await R.tap('#modal-body [onclick^="UI.doTalkAccept"]', { pause: 300 });
+        await R.wait(150); await R.tap('#modal-body [onclick^="UI.doTalkAccept"]', { pause: 120 });
       } },
     { cap: 'E portalo a *vincere tutto!*', capCls: 'low',
       say: '[excited] E portalo a vincere tutto!',
