@@ -48,6 +48,8 @@ Claude Code legge questo file da solo all'inizio di ogni sessione su questo prog
 | `.claude/chatmap.json` | Nome del progetto e indirizzo della pagina privata con la mappa |
 | `.claude/skills/chatmap/` | La skill che costruisce e interroga la mappa (sul modello di graphify) |
 | `.claude/skills/grill-me/` | La skill "grill me": domande una alla volta, ognuna con una risposta consigliata, finché la richiesta è chiara; poi un riepilogo da confermare prima di lavorare |
+| `.claude/skills/social/` | La skill "squadra social": copioni dei video, voce di Gigi, registrazione con `tools/reel.js`, testo dei post, statistiche del lunedì |
+| `tools/reels/` | I copioni dei video per i social (`scopritore.js`, …) e in `voce/` le frasi di Gigi dei video (`<copione>-<n>.mp3`). Non fanno parte del gioco: niente `sw.js` |
 | `.claude/settings.json` | Hook: aggiornano la mappa prima della compattazione e all'avvio ricordano come scaricarla |
 
 **Ordine degli script** in `index.html` e in `tools/build_artifact.py`: names, nations, events, events_extra, traits, tuning, records_data, art, map_data, game. Se aggiungi un file JS, mettilo in tutti e due i posti e anche nella lista `APP` di `sw.js`.
@@ -102,6 +104,7 @@ Servono Node e Playwright (`require('playwright')`). Ogni script si lancia da so
 - `tools/simula.js <profilo> [partite] [stagioni] [file.json]`: tante partite con un tipo di giocatore. I profili sono `principiante` (segue "Cosa fare ora"), `impaziente` (compra subito tutto lo staff) ed `esperto`, più 13 cercatori di trucchi (affondo, sondaggio, scambi, camp, accademia, prestiti, avido, bonus, bluff, consigli, quote, imprevisti, lusso).
   - Misura quando arriva il primo cliente da 80, 85 e 90+, i fallimenti, cassa e reputazione per stagione, le settimane senza niente da fare, i momenti forti, da dove arrivano soldi e reputazione.
   - Non disegna la pagina e non salva a ogni settimana: 20 stagioni durano 10-20 secondi. Per tante partite lancia più processi in parallelo, con 4 alla volta.
+- `tools/reel.js <copione> [file.mp4]`: non è una prova ma crea un video verticale 1080×1920 per TikTok, Reels e Shorts dal gioco vero (telefono finto 360×640 a risoluzione tripla, dito che tocca, scritte nello stile dell'album, voce di Gigi da `tools/reels/voce/`, schermata finale con hoopagent.it). Il caso parte da un numero fisso (`seed`), così la partita è sempre la stessa. Come si usa: skill `social`.
 - `tools/semplicita.js [file.json] [telefono]`: misura la semplicità.
   - Conta i tocchi veri per le azioni principali, i pulsanti e le parole di ogni schermata e le cose nuove da capire nelle prime 3 settimane.
   - Controlla che il fumetto di Gigi non copra il pulsante da toccare. Da provare con "iPhone SE" e "iPhone 15".
@@ -175,4 +178,5 @@ Servono Node e Playwright (`require('playwright')`). Ogni script si lancia da so
    - **Pacchetti per gli store:** Google Play con TWA/PWABuilder, App Store con Capacitor e build nel cloud (l'utente non ha un Mac).
    - **Materiale richiesto:** pagina della privacy, icona 1024 px, screenshot, descrizione.
    - **Account:** Google Play Console (25 $) e Apple Developer (99 $/anno). Per gli account nuovi Google chiede un test chiuso con almeno 12 tester per 14 giorni.
+4b. **Social** (dal 18/12/2026, obiettivo dell'utente: far conoscere il gioco): video verticali del gioco vero con la voce di Gigi, fatti da Claude con `tools/reel.js` e la skill `social`; l'utente approva ogni video. Piano completo (pubblico, 5 tipi di video, calendario, statistiche) nel documento privato https://claude.ai/artifact/8Jf2E7xjXNt9ESdHAPDUGb. Per pubblicare e leggere le statistiche si usa il connettore Metricool (scelto dall'utente). Primo video: "Lo scopritore" (`tools/reels/scopritore.js`).
 5. **Idee rimaste aperte:** gli imprevisti più ironici sono stati fatti il 15/12/2026 (testi piatti, esiti raccontati, scelte bilanciate).
