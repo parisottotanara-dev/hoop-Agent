@@ -33,7 +33,7 @@ module.exports = {
         await R.wait(500); await R.tap('#modal-body [onclick^="UI.doTalkAccept"]', { pause: 300 });
       } },
     { cap: 'E portalo a *vincere tutto!*', capCls: 'low',
-      say: '[excited] [shouting] E portalo a vincere tutto!',
+      say: '[excited] E portalo a vincere tutto!',
       run: async R => {
         await R.cut(async () => {
           await R.js(() => { hideToast(); S.lgOpen = false; window.toast = () => {}; UI.showWeek = f => f && f(); let g = 0;
@@ -43,6 +43,8 @@ module.exports = {
           await R.wait(400); await R.pg.click('#cup-w0'); await R.wait(5200);
         });
       } },
+    { cap: 'Tu chi firmeresti *per primo?*', capCls: 'low',
+      say: '[excited] E tu, chi firmeresti per primo?' },
     { say: '[excited] Hoop Agent! Gratis, sul telefono!',
       run: async R => { await R.end('Scopri talenti. Tratta. Crea campioni.', 'hoopagent.it'); } },
   ],
