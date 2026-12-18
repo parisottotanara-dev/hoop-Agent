@@ -20,6 +20,7 @@ const CSS = `
   font:italic 800 27px/1.08 'BarlowC',sans-serif;text-align:center;text-transform:uppercase;letter-spacing:.2px;pointer-events:none;opacity:0}
 #rl-cap.big{font-size:36px;top:22%;padding:12px 16px}
 #rl-cap.low{top:auto;bottom:24%}
+#rl-cap.foot{top:auto;bottom:15%}
 #rl-cap em{font-style:inherit;color:#e8452c}
 #rl-cap.on{animation:rlPop .28s cubic-bezier(.2,1.6,.4,1) forwards}
 @keyframes rlPop{0%{opacity:0;transform:translate(-50%,10px) rotate(-1.5deg) scale(.7)}100%{opacity:1;transform:translate(-50%,0) rotate(-1.5deg) scale(1)}}
@@ -64,12 +65,14 @@ async function main() {
     for (const id of ['rl-cap', 'rl-tap', 'rl-end']) { const d = document.createElement('div'); d.id = id; document.body.appendChild(d); }
   });
 
+  let paused = false, pausedTotal = 0, lastCap = [];
   // aiuti per i copioni
   const R = {
     pg,
     wait: ms => sleep(ms),
     js: (fn, arg) => pg.evaluate(fn, arg),
     async cap(text, cls = '') {
+      lastCap = [text, cls];
       await pg.evaluate(([t, c]) => { const e = document.getElementById('rl-cap'); e.className = ''; void e.offsetWidth; e.innerHTML = t ? t.replace(/\*(.+?)\*/g, '<em>$1</em>') : ''; if (t) e.className = 'on ' + c; }, [text, cls]);
     },
     // il dito che tocca: va sul pulsante, lo preme, poi il gioco reagisce
@@ -105,6 +108,15 @@ async function main() {
         requestAnimationFrame(st);
       }), [y, ms]);
     },
+    // stacco: quello che succede qui dentro (per esempio far passare una stagione) non finisce nel video
+    async cut(fn) {
+      paused = true; const a = Date.now() / 1000;
+      await pg.evaluate(() => { const c = document.getElementById('rl-cap'); c.className = ''; });
+      await fn(); await sleep(250);
+      pausedTotal += Date.now() / 1000 - a; paused = false;
+      // la scritta della scena torna dopo lo stacco
+      if (lastCap[0]) await R.cap(...lastCap);
+    },
     async end(sub, url) {
       await pg.evaluate(([s, u]) => {
         const e = document.getElementById('rl-end');
@@ -120,24 +132,26 @@ async function main() {
   // registrazione: le immagini arrivano dal browser a piena risoluzione
   const cdp = await ctx.newCDPSession(pg), frames = [];
   cdp.on('Page.screencastFrame', async f => {
+    if (paused) { cdp.send('Page.screencastFrameAck', { sessionId: f.sessionId }).catch(() => {}); return; }
+    f.metadata.timestamp -= pausedTotal;
     const n = frames.length; fs.writeFileSync(`${tmp}/f/${String(n).padStart(5, '0')}.jpg`, Buffer.from(f.data, 'base64'));
     frames.push(f.metadata.timestamp);
     cdp.send('Page.screencastFrameAck', { sessionId: f.sessionId }).catch(() => {});
   });
   await cdp.send('Page.startScreencast', { format: 'jpeg', quality: 92, maxWidth: W * DPR, maxHeight: H * DPR, everyNthFrame: 1 });
   await sleep(300);
-  const t0 = Date.now() / 1000;
+  const t0 = Date.now() / 1000, now = () => Date.now() / 1000 - t0 - pausedTotal;
   const marks = [];
   for (const [i, s] of scenes.entries()) {
-    const start = Date.now() / 1000 - t0; marks.push(start);
-    if (s.cap !== undefined) await R.cap(s.cap, s.capCls || '');
+    const start = now(); marks.push(start);
+    if (s.cap !== undefined) await R.cap(typeof s.cap === 'function' ? await s.cap(R) : s.cap, s.capCls || '');
     if (s.run) { try { await s.run(R); } catch (e) { await pg.screenshot({ path: '/tmp/reel-errore.png' }); console.log(`La scena ${i + 1} non è riuscita: foto in /tmp/reel-errore.png`); throw e; } }
-    const left = s.len + (s.gap ?? 0.15) - (Date.now() / 1000 - t0 - start);
+    const left = s.len + (s.gap ?? 0.1) - (now() - start);
     if (left > 0) await sleep(left * 1000);
     console.log(`scena ${i + 1}: ${start.toFixed(1)}s ${s.mp3 ? 'voce ' + s.len.toFixed(1) + 's' : '(senza voce)'}`);
   }
   await sleep((reel.tail || 0.8) * 1000);
-  const total = Date.now() / 1000 - t0;
+  const total = now();
   await cdp.send('Page.stopScreencast');
   await sleep(200);
   await b.close();

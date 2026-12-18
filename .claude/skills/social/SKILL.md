@@ -10,21 +10,24 @@ https://claude.ai/artifact/8Jf2E7xjXNt9ESdHAPDUGb (leggilo con lo strumento Clau
 
 ## Regole che non cambiano
 - **Solo il gioco vero.** Le immagini sono sempre il gioco registrato da `tools/reel.js`, mai video o immagini fatti dall'IA (scelta dell'utente).
-- **Voce:** Coach Gigi, voice_id `HJIsFdNFtu2TIOop41YG` (verificalo con `creative_list_voices`, cerca "Coach Gigi"), modello `eleven_v3`, **una sola versione per frase** (`generations_count: 1`). Tag davanti: `[excited] [raspy]`, `[happy] [raspy]` o `[raspy]`; `[chuckles]` o `[laughs]` solo nei momenti di festa.
+- **Voce:** Coach Gigi, voice_id `HJIsFdNFtu2TIOop41YG` (verificalo con `creative_list_voices`, cerca "Coach Gigi"), modello `eleven_v3`, **una sola versione per frase** (`generations_count: 1`). Gigi deve sembrare **entusiasta**, mai triste o stanco (richiesta dell'utente del 18/12/2026): tag `[excited]` davanti a ogni frase, `[excited] [shouting]` per il momento più forte; niente `[raspy]`, che lo rende cupo (la voce è già roca di suo). Frasi brevissime con il punto esclamativo.
 - **Ogni video esce solo con l'ok dell'utente.** Prima lo mandi, poi, se dice sì, lo metti in programma (Metricool) o lo carica lui.
 - **Tono:** quello del gioco, ironico e scanzonato. Frasi brevi, italiano naturale, niente frasi da pubblicità o da IA, niente lineette lunghe. Si dice "la lega" o "lega americana", non NBA. Niente "affondo".
-- **Scritte:** massimo 8-9 parole, la parola chiave tra asterischi (`*così*`) diventa rossa. Il gancio sta nei primi 2 secondi.
+- **Corti e da vedere, non da spiegare** (richiesta dell'utente del 18/12/2026): 15-20 secondi, 4-5 scene. Niente spiegazioni di come si gioca (ci pensa il tutorial): si mostra quello che fa venire voglia di giocare, cioè contratti milionari, figurine rare (opale, diamante, rubino), la firma, la diretta della Final Four o dei playoff, le feste.
+- **Gancio:** nei primi 2 secondi una cosa che si muove (un dito che tocca una figurina, una pagina che scorre) e una scritta grande che incuriosisce (es. "Un contratto da *48 milioni*. E il 3% è tuo."). Mai un'immagine ferma per più di 2 secondi.
+- **Scritte:** massimo 8-9 parole, la parola chiave tra asterischi (`*così*`) diventa rossa. Classe `foot` o `low` quando la scritta coprirebbe il punteggio o il numero importante.
+- **Stacchi:** con `R.cut(funzione)` quello che succede dentro (una stagione che passa, la schermata che cambia) non finisce nel video; la scritta della scena torna da sola dopo lo stacco.
 - **Numeri veri:** quello che dicono Gigi e le scritte deve coincidere con quello che si vede nel gioco (età, valutazione, percentuali, soldi).
 
 ## Fare un video
-1. **Copione** in `tools/reels/<nome>.js` (modello: `tools/reels/scopritore.js`). Ogni scena ha `cap` (scritta), `say` (frase di Gigi con i tag) e `run` (cosa fare nel gioco con gli aiuti `R.tap(selettore)`, `R.set(id, valore)`, `R.js(funzione)`, `R.wait(ms)`, `R.scroll(y)`, `R.end(sottotitolo, sito)`). `setup` prepara la partita. Preferisci selettori stabili come `#modal-body [onclick^="UI.doTalkOffer"]`.
+1. **Copione** in `tools/reels/<nome>.js` (modello: `tools/reels/milioni.js`, quello corto; `scopritore.js` è il primo, troppo lungo). Ogni scena ha `cap` (scritta), `say` (frase di Gigi con i tag) e `run` (cosa fare nel gioco con gli aiuti `R.tap(selettore)`, `R.set(id, valore)`, `R.js(funzione)`, `R.wait(ms)`, `R.scroll(y)`, `R.end(sottotitolo, sito)`). `setup` prepara la partita. Preferisci selettori stabili come `#modal-body [onclick^="UI.doTalkOffer"]`.
 2. **Prova muta:** `node tools/reel.js tools/reels/<nome>.js /tmp/<nome>.mp4`. Senza voci ogni scena dura il tempo di leggere. Se una scena non riesce, la foto è in `/tmp/reel-errore.png`.
 3. **Controlla i numeri:** con lo stesso `seed` la partita è sempre uguale. Leggi dal gioco i valori veri (aggiungi un `console.log(await R.js(...))` nella scena) e scrivi le frasi con quelli.
 4. **Guarda i fotogrammi:** `ffmpeg -i video.mp4 -vf "fps=1/2.5,scale=270:-1" st/s%02d.jpg` e poi `tile=7x3 -frames:v 1`: la scritta non deve coprire la cosa importante, il dito deve toccare il pulsante giusto.
 5. **Voce:** una `creative_generate_speech` per frase, tutte nello stesso flow (`creative_create_flow`). Poi `creative_get_flow_run_status` e scarica dal `fallback_download_url` (storage.googleapis.com; elevenlabsusercontent.com è bloccato). Comprimi in `tools/reels/voce/<nome>-<n>.mp3` con
-   `ffmpeg -i raw.mp3 -af "silenceremove=stop_periods=-1:stop_duration=0.3:stop_threshold=-45dB,atempo=1.12" -ac 1 -ar 44100 -b:a 96k <nome>-<n>.mp3`
-   (atempo 1,12 rende Gigi un po' più svelto, adatto ai social). Se cambi una frase del copione, rigenera solo quella.
-6. **Video finale:** rilancia `tools/reel.js`. La durata segue la voce. Obiettivo: 15-45 secondi.
+   `ffmpeg -i raw.mp3 -af "silenceremove=start_periods=1:start_threshold=-45dB:stop_periods=-1:stop_duration=0.25:stop_threshold=-45dB,atempo=1.1" -ac 1 -ar 44100 -b:a 96k <nome>-<n>.mp3`
+   (atempo 1,1 rende Gigi un po' più svelto senza snaturarlo). Se cambi una frase del copione, rigenera solo quella.
+6. **Video finale:** rilancia `tools/reel.js`. La durata segue la voce. Obiettivo: 15-20 secondi.
 7. **Consegna:** copia in `/mnt/project-files/social/reel-<n>-<nome>.mp4`, mandalo all'utente come allegato con il testo del post (2-3 righe, una domanda per far commentare, hoopagent.it) e 5 hashtag (#basket #pallacanestro #giochimanageriali #indiegame #basketball, più uno legato al tema). Ricorda la musica: un suono di tendenza a volume basso, da aggiungere nell'app.
 
 ## "Settimana social" (ogni lunedì)
