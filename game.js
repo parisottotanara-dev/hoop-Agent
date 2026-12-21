@@ -1922,7 +1922,7 @@ function makeTwin(p) {
   const last = p.name.split(' ').slice(1).join(' ') || p.name;
   let first = pick(n.first); if (p.name.startsWith(first + ' ')) first = pick(n.first);
   t.nat = p.nat; if (!p.h) genBody(p);
-  Object.assign(t, { name: `${first} ${last}`, age: p.age, ovr: randi(38, 44), h: p.h, w: p.w, look: { ...(p.look || {}) }, scouted: true,
+  Object.assign(t, { name: `${first} ${last}`, age: p.age, ovr: randi(38, 44), h: p.h, w: p.w, look: { ...(p.look || {}), face: faceOf(p) }, scouted: true,
     agency: S.agency, comm: 3, morale: 80, twin: p.id });
   t.pot = t.ovr + (t.age < 25 ? 2 : 0);
   S.players[t.id] = t; S.clients.push(t.id);
@@ -4637,9 +4637,11 @@ const UI = {
     }
     const open = mode === 'offers' ? `UI.negotiation(${p.id})` : `UI.player(${p.id})`;
     const locked = mode !== 'client' && mode !== 'offers' && !isClient(p) && openChance(p) === 0;
+    // figurina cromata (scelta dell'utente del 21/12/2026): cornice di metallo secondo la valutazione, numero di maglia dietro
+    const holo = ['rubino', 'diamante', 'opale'].includes(tier);
     return `<button class="fg t-${tier}${locked ? ' locked' : ''}" style="--t1:${t1};--t2:${t2}" onclick="${open}"><span class="in">
-      <span class="ph">${avatarSVG(p, 92)}<span class="pos">${p.pos}</span><span class="bo">${ex ? '' : '~'}${o}</span>${p.dev && p.dev.season === S.season && mode === 'client' ? `<span class="dv ${p.dev.d > 0 ? 'up' : 'down'}">${p.dev.d > 0 ? '↑' : '↓'}${Math.abs(p.dev.d)}</span>` : ''}</span>
-      <span class="nm">${esc(p.name)}</span>
+      <span class="ph"><span class="big">${p.num ?? ''}</span>${holo ? '<span class="holo"></span>' : ''}${portraitSVG(p)}<span class="bo"><b>${ex ? '' : '~'}${o}</b><small>${p.pos}</small></span>${p.dev && p.dev.season === S.season && mode === 'client' ? `<span class="dv ${p.dev.d > 0 ? 'up' : 'down'}">${p.dev.d > 0 ? '↑' : '↓'}${Math.abs(p.dev.d)}</span>` : ''}</span>
+      <span class="pl"></span><span class="nm">${esc(p.name)}</span>
       <span class="row"><span class="tm">${p.age} anni<br>${where}</span><span class="pt"><small>POT</small><b>${ex ? '' : '~'}${shownPot(p)}</b></span></span>
       ${p.school && mode !== 'client' ? `<span class="bond" title="Legame"><i style="width:${p.bond || 0}%"></i></span>` : ''}
       ${foot}${tags.length ? `<span class="tg">${tags.slice(0, 2).map(([c, x]) => `<i class="${c}">${x}</i>`).join('')}</span>` : ''}</span></button>`;
