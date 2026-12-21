@@ -1642,7 +1642,7 @@ function moodTip(p) {
 function tradeRequests() {
   for (const p of clients()) {
     const h = happiness(p);
-    if (!h || isEuT(teamOf(p))) { p.tradeReq = null; continue; } // in Europa non ci sono scambi
+    if (!h || isEuT(teamOf(p)) || !lgOpen()) { p.tradeReq = null; continue; } // in Europa non ci sono scambi, e con la lega chiusa nemmeno
     if (p.tradeReq && h.tot >= -0.2) { p.tradeReq = null; addNews(`🙂 <b>${esc(p.name)}</b> si è calmato: non chiede più di andarsene.`, 'good'); continue; }
     if (!p.tradeReq && h.tot < -0.5 && S.phase === 'reg') {
       const why = moodReason(p, h);
@@ -2269,7 +2269,7 @@ const gsOf = p => p.pts + p.reb * 0.5 + p.ast * 0.7;
 function tradeWhyNot(p) {
   if (p.team == null || p.school) return '';
   if (!lgOpen()) return 'Le squadre della lega americana non trattano ancora con te: prima fatti un nome in Europa.';
-  if (!unl('scambi')) return 'Gli scambi si aprono dalla 3ª settimana di stagione.';
+  if (!unl('scambi') && !p.tradeReq) return 'Gli scambi si aprono dalla 3ª settimana di stagione.';
   return tradeBlock(p);
 }
 // e perché un cliente di un club europeo non si può mettere sul mercato adesso
@@ -2287,7 +2287,7 @@ function tradeBlock(p) {
 function proposeTrade(pid, tid, xids, bp = [], ap = []) {
   const p = P(pid), a = p.team, A = S.teams[a], B = S.teams[tid];
   const xs = (Array.isArray(xids) ? xids : xids != null ? [xids] : []).map(P).filter(Boolean), x = xs[0] || null;
-  const why = tradeBlock(p); if (why) return { msg: why, type: 'warn' };
+  const why = lgOpen() ? tradeBlock(p) : tradeWhyNot(p); if (why) return { msg: why, type: 'warn' };
   if (!B || isEuT(A) || isEuT(B)) return { msg: 'Gli scambi si fanno solo tra squadre della lega americana.', type: 'warn' };
   if (xs.some(y => y.team !== tid)) return { msg: 'Uno di quei giocatori non è più lì.', type: 'warn' };
   if (bp.some(k => pickOwner(...Object.values(pickParse(k))) !== tid) || ap.some(k => pickOwner(...Object.values(pickParse(k))) !== a)) return { msg: 'Una di quelle scelte non è più loro.', type: 'warn' };
@@ -4653,7 +4653,7 @@ const UI = {
     else if (S.cash < 0) m = ['coin', 'Sei in rosso', 'Chiedi un prestito o trova clienti più ricchi', 'UI.loanModal()'];
     else if (offer) m = ['deal', `Leggi l'offerta per ${esc(offer.name)}`, 'Una squadra lo vuole: tratta stipendio e anni', `UI.negotiation(${offer.id})`];
     else if (cl.find(p => svOpen(p) && p.twin == null && !S.offers.some(o => o.pid === p.id))) { const f = cl.find(p => svOpen(p) && p.twin == null && !S.offers.some(o => o.pid === p.id)); m = ['search', `Cerca una squadra per ${esc(f.name)}`, 'Senti fino a 5 squadre e guarda chi è interessato', `UI.player(${f.id})`]; }
-    else if (unhappy) m = ['alert', `${esc(unhappy.name)} vuole essere ceduto`, 'Proponi uno scambio o rendilo più contento', `UI.player(${unhappy.id})`];
+    else if (unhappy) m = ['alert', `${esc(unhappy.name)} vuole essere ceduto`, tradeWhyNot(unhappy) ? 'Per ora non si può scambiare: rendilo più contento' : 'Proponi uno scambio o rendilo più contento', `UI.player(${unhappy.id})`];
     else if (star) m = ['star', star.school ? `Incontra ${esc(star.name)}` : `${esc(star.name)} vuole lavorare con te`, star.school ? 'Il ragazzo scoperto dal tuo scout ti aspetta' : 'Una stella europea ti ha cercato: incontralo', `UI.player(${star.id})`];
     else if (chased) m = ['target', `Un rivale vuole ${esc(chased.name)}`, 'Coltiva il legame prima che firmi con loro', `UI.player(${chased.id})`];
     else if (!cl.length || cl.length < capacity() && S.turn < 4) m = ['users', 'Trova un nuovo cliente', 'Nel Mercato gli svincolati firmano subito', "UI.go('market');UI.open('market','fa')"];
@@ -5323,7 +5323,7 @@ const UI = {
     const cls = v => v >= 0.3 ? 'good' : v >= -0.3 ? 'warn' : 'bad';
     const m = moodOf(h.tot);
     return `<div class="happy"><div class="happy-h"><span class="mood ${m[2]}">${m[1]}</span><small>Per lui conta: <b>${PREFS[h.pref][1]}</b></small></div>
-      ${p.tradeReq ? `<div class="treq">${ic('alert')}<span><b>Chiede di essere ceduto:</b> ${esc(p.tradeReq.why)}.</span><button class="btn sm primary" onclick="UI.tradeModal(${p.id})">Proponi uno scambio</button></div>` : ''}
+      ${p.tradeReq ? `<div class="treq">${ic('alert')}<span><b>Chiede di essere ceduto:</b> ${esc(p.tradeReq.why)}.</span>${tradeWhyNot(p) ? `<span class="small treq-no">Per ora non si può scambiare. ${esc(tradeWhyNot(p))} Intanto prova a renderlo più contento.</span>` : `<button class="btn sm primary" onclick="UI.tradeModal(${p.id})">Proponi uno scambio</button>`}</div>` : ''}
       ${h.rows.map(r => `<div class="happy-r"><span class="happy-l"><i class="dot ${cls(r.v)}"></i>${r.label}</span><small>${esc(r.txt)}</small></div>`).join('')}
       ${p.tradeReq ? '' : `<div class="happy-w">${ic('chat')}<span>${h.tot < -0.2 ? '<b>Consiglio:</b> ' : ''}${esc(h.wish)}</span></div>`}</div>`;
   },
@@ -6056,7 +6056,7 @@ const needChips = (tid, hl) => {
 };
 Object.assign(UI, {
   tradeModal(pid, tid = null) {
-    const p = P(pid), why = tradeBlock(p);
+    const p = P(pid), why = tradeWhyNot(p);
     const head = `<div class="tk-head">${avatarSVG(p, 56)}<div><h3>Scambio per ${esc(p.name)}</h3><p class="muted small">${POS_NAME[p.pos]} · ${p.age} anni · valutazione ${p.ovr} · ${fmtM(p.salary)} per ${p.years} ann${p.years > 1 ? 'i' : 'o'} · ${esc(teamOf(p).name)}</p></div></div>`;
     if (tid == null) {
       const rows = LT().filter(t => t.id !== p.team).map(t => {
