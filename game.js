@@ -1642,7 +1642,7 @@ function moodTip(p) {
 function tradeRequests() {
   for (const p of clients()) {
     const h = happiness(p);
-    if (!h || isEuT(teamOf(p)) || !lgOpen()) { p.tradeReq = null; continue; } // in Europa non ci sono scambi, e con la lega chiusa nemmeno
+    if (!h || isEuT(teamOf(p))) { p.tradeReq = null; continue; } // in Europa non ci sono scambi
     if (p.tradeReq && h.tot >= -0.2) { p.tradeReq = null; addNews(`🙂 <b>${esc(p.name)}</b> si è calmato: non chiede più di andarsene.`, 'good'); continue; }
     if (!p.tradeReq && h.tot < -0.5 && S.phase === 'reg') {
       const why = moodReason(p, h);
@@ -2160,7 +2160,9 @@ function tradeLegal(p, x, tid) {
   const recv = p.salary > x.salary ? tid : p.team; // chi riceve lo stipendio più alto
   return CAP - payroll(recv) >= hi - lo;
 }
-const teamYes = (d, tid) => stakeOf(tid) >= 100 ? 1 : 1 / (1 + Math.exp(-(d + (teamRel(tid) - 50) / 20) / 2.2));
+// finché in America non ti conoscono (lega chiusa) gli scambi si possono fare, ma le squadre si fidano meno: un punto in meno, come un rapporto a 30
+const LG_CLOSED_TRADE = 1;
+const teamYes = (d, tid) => stakeOf(tid) >= 100 ? 1 : 1 / (1 + Math.exp(-(d + (teamRel(tid) - 50) / 20 - (lgOpen() ? 0 : LG_CLOSED_TRADE)) / 2.2));
 // probabilità che le due squadre accettino
 function tradeOdds(p, x, tid) {
   const a = p.team;
@@ -2268,7 +2270,6 @@ const gsOf = p => p.pts + p.reb * 0.5 + p.ast * 0.7;
 // perché un cliente sotto contratto non si può scambiare adesso (vuoto se si può): si legge sotto il tasto (richiesta dell'utente del 21/12/2026)
 function tradeWhyNot(p) {
   if (p.team == null || p.school) return '';
-  if (!lgOpen()) return 'Le squadre della lega americana non trattano ancora con te: prima fatti un nome in Europa.';
   if (!unl('scambi') && !p.tradeReq) return 'Gli scambi si aprono dalla 3ª settimana di stagione.';
   return tradeBlock(p);
 }
@@ -2287,7 +2288,7 @@ function tradeBlock(p) {
 function proposeTrade(pid, tid, xids, bp = [], ap = []) {
   const p = P(pid), a = p.team, A = S.teams[a], B = S.teams[tid];
   const xs = (Array.isArray(xids) ? xids : xids != null ? [xids] : []).map(P).filter(Boolean), x = xs[0] || null;
-  const why = lgOpen() ? tradeBlock(p) : tradeWhyNot(p); if (why) return { msg: why, type: 'warn' };
+  const why = tradeWhyNot(p); if (why) return { msg: why, type: 'warn' };
   if (!B || isEuT(A) || isEuT(B)) return { msg: 'Gli scambi si fanno solo tra squadre della lega americana.', type: 'warn' };
   if (xs.some(y => y.team !== tid)) return { msg: 'Uno di quei giocatori non è più lì.', type: 'warn' };
   if (bp.some(k => pickOwner(...Object.values(pickParse(k))) !== tid) || ap.some(k => pickOwner(...Object.values(pickParse(k))) !== a)) return { msg: 'Una di quelle scelte non è più loro.', type: 'warn' };
@@ -2800,7 +2801,7 @@ const seasonsDone = () => S.history.length - (S.phase === 'draft' ? 1 : 0);
 const UNLOCKS = [
   { k: 'lega', when: () => lgOpen(), h: 'Si apre la lega americana',
     x: 'I giocatori della lega e i ragazzi dei college americani ora rispondono alle tue chiamate. Ricorda: anche lo stipendio più basso della lega vale più di quello di una stella europea. Nel Mercato li trovi sotto <b>Lega americana</b>.' },
-  { k: 'scambi', when: () => lgOpen() && (seasonsDone() >= 1 || (S.phase === 'reg' && S.week >= 3) || clients().some(p => p.tradeReq)), h: 'Gli scambi',
+  { k: 'scambi', when: () => (lgOpen() || clients().some(p => p.team != null && !p.school && !isEuT(teamOf(p)))) && (seasonsDone() >= 1 || (S.phase === 'reg' && S.week >= 3) || clients().some(p => p.tradeReq)), h: 'Gli scambi',
     x: `Da oggi puoi proporre uno <b>scambio</b> per un cliente sotto contratto: dalla sua scheda scegli la squadra e cosa chiedere in cambio. Il mercato degli scambi chiude alla settimana ${TRADE_DEADLINE}.` },
   { k: 'asta', when: () => seasonsDone() >= 1, h: 'Asta e proposte',
     x: 'Nuovo mercato estivo, nuove armi. Con l\'<b>asta</b> dici a una squadra che hai un\'offerta migliore (occhio al bluff); e a chi è tiepido puoi <b>proporre tu</b> il contratto.' },
@@ -6066,7 +6067,7 @@ Object.assign(UI, {
       return this.openModal(`${head}
         <p class="small">Scegli la squadra a cui proporlo. Accanto vedi i ruoli in cui hanno più bisogno: se cercano proprio ${POS_ART[p.pos]}, ti ascoltano più volentieri.</p>
         ${qh(`Dopo ${TRADE_EVAL} settimane le due squadre giudicano lo scambio. Chi ci ha guadagnato ti manda un premio (fino a ${fmt$(tradeFee(p))} per un giocatore come lui) e si fida di più di te; chi ci ha perso se lo ricorda. Se dicono di no, il rapporto cala un po'.`)}
-        ${why ? `<p class="warn">${esc(why)}</p>` : ''}
+        ${why ? `<p class="warn">${esc(why)}</p>` : ''}${!why && !lgOpen() ? `<p class="small muted">In America non ti conoscono ancora bene: le squadre accettano gli scambi più difficilmente.</p>` : ''}
         <div class="tr-list">${rows.map(({ t, c, role }) => `<div class="rec tr-team">
           <span class="rec-t"><b>${esc(teamName(t))}</b><span class="needs">${needChips(t.id, p.pos)}</span><small>Da loro sarebbe: ${role} · rapporto ${relLabel(teamRel(t.id))}</small></span>
           <span class="rec-c ${c > .5 ? 'good' : c > .25 ? 'warn' : 'bad'}">${c ? Math.round(c * 100) + '%' : '-'}</span>
