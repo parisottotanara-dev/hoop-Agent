@@ -3292,8 +3292,8 @@ function advance() {
     UI.pendingToast = null;
   };
   const next = cupNight ? () => S.watchCup === false ? UI.showCup(after) : UI.openCup(after) : after;
-  // la serata del Draft si vede solo con la lega americana aperta
-  if (draftNight && S.lastDraft && lgOpen()) UI.showDraft(after);
+  // la serata del Draft si vede con la lega americana aperta, o quando c'è in gioco un tuo cliente (richiesta dell'utente del 21/12/2026)
+  if (draftNight && S.lastDraft && (lgOpen() || S.lastDraft.picks.some(x => x.mine) || (S.lastDraft.undrafted || []).length)) UI.showDraft(after);
   else if (played && S.showGames !== false) UI.showWeek(next); else if (weekLoader()) { UI.wkNext = () => { UI.wkNext = null; clearTimeout(UI.wkT); UI.render(); next(); }; UI.wkT = setTimeout(UI.wkNext, 700); } else next();
 }
 
