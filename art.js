@@ -71,56 +71,72 @@ function avatarSVG(p, size = 64) {
 }
 
 /* Illustrazione della Home: il cliente più pagato che schiaccia nel palazzetto. */
-function heroSVG(p) {
-  const L = (p && p.look) || { skin: '#7a4a2a', hair: 'short', hairColor: '#1a1a1a', headband: true };
-  const k = kitOf(p), skin = L.skin || '#7a4a2a';
-  let crowd = '';
-  const cc = ['#3b2f6b', '#4a3a80', '#2e2557', '#5a3f8a'];
-  for (let r = 0; r < 4; r++) for (let x = (r % 2) * 9; x < 360; x += 18) {
-    const c = cc[(x + r) % 4];
-    crowd += `<circle cx="${x}" cy="${100 + r * 14}" r="6" fill="${c}"/><rect x="${x - 7}" y="${105 + r * 14}" width="14" height="10" rx="5" fill="${c}"/>`;
+/* Il giocatore che schiaccia in Home (scelta dell'utente del 21/12/2026): ripreso da sotto il canestro, un po' di lato.
+   Il corpo è un'immagine in grigio fatta una volta con l'IA (img/hero-corpo.webp, img/hero-divisa.webp = solo maglia
+   e pantaloncini); il gioco la colora con la pelle e i colori della squadra (feComponentTransfer: dal grigio al colore,
+   con ombre e luci) e ci mette sopra la testa della sua figurina (portraitParts), così la faccia è la stessa. */
+const HERO_SRC = typeof HERO_IMG !== 'undefined' ? HERO_IMG : { corpo: 'img/hero-corpo.webp', divisa: 'img/hero-divisa.webp' };
+let HERO_N = 0;
+function heroRamp(hex, mid) { // tabella grigio → colore: nero-colore fino a mid, poi verso il chiaro
+  const c = hx(hex), out = [[], [], []];
+  for (let i = 0; i <= 40; i++) {
+    const l = i / 40;
+    for (let j = 0; j < 3; j++) {
+      const v = c[j], dark = v * .18;
+      const y = l < mid ? dark + (v - dark) * l / mid : v + (Math.min(255, v * 1.35 + 40) - v) * ((l - mid) / (1 - mid)) * .45;
+      out[j].push((Math.max(0, Math.min(255, y)) / 255).toFixed(3));
+    }
   }
-  const armTat = L.tattoo === 'arm' ? `<path d="M206 82 l4 -4 m3 -1 l4 -4 m2 0 l3 -3" stroke="#1b2a4a" stroke-width="2"/>` : '';
+  return out.map(a => a.join(' '));
+}
+function heroFilter(id, hex, mid) {
+  const [r, g, b] = heroRamp(hex, mid);
+  return `<filter id="${id}" color-interpolation-filters="sRGB"><feComponentTransfer><feFuncR type="table" tableValues="${r}"/><feFuncG type="table" tableValues="${g}"/><feFuncB type="table" tableValues="${b}"/></feComponentTransfer></filter>`;
+}
+function heroSVG(p) {
+  const P = p || { id: 7, num: 0, look: { skin: '#7a4a2a', hair: 'short', hairColor: '#1a1a1a', headband: true } };
+  const L = P.look || {}, k = kitOf(p), skin = L.skin || '#7a4a2a', id = 'hr' + (HERO_N++);
+  const s = .28, x0 = 101, y0 = -35, hx0 = x0 + 397 * s, hy0 = y0 + 410 * s;
+  const r = portraitParts(P, false);
+  let crowd = '';
+  for (let row = 0; row < 6; row++) for (let x = (row % 2) * 9; x < 370; x += 18) {
+    const c = ['#251c45', '#2f2457', '#1c1638', '#3a2d66'][(x * 7 + row) % 4], y = 200 - row * 15;
+    crowd += `<circle cx="${x}" cy="${y - 8}" r="6" fill="${c}"/><rect x="${x - 7}" y="${y - 3}" width="14" height="12" rx="6" fill="${c}"/>`;
+  }
+  let fl = '';
+  for (let i = 0; i < 16; i++) fl += `<circle cx="${(i * 61) % 360}" cy="${120 + ((i * 29) % 70)}" r="${1 + (i % 3)}" fill="#fff" opacity="${.3 + (i % 4) * .15}"/>`;
+  let net = '';
+  for (let i = 0; i <= 8; i++) {
+    const t = i / 8, x1 = 88 + 60 * t, x2 = 100 + 36 * t;
+    net += `<path d="M${x1} ${(-6 + Math.sin(Math.PI * t) * 8.5).toFixed(1)} Q${(x1 + x2) / 2} 12 ${x2} 22"/>`;
+  }
   return `<svg viewBox="0 -34 360 234" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="${p ? esc(p.name) : 'Giocatore'} schiaccia a canestro">
   <defs>
-    <linearGradient id="hsky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0b1530"/><stop offset="1" stop-color="#22184a"/></linearGradient>
-    <linearGradient id="hfloor" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#d99a5b"/><stop offset="1" stop-color="#b8743a"/></linearGradient>
-    <radialGradient id="hlight" cx=".5" cy="0" r=".9"><stop offset="0" stop-color="#fff6d8" stop-opacity=".5"/><stop offset="1" stop-color="#fff6d8" stop-opacity="0"/></radialGradient>
+    <linearGradient id="${id}sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#05070f"/><stop offset=".55" stop-color="${mixC(k.main, '#120c26', .78)}"/><stop offset="1" stop-color="#1a1233"/></linearGradient>
+    <radialGradient id="${id}lt" cx=".35" cy="0" r=".8"><stop offset="0" stop-color="#fff6d8" stop-opacity=".5"/><stop offset="1" stop-color="#fff6d8" stop-opacity="0"/></radialGradient>
+    <linearGradient id="${id}gl" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#dfe9f3" stop-opacity=".55"/><stop offset="1" stop-color="#9fb2c6" stop-opacity=".35"/></linearGradient>
+    <radialGradient id="${id}sp"><stop offset="0" stop-color="#fffbe8"/><stop offset=".25" stop-color="#fffbe8" stop-opacity=".8"/><stop offset="1" stop-color="#fffbe8" stop-opacity="0"/></radialGradient>
+    <radialGradient id="${id}b" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#ffb36b"/><stop offset=".6" stop-color="#e46a1c"/><stop offset="1" stop-color="#8a3508"/></radialGradient>
+    <filter id="${id}bl"><feGaussianBlur stdDeviation="2.2"/></filter>
+    ${heroFilter(id + 'pl', skin, .55)}${heroFilter(id + 'dv', k.main, .93)}
+    ${r.defs}<clipPath id="${r.id}h"><path d="M30,10 H170 V164 Q100,178 30,164Z"/></clipPath>
   </defs>
-  <rect y="-34" width="360" height="234" fill="url(#hsky)"/>
-  <g opacity=".9">${crowd}</g>
-  <polygon points="120,-34 230,-34 300,165 60,165" fill="url(#hlight)"/>
-  <rect y="150" width="360" height="50" fill="url(#hfloor)"/>
-  <g stroke="#a8652f" stroke-width="1" opacity=".5"><line x1="0" y1="160" x2="360" y2="160"/><line x1="0" y1="172" x2="360" y2="172"/><line x1="0" y1="186" x2="360" y2="186"/></g>
-  <path d="M210 200 Q250 158 360 156" fill="none" stroke="#fff" stroke-width="2" opacity=".8"/>
-  <rect x="282" y="152" width="78" height="48" fill="${k.main}" opacity=".35"/>
-  <rect x="318" y="40" width="7" height="125" fill="#58606c"/>
-  <rect x="300" y="22" width="8" height="62" rx="2" fill="#f4f7fb" stroke="#c8d0da"/>
-  <rect x="301" y="48" width="6" height="18" fill="none" stroke="#ff7a1a" stroke-width="2"/>
-  <rect x="306" y="60" width="14" height="5" fill="#58606c"/>
-  <path d="M262 74 L268 98 M270 74 L273 98 M279 74 L279 98 M288 74 L285 98 M296 74 L291 98 M268 98 L291 98 M265 86 L294 86" stroke="#f0f0f0" stroke-width="1.4" fill="none"/>
-  <ellipse cx="279" cy="73" rx="18" ry="4" fill="none" stroke="#ff5a00" stroke-width="3.5"/>
-  <ellipse cx="175" cy="188" rx="40" ry="6" fill="#000" opacity=".25"/>
-  <g stroke-linecap="round" stroke-linejoin="round">
-    <path d="M168 146 L160 166 L150 176" stroke="${skin}" stroke-width="10" fill="none"/>
-    <path d="M184 146 L198 160 L196 176" stroke="${skin}" stroke-width="10" fill="none"/>
-    <ellipse cx="146" cy="178" rx="11" ry="6" fill="#fff"/><path d="M137 178 h18" stroke="${k.main}" stroke-width="2"/>
-    <ellipse cx="199" cy="179" rx="11" ry="6" fill="#fff"/><path d="M190 179 h18" stroke="${k.main}" stroke-width="2"/>
-    <path d="M154 126 h44 l2 24 h-48 z" fill="${k.shorts}" stroke="rgba(0,0,0,.25)"/>
-    <path d="M153 88 Q176 80 199 88 L196 130 L156 130 Z" fill="${k.main}" stroke="rgba(0,0,0,.25)"/>
-    <path d="M166 88 Q176 98 186 88" fill="${skin}"/>
-    ${L.chain ? '<path d="M166 90 Q176 106 186 90" stroke="#f2c94c" stroke-width="2.5" fill="none"/><circle cx="176" cy="104" r="3" fill="#f2c94c"/>' : ''}
-    <text x="176" y="122" text-anchor="middle" font-family="Arial Black,Arial,sans-serif" font-weight="900" font-size="19" fill="${k.num}">${p ? (p.num ?? '') : 0}</text>
-    <path d="M196 92 L222 66 L244 72" stroke="${skin}" stroke-width="10" fill="none"/>
-    ${armTat}
-    <path d="M157 94 L140 80 L132 60" stroke="${skin}" stroke-width="10" fill="none"/>
-    <g transform="translate(176 64) scale(1.05)">${headSVG(L)}</g>
-  </g>
-  <g transform="translate(256 62)">
-    <circle r="13" fill="#ff7a1a" stroke="#7a3300" stroke-width="1.5"/>
-    <path d="M-13 0 H13 M0 -13 V13 M-9 -9 Q-3 0 -9 9 M9 -9 Q3 0 9 9" stroke="#7a3300" stroke-width="1.3" fill="none"/>
-  </g>
-  <path d="M232 48 l-8 -6 M236 40 l-6 -9 M244 36 l-2 -10" stroke="#fff" stroke-width="2" opacity=".85" stroke-linecap="round"/>
+  <rect y="-34" width="360" height="234" fill="url(#${id}sky)"/>
+  <g stroke="#2b2f45" stroke-width="2" opacity=".7"><line x1="0" y1="10" x2="360" y2="-30"/><line x1="0" y1="40" x2="360" y2="0"/><line x1="60" y1="-34" x2="0" y2="60"/><line x1="200" y1="-34" x2="140" y2="60"/><line x1="330" y1="-34" x2="280" y2="60"/></g>
+  ${[[300, -20], [350, 20], [250, -28], [20, 40]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="18" fill="url(#${id}sp)"/>`).join('')}
+  <g filter="url(#${id}bl)" opacity=".85">${crowd}${fl}</g>
+  <polygon points="40,-34 260,-34 330,200 -40,200" fill="url(#${id}lt)"/>
+  <rect x="150" y="-34" width="10" height="18" fill="#3a404c"/>
+  <polygon points="10,-34 215,-34 205,-17 22,-17" fill="url(#${id}gl)" stroke="#e8eef5" stroke-width="2"/>
+  <polygon points="22,-17 205,-17 203,-13 24,-13" fill="#4a515c"/><rect x="104" y="-16" width="26" height="5" fill="#4a515c"/>
+  <path d="M88 -6 A30 9 0 0 1 148 -6" fill="none" stroke="#a83208" stroke-width="3.5"/>
+  <image href="${HERO_SRC.corpo}" x="${x0}" y="${y0}" width="${880 * s}" height="${840 * s}" filter="url(#${id}pl)"/>
+  <image href="${HERO_SRC.divisa}" x="${x0}" y="${y0}" width="${880 * s}" height="${840 * s}" filter="url(#${id}dv)"/>
+  <text transform="translate(${x0 + 548 * s} ${y0 + 730 * s}) rotate(-10)" text-anchor="middle" font-family="BarlowC,Arial Narrow,sans-serif" font-style="italic" font-weight="800" font-size="26" fill="${k.num}" opacity=".95">${P.num ?? ''}</text>
+  <g transform="rotate(-12 ${hx0} ${hy0})"><g transform="translate(${hx0 - 100 * 1.74 * s} ${hy0 - 105 * 1.74 * s}) scale(${1.74 * s})"><g clip-path="url(#${r.id}h)">${r.art}</g></g></g>
+  <g transform="translate(124 -12)"><circle r="13" fill="url(#${id}b)"/><path d="M-13 0 H13 M0 -13 V13 M-9.1 -9.1 Q-2.6 0 -9.1 9.1 M9.1 -9.1 Q2.6 0 9.1 9.1" stroke="#3a1606" stroke-width="1.2" fill="none" opacity=".8"/></g>
+  <g stroke="#f2f2f2" stroke-width="1.2" fill="none" opacity=".9">${net}<path d="M96 6 Q118 14 140 6 M99 14 Q118 20 137 14" stroke-width="1"/></g>
+  <path d="M88 -6 A30 9 0 0 0 148 -6" fill="none" stroke="#e84a10" stroke-width="4"/>
 </svg>`;
 }
 

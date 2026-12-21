@@ -7,7 +7,7 @@ import os, re, sys, zipfile
 D = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
 FILES = ['style.css', 'manifest.webmanifest', 'favicon.ico', 'names.js', 'nations.js', 'events.js', 'events_extra.js',
          'traits.js', 'tuning.js', 'records_data.js', 'art.js', 'map_data.js', 'game.js', 'privacy.html', 'gioco.html']
-DIRS = ['fonts', 'icons', 'voice']
+DIRS = ['fonts', 'icons', 'voice', 'img']
 
 idx = open(os.path.join(D, 'index.html'), encoding='utf-8').read()
 idx, n = re.subn(r"<script>\s*// App installabile.*?</script>\s*", '', idx, flags=re.S)
