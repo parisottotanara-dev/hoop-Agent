@@ -1473,3 +1473,8 @@ button.pk.on { background: var(--acqua); font-weight: 800; }
 /* Staff: cosa dà il reparto oggi e con il livello dopo, in numeri */
 .st-fx { margin: 6px 0 2px; font-size: 12.5px; line-height: 1.35; }
 .st-fx p { margin: 2px 0; }
+/* Cerca squadra: filtro "quanto gli piace" e nazioni europee una dopo l'altra (21/12/2026) */
+.sv-like { align-items: center; }
+.sv-like > span { margin-right: 2px; }
+.sv-nat { display: flex; align-items: baseline; gap: 8px; font-family: var(--disp); font-weight: 800; font-style: italic; font-size: 16px; margin: 12px 0 6px; border-bottom: 2px solid var(--ink); padding-bottom: 2px; }
+.sv-nat small { font-family: var(--body, inherit); font-style: normal; font-weight: 600; font-size: 12.5px; }
