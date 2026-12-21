@@ -15,6 +15,7 @@ const OUT = p => path.join(os.tmpdir(), p);
     Tutorial.end(); UI.showWeek = a => a && a(); UI.showCup = a => a && a(); UI.autoPo = true; window.toast = () => {};
     while (!(S.phase === 'reg' && S.week >= 2)) { S.inbox = []; S.cash = 5e6; advance(); }
     S.inbox = [];
+    S.lgOpen = true; if (S.unl) S.unl.scambi = true; // gli scambi servono a lega aperta e sbloccati
     // un cliente con contratto, livello medio-alto
     const p = Object.values(S.players).filter(x => x.team != null && !isClient(x) && x.ovr >= 74 && x.ovr <= 79)[0];
     S.clients.push(p.id); p.agency = S.agency; p.comm = 3;
