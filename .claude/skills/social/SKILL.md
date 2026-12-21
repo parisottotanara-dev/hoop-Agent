@@ -21,6 +21,17 @@ https://claude.ai/artifact/8Jf2E7xjXNt9ESdHAPDUGb (leggilo con lo strumento Clau
 - **Stacchi:** con `R.cut(funzione)` quello che succede dentro (una stagione che passa, la schermata che cambia) non finisce nel video; la scritta della scena torna da sola dopo lo stacco.
 - **Numeri veri:** quello che dicono Gigi e le scritte deve coincidere con quello che si vede nel gioco (età, valutazione, percentuali, soldi).
 
+## Come si scrivono i testi (studio del 21/12/2026)
+Fonti: [TikTok, consigli per i giochi di simulazione](https://ads.tiktok.com/business/creativecenter/quicktok/online/creative-tips-for-simulation-games/pc/en), [Admiral Media, ganci per le app](https://admiral.media/video-ad-hooks-mobile-apps/), [Buffer, anatomia di un gancio](https://buffer.com/resources/good-hooks/).
+- **Mai partire con una negazione** (richiesta dell'utente: "Qui non tiri..." fa l'opposto). La prima frase dice cosa puoi fare, in positivo, e fa venire voglia: un verbo all'imperativo e un risultato desiderabile ("Trova un ragazzo che nessuno conosce e fallo diventare una stella!").
+- **Gancio = promessa + immagine che la mostra.** Nel primo fotogramma il gioco è già in azione (un dito che tocca una figurina rara), mai un logo o una schermata ferma. La scritta in alto dice la stessa promessa, perché molti guardano senza audio.
+- **Tipi di gancio che funzionano per noi:** risultato mostrato subito (la figurina da 89), identità ("Se sogni di scoprire il prossimo campione..."), curiosità con una domanda concreta, numero preciso (i numeri precisi sono più credibili).
+- **Struttura:** gancio (0-3 s), corpo con il gioco e 3-4 cose belle dette con verbi d'azione (scova, strappa, gestisci, porta), chiusura semplice con il nome del gioco e un invito positivo ("Il tuo primo campione ti aspetta!").
+- **Ogni frase è una spinta verso il gioco:** verbi attivi, seconda persona, emozione (orgoglio, sfida, curiosità, sorriso). Niente "non", "senza", "basta con" nelle prime due frasi.
+- **Promettere solo quello che il gioco dà davvero**, con i numeri veri.
+- **Provare più ganci:** per lo stesso video si cambia solo l'inizio (scritta, prima immagine, prima frase) e si tiene il resto uguale, così si vede quale gancio trattiene di più.
+- **Voce di Gigi** (dal 21/12/2026): stesso ritmo del narratore della storia di Luca, cioè `eleven_v4`, tag `[excited]`, tutto il testo in una sola registrazione, poi `taglia_voce.py <nome>`.
+
 ## Fare un video
 1. **Copione** in `tools/reels/<nome>.js` (modello: `tools/reels/milioni.js`, quello corto; `scopritore.js` è il primo, troppo lungo). Ogni scena ha `cap` (scritta), `say` (frase di Gigi con i tag) e `run` (cosa fare nel gioco con gli aiuti `R.tap(selettore)`, `R.set(id, valore)`, `R.js(funzione)`, `R.wait(ms)`, `R.scroll(y)`, `R.end(sottotitolo, sito)`). `setup` prepara la partita. Preferisci selettori stabili come `#modal-body [onclick^="UI.doTalkOffer"]`.
 2. **Prova muta:** `node tools/reel.js tools/reels/<nome>.js /tmp/<nome>.mp4`. Senza voci ogni scena dura il tempo di leggere. Se una scena non riesce, la foto è in `/tmp/reel-errore.png`.
