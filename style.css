@@ -1478,3 +1478,9 @@ button.pk.on { background: var(--acqua); font-weight: 800; }
 .sv-like > span { margin-right: 2px; }
 .sv-nat { display: flex; align-items: baseline; gap: 8px; font-family: var(--disp); font-weight: 800; font-style: italic; font-size: 16px; margin: 12px 0 6px; border-bottom: 2px solid var(--ink); padding-bottom: 2px; }
 .sv-nat small { font-family: var(--body, inherit); font-style: normal; font-weight: 600; font-size: 12.5px; }
+/* Clienti scontenti: motivo e consiglio (21/12/2026) */
+.mood-row .row-t b span { font-weight: 700; font-size: 13px; margin-left: 4px; }
+.mood-row .row-t small { white-space: normal; }
+.mood-row .mood-tip { color: var(--ink); }
+.cc-tip { display: flex; gap: 6px; align-items: flex-start; font-size: 13px; }
+.cc-tip svg { width: 15px; height: 15px; flex: none; margin-top: 2px; }
