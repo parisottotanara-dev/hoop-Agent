@@ -5074,7 +5074,10 @@ const UI = {
     // filtro: quanto gli piace la squadra (0 tutte, 1 gli piace, 2 ci andrebbe di corsa)
     const like = this.svLike || 0, likeMin = [-99, JUDGE[1][0], JUDGE[0][0]][like];
     const all = S.teams.filter(t => inZone(t) && t.id !== p.team && !svDone(p, t.id)).map(t => ({ t, need: needOf(t.id, p.pos).lvl, room: affordable(t.id) - pendingOffers(t.id), j: playerJudge(p, t.id) }));
-    const teams = all.filter(x => x.j.f >= likeMin)
+    // filtro: spazio salariale (0 tutte, 1 ha spazio, 2 può pagarlo quanto vale)
+    const room = this.svRoom || 0;
+    const roomOk = x => room === 0 || (x.room >= salMin(x.t.id) && (room === 1 || x.room >= Math.min(marketValue(p, x.t.id) * 0.95, salMax(x.t.id))));
+    const teams = all.filter(x => x.j.f >= likeMin && roomOk(x))
       .sort((a, b) => (b.room >= salMin(b.t.id)) - (a.room >= salMin(a.t.id)) || b.j.f - a.j.f || b.need - a.need || b.room - a.room);
     // le squadre scelte restano scelte anche cambiando paese; nessuna scelta già fatta, tranne nella missione di Gigi
     if (!this.svSel) this.svSel = new Set(Mission.on ? teams.filter(x => x.room >= salMin(x.t.id)).slice(0, SV_MAX).map(x => x.t.id) : []);
@@ -5083,7 +5086,8 @@ const UI = {
     const picked = [...pre].filter(tid => !inZone(S.teams[tid]));
     const pickedHtml = pre.size ? `<p class="small sv-sel">Scelte: ${[...pre].map(tid => `<b>${esc(teamName(S.teams[tid]))}</b>`).join(', ')}${picked.length ? ` <span class="muted">(${picked.length} in altri paesi)</span>` : ''}</p>` : '';
     const chips = `${zones.length < 2 ? '' : `<div class="pv-chips sv-zones">${zones.map(([k, l]) => `<button class="${this.svZone === k ? 'on' : ''}" onclick="UI.svZone='${k}';UI.svModal(${pid})">${l}</button>`).join('')}</div>`}
-      <div class="pv-chips seen-chips sv-like"><span class="small muted">Quanto gli piace:</span>${['Tutte', 'Gli piace', 'Ci andrebbe di corsa'].map((l, i) => `<button class="${like === i ? 'on' : ''}" onclick="UI.svLike=${i};UI.svModal(${pid})">${l}</button>`).join('')}</div>`;
+      <div class="pv-chips seen-chips sv-like"><span class="small muted">Quanto gli piace:</span>${['Tutte', 'Gli piace', 'Ci andrebbe di corsa'].map((l, i) => `<button class="${like === i ? 'on' : ''}" onclick="UI.svLike=${i};UI.svModal(${pid})">${l}</button>`).join('')}</div>
+      <div class="pv-chips seen-chips sv-like sv-room"><span class="small muted">Spazio salariale:</span>${['Tutte', 'Ha spazio', 'Può pagarlo quanto vale'].map((l, i) => `<button class="${room === i ? 'on' : ''}" onclick="UI.svRoom=${i};UI.svModal(${pid})">${l}</button>`).join('')}</div>`;
     const row = ({ t, room, j }) => `<label class="sv-pick${room < salMin(t.id) ? ' off' : ''}"><input type="checkbox" class="sv-c" value="${t.id}" ${pre.has(t.id) ? 'checked' : ''} ${room < salMin(t.id) ? 'disabled' : ''} onchange="UI.svCount(this, ${pid})">
         <span class="sv-t"><b>${esc(teamName(t))}</b><span class="needs">${needChips(t.id, p.pos)}</span>
         <small>${t.lg ? '' : `${teamNation(t)} · `}${teamPosTxt(t)} · ${dirLabel(t.id)}</small>
@@ -5107,7 +5111,7 @@ const UI = {
           ${r.lvl !== 'alto' && !r.pushed && unl('asta') ? `<button class="btn sm" onclick="UI.pushModal(${pid}, ${tid})">Proponi tu</button>` : r.pushed ? '<small class="muted">proposta fatta</small>' : ''}</div>`; }).join('')}</div>` : ''}
       <b class="sv-h">${done.length ? 'Senti altre squadre' : 'Scegli chi sentire'}</b>${chips}${pickedHtml}
       ${!lgOpen() ? '<p class="small muted">Le squadre della lega americana per ora non ti rispondono: prima fatti un nome in Europa.</p>' : ''}
-      ${teams.length ? listHtml : all.length ? `<p class="small muted">Nessuna squadra gli piace così tanto: prova con "${like === 2 ? 'Gli piace' : 'Tutte'}".</p>` : '<p class="small muted">Qui hai già sentito tutte le squadre questa settimana.</p>'}
+      ${teams.length ? listHtml : all.length ? `<p class="small muted">Nessuna squadra con questi filtri: prova ad allargarli.</p>` : '<p class="small muted">Qui hai già sentito tutte le squadre questa settimana.</p>'}
       <div class="actions sv-go"><button class="btn primary" id="sv-go" onclick="UI.doSurvey(${pid})" ${pre.size ? '' : 'disabled'}>Senti le squadre scelte (<span id="sv-n">${pre.size}</span>/${SV_MAX})</button></div>`);
   },
   mktModal(pid) {
