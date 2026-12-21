@@ -2265,6 +2265,14 @@ function tradeCands(p, tid) {
 // premio di una squadra contenta: cresce con il livello del giocatore arrivato, ma resta contenuto
 const tradeFee = p => Math.round(clamp(Math.pow(Math.max(0, p.ovr - 60) / 25, 2) * 60000, 3000, 60000) / 1000) * 1000;
 const gsOf = p => p.pts + p.reb * 0.5 + p.ast * 0.7;
+// perché un cliente sotto contratto non si può scambiare adesso (vuoto se si può): si legge sotto il tasto (richiesta dell'utente del 21/12/2026)
+function tradeWhyNot(p) {
+  if (p.team == null || p.school) return '';
+  if (isEuT(teamOf(p))) return `In Europa gli scambi non si fanno: per cambiargli squadra ${mktWindow() ? 'usa "Metti sul mercato"' : 'mettilo sul mercato quando riapre, in estate'}.`;
+  if (!lgOpen()) return 'Le squadre della lega americana non trattano ancora con te: prima fatti un nome in Europa.';
+  if (!unl('scambi')) return 'Gli scambi si aprono dalla 3ª settimana di stagione.';
+  return tradeBlock(p);
+}
 function tradeBlock(p) {
   if (!tradeOpen()) return S.phase === 'reg' ? `Il mercato degli scambi ha chiuso dopo la settimana ${TRADE_DEADLINE}. Riapre in estate.` : 'In questo momento le squadre non fanno scambi: riprovaci d\'estate o a inizio stagione.';
   if (p.tradeDone === S.season) return `${p.name} è già stato scambiato in questa stagione. Lascialo ambientare.`;
@@ -5347,7 +5355,7 @@ const UI = {
         ${mine ? `${offers ? `<button class="btn primary" onclick="UI.negotiation(${p.id})">Offerte (${offers})</button>` : ''}
           <button class="btn" onclick="UI.giftModal(${p.id})" ${p.lastContact === S.turn ? 'disabled' : ''}>${ic('heart')} Regalo</button>
           ${unl('cura') ? `<button class="btn" onclick="UI.careModal(${p.id})">${ic('star')} Cura e immagine</button>` : ''}
-          ${p.team != null && !p.school && (!unl('scambi') || isEuT(teamOf(p))) ? '' : `<button class="btn" onclick="UI.recModal(${p.id})">${p.team != null && !p.school ? ic('swap') + ' Scambio' : p.team == null && !p.school ? ic('search') + ' Cerca squadra' : ic('megaphone') + ' Consiglia'}</button>`}
+          ${p.team != null && !p.school && tradeWhyNot(p) ? `<button class="btn" disabled>${ic('swap')} Non scambiabile</button><p class="small muted trd-why">${esc(tradeWhyNot(p))}</p>` : `<button class="btn" onclick="UI.recModal(${p.id})">${p.team != null && !p.school ? ic('swap') + ' Scambio' : p.team == null && !p.school ? ic('search') + ' Cerca squadra' : ic('megaphone') + ' Consiglia'}</button>`}
           ${euMktable(p) ? `<button class="btn" id="t-mkt" onclick="UI.mktModal(${p.id})">${ic('megaphone')} ${onMkt(p) ? 'Sul mercato' : 'Metti sul mercato'}</button>` : ''}
           ${unl('cura') ? `<button class="btn" onclick="UI.campModal(${p.id})" ${p.campSeason === S.season ? 'disabled' : ''}>${ic('dumbbell')} Camp</button>` : ''}
           ${p.spSearch != null ? `<button class="btn sp-wait" id="t-sp" disabled>${ic('coin')} Ricerca sponsor in corso · ${p.spSearch - S.turn > 1 ? 'risposta tra 1-2 settimane' : 'risposta la prossima settimana'}</button>` : !p.school && p.ovr >= 62 ? `<button class="btn" id="t-sp" onclick="UI.doSponsor(${p.id})" ${S.turn - (p.lastSponsorTry ?? -99) < 4 || p.sponsors.length >= 4 ? 'disabled' : ''}>${ic('coin')} Cerca sponsor (${fmt$(sponsorTryCost(p))})</button>` : ''}

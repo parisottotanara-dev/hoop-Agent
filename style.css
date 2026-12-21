@@ -1484,3 +1484,5 @@ button.pk.on { background: var(--acqua); font-weight: 800; }
 .mood-row .mood-tip { color: var(--ink); }
 .cc-tip { display: flex; gap: 6px; align-items: flex-start; font-size: 13px; }
 .cc-tip svg { width: 15px; height: 15px; flex: none; margin-top: 2px; }
+/* perché un cliente non si può scambiare (21/12/2026) */
+.act-grid .trd-why { grid-column: 1 / -1; margin: -2px 0 2px; }
