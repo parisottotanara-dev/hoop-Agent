@@ -71,11 +71,15 @@ function avatarSVG(p, size = 64) {
 }
 
 /* Illustrazione della Home: il cliente più pagato che schiaccia nel palazzetto. */
-/* Il giocatore che schiaccia in Home (scelta dell'utente del 21/12/2026): ripreso da sotto il canestro, un po' di lato.
-   Il corpo è un'immagine in grigio fatta una volta con l'IA (img/hero-corpo.webp, img/hero-divisa.webp = solo maglia
-   e pantaloncini); il gioco la colora con la pelle e i colori della squadra (feComponentTransfer: dal grigio al colore,
-   con ombre e luci) e ci mette sopra la testa della sua figurina (portraitParts), così la faccia è la stessa. */
-const HERO_SRC = typeof HERO_IMG !== 'undefined' ? HERO_IMG : { corpo: 'img/hero-corpo.webp', divisa: 'img/hero-divisa.webp' };
+/* Il giocatore che schiaccia in Home (scelta dell'utente del 21/12/2026, strada B: stile animato con proporzioni vere).
+   Ripreso da sotto il canestro, un po' di lato. Tutto viene da immagini in grigio fatte una volta con l'IA
+   (img/hero/): il corpo calvo e senza barba (corpo.webp), la divisa (divisa.webp) e un livello per ogni
+   caratteristica (capelli, barbe, tatuaggi, fascia, occhiali, maschera, catenina). Il gioco mette solo i livelli
+   del suo aspetto e li colora con un filtro (feComponentTransfer, dal grigio al colore con ombre e luci):
+   pelle per corpo e tatuaggi, colore dei capelli per capelli e barba, colore della squadra per la divisa.
+   HERO_L: posizione e misure di ogni livello nell'immagine da 640 px, più il grigio medio per il filtro. */
+const HERO_L = {"corpo":[25,4,385,607,.34],"divisa":[141,419,238,192,.93],"afro":[217,122,296,312,.55],"buzz":[335,242,63,109,.58],"chain":[179,378,193,160,.55],"cornrows":[299,234,103,161,.53],"dreads":[290,224,147,210,.45],"full":[237,281,142,120,.54],"goatee":[244,297,71,74,.53],"goggles":[264,255,133,73,0],"headband":[279,238,121,107,0],"long":[280,226,160,245,.64],"longbeard":[235,281,140,120,.51],"mask":[263,248,131,94,0],"mohawk":[297,208,113,166,.59],"mustache":[242,279,83,58,.53],"short":[292,221,112,145,.64],"stubble":[260,299,53,44,.31],"sun":[266,261,128,74,0],"tatarm":[114,165,281,315,.34],"tatface":[316,284,24,20,.34],"wavy":[273,213,152,192,.54]};
+const heroSrc = n => (typeof HERO_IMG !== 'undefined' && HERO_IMG[n]) || `img/hero/${n}.webp`;
 let HERO_N = 0;
 function heroRamp(hex, mid) { // tabella grigio → colore: nero-colore fino a mid, poi verso il chiaro
   const c = hx(hex), out = [[], [], []];
@@ -93,11 +97,36 @@ function heroFilter(id, hex, mid) {
   const [r, g, b] = heroRamp(hex, mid);
   return `<filter id="${id}" color-interpolation-filters="sRGB"><feComponentTransfer><feFuncR type="table" tableValues="${r}"/><feFuncG type="table" tableValues="${g}"/><feFuncB type="table" tableValues="${b}"/></feComponentTransfer></filter>`;
 }
+// Quali livelli servono per l'aspetto di un giocatore, nell'ordine in cui si disegnano, con il colore del filtro
+function heroLayers(P) {
+  const L = P.look || {}, F = faceOf(P), skin = L.skin || '#7a4a2a', hc = L.hairColor || '#1a1a1a';
+  const light = lum(skin) > .35, out = [['corpo', skin], ['divisa', 'kit']];
+  if (L.tattoo === 'arm') out.push(['tatarm', skin]);
+  if (L.tattoo === 'face') out.push(['tatface', skin]);
+  const bd = L.beard === 'short' ? (F.alt < .45 ? 'stubble' : 'full') : L.beard === 'long' ? 'longbeard' : L.beard;
+  if (HERO_L[bd]) out.push([bd, hc]);
+  let hair = L.hair || 'short';
+  if (hair === 'braids') hair = F.alt < .5 ? 'dreads' : 'cornrows';
+  if (hair === 'short' && light && F.alt > .6) hair = 'wavy';
+  if (hair !== 'bald') out.push([HERO_L[hair] ? hair : 'short', hc]);
+  if (L.headband) out.push(['headband']);
+  if (L.glasses === 'sun' || L.glasses === 'goggles') out.push([L.glasses]);
+  if (L.mask) out.push(['mask']);
+  if (L.chain) out.push(['chain', '#d4a531']);
+  return out;
+}
 function heroSVG(p) {
   const P = p || { id: 7, num: 0, look: { skin: '#7a4a2a', hair: 'short', hairColor: '#1a1a1a', headband: true } };
-  const L = P.look || {}, k = kitOf(p), skin = L.skin || '#7a4a2a', id = 'hr' + (HERO_N++);
-  const s = .28, x0 = 101, y0 = -35, hx0 = x0 + 397 * s, hy0 = y0 + 410 * s;
-  const r = portraitParts(P, false);
+  const k = kitOf(p), id = 'hr' + (HERO_N++);
+  const s = .28, x0 = 104, y0 = -32, f = s * 880 / 640;
+  const lay = heroLayers(P);
+  let defs = '', imgs = '';
+  lay.forEach(([n, col], i) => {
+    const [x, y, w, h, mid] = HERO_L[n], c = col === 'kit' ? k.main : col;
+    if (c) defs += heroFilter(`${id}f${i}`, c, mid);
+    imgs += `<image href="${heroSrc(n)}" x="${(x0 + x * f).toFixed(2)}" y="${(y0 + y * f).toFixed(2)}" width="${(w * f).toFixed(2)}" height="${(h * f).toFixed(2)}"${c ? ` filter="url(#${id}f${i})"` : ''}/>`;
+    if (n === 'divisa') imgs += `<text transform="translate(${x0 + 318 * s} ${y0 + 668 * s}) rotate(-8)" text-anchor="middle" font-family="BarlowC,Arial Narrow,sans-serif" font-style="italic" font-weight="800" font-size="26" fill="${k.num}" opacity=".95">${P.num ?? ''}</text>`;
+  });
   let crowd = '';
   for (let row = 0; row < 6; row++) for (let x = (row % 2) * 9; x < 370; x += 18) {
     const c = ['#251c45', '#2f2457', '#1c1638', '#3a2d66'][(x * 7 + row) % 4], y = 200 - row * 15;
@@ -118,8 +147,7 @@ function heroSVG(p) {
     <radialGradient id="${id}sp"><stop offset="0" stop-color="#fffbe8"/><stop offset=".25" stop-color="#fffbe8" stop-opacity=".8"/><stop offset="1" stop-color="#fffbe8" stop-opacity="0"/></radialGradient>
     <radialGradient id="${id}b" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#ffb36b"/><stop offset=".6" stop-color="#e46a1c"/><stop offset="1" stop-color="#8a3508"/></radialGradient>
     <filter id="${id}bl"><feGaussianBlur stdDeviation="2.2"/></filter>
-    ${heroFilter(id + 'pl', skin, .55)}${heroFilter(id + 'dv', k.main, .93)}
-    ${r.defs}<clipPath id="${r.id}h"><path d="M30,10 H170 V164 Q100,178 30,164Z"/></clipPath>
+    ${defs}
   </defs>
   <rect y="-34" width="360" height="234" fill="url(#${id}sky)"/>
   <g stroke="#2b2f45" stroke-width="2" opacity=".7"><line x1="0" y1="10" x2="360" y2="-30"/><line x1="0" y1="40" x2="360" y2="0"/><line x1="60" y1="-34" x2="0" y2="60"/><line x1="200" y1="-34" x2="140" y2="60"/><line x1="330" y1="-34" x2="280" y2="60"/></g>
@@ -130,10 +158,7 @@ function heroSVG(p) {
   <polygon points="10,-34 215,-34 205,-17 22,-17" fill="url(#${id}gl)" stroke="#e8eef5" stroke-width="2"/>
   <polygon points="22,-17 205,-17 203,-13 24,-13" fill="#4a515c"/><rect x="104" y="-16" width="26" height="5" fill="#4a515c"/>
   <path d="M88 -6 A30 9 0 0 1 148 -6" fill="none" stroke="#a83208" stroke-width="3.5"/>
-  <image href="${HERO_SRC.corpo}" x="${x0}" y="${y0}" width="${880 * s}" height="${840 * s}" filter="url(#${id}pl)"/>
-  <image href="${HERO_SRC.divisa}" x="${x0}" y="${y0}" width="${880 * s}" height="${840 * s}" filter="url(#${id}dv)"/>
-  <text transform="translate(${x0 + 548 * s} ${y0 + 730 * s}) rotate(-10)" text-anchor="middle" font-family="BarlowC,Arial Narrow,sans-serif" font-style="italic" font-weight="800" font-size="26" fill="${k.num}" opacity=".95">${P.num ?? ''}</text>
-  <g transform="rotate(-12 ${hx0} ${hy0})"><g transform="translate(${hx0 - 100 * 1.74 * s} ${hy0 - 105 * 1.74 * s}) scale(${1.74 * s})"><g clip-path="url(#${r.id}h)">${r.art}</g></g></g>
+  ${imgs}
   <g transform="translate(124 -12)"><circle r="13" fill="url(#${id}b)"/><path d="M-13 0 H13 M0 -13 V13 M-9.1 -9.1 Q-2.6 0 -9.1 9.1 M9.1 -9.1 Q2.6 0 9.1 9.1" stroke="#3a1606" stroke-width="1.2" fill="none" opacity=".8"/></g>
   <g stroke="#f2f2f2" stroke-width="1.2" fill="none" opacity=".9">${net}<path d="M96 6 Q118 14 140 6 M99 14 Q118 20 137 14" stroke-width="1"/></g>
   <path d="M88 -6 A30 9 0 0 0 148 -6" fill="none" stroke="#e84a10" stroke-width="4"/>
