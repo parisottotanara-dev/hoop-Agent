@@ -1079,13 +1079,13 @@ function preferredYears(p) {
   return p.age <= 24 ? randi(3, 5) : p.age <= 29 ? randi(2, 4) : p.age <= 32 ? randi(1, 3) : randi(1, 2);
 }
 // la lega americana guarda i giocatori europei solo se sono davvero forti, e i tuoi clienti solo quando ti conosce
-const lgWants = p => !p.euLoyal && (!isClient(p) || lgOpen()) && (inEu(p) ? p.ovr >= JUMP_MIN && chance(clamp((p.ovr - 66) / 12, 0, 0.8)) : p.ovr >= LG_FLOOR);
+const lgWants = p => !p.euLoyal && p.euOnly !== S.season && (!isClient(p) || lgOpen()) && (inEu(p) ? p.ovr >= JUMP_MIN && chance(clamp((p.ovr - 66) / 12, 0, 0.8)) : p.ovr >= LG_FLOOR);
 function makeOffersFor(p, n, fromTeam = null, ext = fromTeam != null) {
   const existing = new Set(S.offers.filter(o => o.pid === p.id).map(o => o.teamId));
   const sz = rosterSizes(), free = t => sz[t.id] < (t.lg ? EU_ROSTER : 15) && !existing.has(t.id);
   let teams = fromTeam != null ? [S.teams[fromTeam]] : [
     ...(lgWants(p) ? shuffle(LT().filter(free)).sort((a, b) => stakeOf(b.id) - stakeOf(a.id)) : []),
-    ...(p.ovr < 80 ? shuffle(euTeams().filter(free)) : [])];
+    ...(p.ovr < 80 || p.euOnly === S.season ? shuffle(euTeams().filter(free)) : [])];
   let made = 0;
   for (const t of teams) {
     if (made >= n) break;
@@ -2605,6 +2605,27 @@ const onMkt = p => euMktable(p) && p.mkt === S.season && mktWindow();
 // quanto cala il rapporto con il club se se ne va prima della fine del contratto
 const mktHit = p => Math.min(25, 6 + 4 * (p.years || 1) + ((depthChart(p.team).get(p.id) || {}).slot === 'start' ? 4 : 0));
 const MKT_LIST_HIT = 3;
+// Tornare in Europa (richiesta dell'utente del 21/12/2026): un cliente della lega americana che viene dall'Europa
+// può rescindere il contratto pagando di tasca sua una penale, una parte di quello che gli resta da prendere.
+// Da svincolato cerca solo club europei per il resto della stagione (p.euOnly); la squadra che lascia se la lega al dito.
+const BUYOUT_RATE = 0.2, BUYOUT_HIT = 8;
+const EU_NATS = new Set(['FRA', 'SRB', 'ESP', 'DEU', 'ITA', 'GRC', 'LTU', 'TUR', 'SVN', 'GBR', 'LVA', 'MNE', 'FIN']);
+const wantsEu = p => !!p.euLoyal || EU_NATS.has(p.nat) || p.fz === 'E';
+const buyoutable = p => isClient(p) && p.team != null && !p.school && !p.retired && !isEuT(S.teams[p.team]) && wantsEu(p);
+const buyoutCost = p => Math.round(p.salary * 1e6 * Math.max(1, p.years || 1) * BUYOUT_RATE / 1000) * 1000;
+const buyoutWhyNot = p => mktWindow() ? '' : `Il mercato europeo ha chiuso dopo la ${EU_REG_WEEKS}ª settimana: potrà rescindere e tornare in Europa in estate.`;
+function buyout(pid) {
+  const p = P(pid);
+  if (!buyoutable(p)) return { msg: 'Può tornare in Europa solo un tuo cliente della lega americana che viene da lì.', type: 'warn' };
+  const why = buyoutWhyNot(p); if (why) return { msg: why, type: 'warn' };
+  const t = S.teams[p.team], cost = buyoutCost(p);
+  changeTeamRel(t.id, -BUYOUT_HIT);
+  S.offers = S.offers.filter(o => o.pid !== pid);
+  toFA(p); p.fz = 'E'; p.euOnly = S.season; p.mkt = null;
+  p.morale = clamp(p.morale + 5, 0, 100);
+  addNews(`✈️ <b>${esc(p.name)}</b> rescinde con i ${esc(teamName(t))}: paga ${fmt$(cost)} di penale e torna sul mercato europeo.`, 'info');
+  return { msg: `${p.name} è libero: ora cercagli un club europeo.`, type: 'good' };
+}
 function putOnMkt(pid, on) {
   const p = P(pid);
   if (!euMktable(p)) return { msg: 'Si possono mettere sul mercato solo i clienti dei club europei.', type: 'warn' };
@@ -2619,6 +2640,7 @@ function putOnMkt(pid, on) {
 function svInterest(p, tid) {
   if (stakeOf(tid) >= 100) return 0.95; // è la tua squadra
   const room = affordable(tid) - pendingOffers(tid), val = marketValue(p, tid) * fsMarketMult(tid), eu = isEuT(S.teams[tid]);
+  if (!eu && p.euOnly === S.season) return 0; // ha rescisso per tornare in Europa
   if (rosterOf(tid).length >= (eu ? EU_ROSTER : 15) || room < salMin(tid)) return 0.03;
   // la lega guarda gli europei solo se sono forti; in Europa un campione della lega costa troppo
   // dall'Europa alla lega americana il salto è difficile: lì non lo conoscono, lo vogliono solo se migliora davvero la squadra
@@ -5079,10 +5101,10 @@ const UI = {
     const res = svRes(p), offers = S.offers.filter(o => o.pid === pid);
     // dove cercare: la lega americana (se ti conosce) o uno dei cinque campionati europei
     // i cinque campionati europei stanno insieme, divisi per nazione (scelta dell'utente del 21/12/2026)
-    const zones = [...(lgOpen() && lgMktOpen() ? [['L', 'Lega americana']] : []), ['E', 'Europa']];
+    const zones = [...(lgOpen() && lgMktOpen() && p.euOnly !== S.season ? [['L', 'Lega americana']] : []), ['E', 'Europa']];
     if (this.svFor !== pid || !zones.some(z => z[0] === this.svZone)) {
       this.svFor = pid; this.svSel = null;
-      this.svZone = lgOpen() && lgMktOpen() && (!inEu(p) || p.ovr >= 68) ? 'L' : 'E';
+      this.svZone = zones.length > 1 && (!inEu(p) || p.ovr >= 68) ? 'L' : 'E';
     }
     const inZone = t => this.svZone === 'L' ? !t.lg : !!t.lg;
     // filtro: quanto gli piace la squadra (0 tutte, 1 gli piace, 2 ci andrebbe di corsa)
@@ -5143,6 +5165,19 @@ const UI = {
       <p class="small">I ${esc(t.name)} non la prenderanno bene. Appena lo metti sul mercato il rapporto con loro cala di ${MKT_LIST_HIT}; se poi se ne va, cala di altri <b>${mktHit(p)}</b>, e un club arrabbiato ti offre meno e ti ascolta meno. Oggi il rapporto è <b>${relLabel(teamRel(t.id))}</b>.</p>
       <div class="pref">${PREFS[prefOf(p)][0]} Per lui conta soprattutto <b>${PREFS[prefOf(p)][1]}</b>.</div>
       <div class="actions"><button class="btn primary" onclick="UI.doMkt(${pid}, true)">Mettilo sul mercato</button><button class="btn" onclick="UI.closeModal()">Lascia stare</button></div>`);
+  },
+  buyoutModal(pid) {
+    const p = P(pid), t = teamOf(p), cost = buyoutCost(p);
+    const head = `<div class="tk-head">${avatarSVG(p, 56)}<div><h3>${esc(p.name)} torna in Europa</h3><p class="muted small">${POS_NAME[p.pos]} · ${p.age} anni · valutazione ${p.ovr} · ${fmtM(p.salary)} per ${p.years} ann${p.years > 1 ? 'i' : 'o'} · ${esc(teamName(t))}</p></div></div>`;
+    this.openModal(`${head}
+      <p>Rescinde il contratto con i ${esc(t.name)} e torna a giocare in Europa. La penale la paga lui: <b>${fmt$(cost)}</b>, il ${Math.round(BUYOUT_RATE * 100)}% di quello che gli resta da prendere.</p>
+      ${qh(`Da svincolato lo cercano solo i club europei, fino alla fine di questa stagione. In Europa gli stipendi sono molto più bassi, quindi anche la tua commissione. I ${t.name} non la prenderanno bene: il rapporto con loro cala di ${BUYOUT_HIT} (oggi è ${relLabel(teamRel(t.id))}).`)}
+      <div class="pref">${PREFS[prefOf(p)][0]} Per lui conta soprattutto <b>${PREFS[prefOf(p)][1]}</b>.</div>
+      <div class="actions"><button class="btn primary" id="buyout-go" onclick="UI.doBuyout(${pid})">Rescindi e torna in Europa</button><button class="btn" onclick="UI.closeModal()">Lascia stare</button></div>`);
+  },
+  doBuyout(pid) {
+    const r = buyout(pid); save(); this.render(); toast(r.msg, r.type);
+    if (r.type === 'good') this.svModal(pid); else this.closeModal();
   },
   doMkt(pid, on) {
     const r = putOnMkt(pid, on); save(); this.render();
@@ -5363,6 +5398,7 @@ const UI = {
           ${unl('cura') ? `<button class="btn" onclick="UI.careModal(${p.id})">${ic('star')} Cura e immagine</button>` : ''}
           ${p.team != null && !p.school && isEuT(teamOf(p)) ? '' : p.team != null && !p.school && tradeWhyNot(p) ? `<button class="btn" disabled>${ic('swap')} Non scambiabile</button><p class="small muted trd-why">${esc(tradeWhyNot(p))}</p>` : `<button class="btn" onclick="UI.recModal(${p.id})">${p.team != null && !p.school ? ic('swap') + ' Scambio' : p.team == null && !p.school ? ic('search') + ' Cerca squadra' : ic('megaphone') + ' Consiglia'}</button>`}
           ${euMktable(p) ? (mktWhyNot(p) ? `<button class="btn" id="t-mkt" disabled>${ic('megaphone')} Non si può mettere sul mercato</button><p class="small muted trd-why">${esc(mktWhyNot(p))}</p>` : `<button class="btn" id="t-mkt" onclick="UI.mktModal(${p.id})">${ic('megaphone')} ${onMkt(p) ? 'Sul mercato' : 'Metti sul mercato'}</button>`) : ''}
+          ${buyoutable(p) ? (buyoutWhyNot(p) ? `<button class="btn" id="t-buyout" disabled>${ic('globe')} Non può tornare in Europa ora</button><p class="small muted trd-why">${esc(buyoutWhyNot(p))}</p>` : `<button class="btn" id="t-buyout" onclick="UI.buyoutModal(${p.id})">${ic('globe')} Torna in Europa</button>`) : ''}
           ${unl('cura') ? `<button class="btn" onclick="UI.campModal(${p.id})" ${p.campSeason === S.season ? 'disabled' : ''}>${ic('dumbbell')} Camp</button>` : ''}
           ${p.spSearch != null ? `<button class="btn sp-wait" id="t-sp" disabled>${ic('coin')} Ricerca sponsor in corso · ${p.spSearch - S.turn > 1 ? 'risposta tra 1-2 settimane' : 'risposta la prossima settimana'}</button>` : !p.school && p.ovr >= 62 ? `<button class="btn" id="t-sp" onclick="UI.doSponsor(${p.id})" ${S.turn - (p.lastSponsorTry ?? -99) < 4 || p.sponsors.length >= 4 ? 'disabled' : ''}>${ic('coin')} Cerca sponsor (${fmt$(sponsorTryCost(p))})</button>` : ''}
           <button class="btn bad sm wide" onclick="UI.release(${p.id})">Interrompi rapporto</button>`
