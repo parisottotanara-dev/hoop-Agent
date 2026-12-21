@@ -1615,8 +1615,13 @@ function happiness(p) {
   let wish;
   if (worst.v >= 0.2) wish = 'Sta bene dov\'è: non toccare niente.';
   else if (worst.k === 'min') wish = `Vuole più spazio: una squadra che cerca ${POS_ART[p.pos]} potrebbe farlo giocare di più. Puoi proporgli uno scambio.`;
-  else if (worst.k === 'pay') wish = p.years <= 1 ? 'Vuole un aumento: il contratto scade a fine stagione, al rinnovo punta in alto.' : `Vuole guadagnare di più: tra ${p.years} anni, al rinnovo, punterà in alto. Uno sponsor lo aiuterebbe ad aspettare.`;
-  else wish = pr === 'europa' ? 'Vuole tornare a giocare in Europa.' : pr === 'citta' ? 'Vuole cambiare aria e andare in una grande città.' : 'Vuole giocare in una squadra che punta ai playoff.';
+  else if (worst.k === 'pay') wish = p.years <= 1 ? 'Vuole un aumento: il contratto scade a fine stagione, al rinnovo chiedi di più. Intanto un regalo o uno sponsor lo tengono tranquillo.' : `Vuole guadagnare di più: tra ${p.years} anni, al rinnovo, punterà in alto. Intanto cercagli uno sponsor o fagli un regalo.${eu ? ' Oppure mettilo sul mercato: chi lo prende lo paga di più.' : ''}`;
+  else {
+    const move = eu ? 'Mettilo sul mercato e cercagli un club che' : 'Proponi uno scambio verso una squadra che';
+    wish = pr === 'europa' ? 'Vuole tornare a giocare in Europa: alla scadenza del contratto cercagli un club europeo.'
+      : pr === 'citta' ? `${move} gioca in una grande città.`
+      : `${move} punta in alto.`;
+  }
   return { rows, tot, wish, pref: pr };
 }
 const MOODS = [[0.55, 'Felicissimo', 'good'], [0.2, 'Felice', 'good'], [-0.2, 'Neutro', 'warn'], [-0.5, 'Scontento', 'bad'], [-9, 'Molto scontento', 'bad']];
@@ -1625,6 +1630,13 @@ const moodOf = tot => MOODS.find(m => tot >= m[0]);
 function moodReason(p, h) {
   const worst = [...h.rows].sort((a, b) => (a.v * (a.main ? 2 : 1)) - (b.v * (b.main ? 2 : 1)))[0];
   return worst.k === 'min' ? 'vuole giocare più minuti' : worst.k === 'pay' ? 'vuole i soldi che pensa di meritare' : h.pref === 'europa' ? 'vuole tornare in Europa' : h.pref === 'citta' ? 'vuole vivere in una grande città' : 'vuole vincere';
+}
+// Consiglio per il cliente scontento: perché lo è e cosa puoi fare (richiesta dell'utente del 21/12/2026)
+const MOOD_WHY = { min: 'per i minuti', pay: 'per lo stipendio', place: 'per la squadra' };
+function moodTip(p) {
+  const h = happiness(p); if (!h || h.tot >= -0.2) return null;
+  const worst = [...h.rows].sort((a, b) => (a.v * (a.main ? 2 : 1)) - (b.v * (b.main ? 2 : 1)))[0];
+  return { mood: moodOf(h.tot), why: MOOD_WHY[worst.k], txt: worst.txt, tip: h.wish };
 }
 // chi è molto scontento chiede di essere ceduto; la richiesta resta finché non lo scambi o non torna sereno
 function tradeRequests() {
@@ -1942,7 +1954,7 @@ function choiceHint(ch, inst, p) {
   const rel = [ch.tr ? `squadra ${fxD('tr', ch.tr, now)}` : '', ch.br ? `sponsor ${fxD('br', ch.br, now)}` : ''].filter(Boolean).join(', ');
   if (rel) h += ` · rapporto ${rel}`;
   if (ch.ask) h += ` · rapporto attuale con ${WHO_TXT[ch.ask]}: ${relLabel(relOf(ch.ask, inst, p))}`;
-  if (ch.risk) h += ` · ⚠️ ${Math.round(ch.risk.p * 100)}%: ${ch.risk.note}`;
+  if (ch.risk && !(ch.risk.fx.dropSponsor && p && !p.sponsors.length)) h += ` · ⚠️ ${Math.round(ch.risk.p * 100)}%: ${ch.risk.note}`;
   return h;
 }
 function resolveEvent(instId, idx) {
@@ -2155,7 +2167,7 @@ function tradeOdds(p, x, tid) {
   const dB = tradeVal(p) + needBonus(tid, p, x) - (x ? tradeVal(x) : 64);
   const dA = x ? tradeVal(x) + needBonus(a, x, p) - tradeVal(p) : 64 + clamp((p.salary - marketValue(p)) / 3, 0, 4) - tradeVal(p);
   const pB = teamYes(dB, tid), pA = teamYes(dA, a);
-  return { pA, pB, c: clamp(pA * pB, 0.02, 0.92) };
+  return { pA, pB, c: pA * pB }; // la percentuale mostrata è quella vera: dicono sì tutte e due
 }
 /* ---------- Scelte al Draft come merce di scambio ---------- */
 // Ogni squadra ha la scelta del 1º e del 2º giro dei prossimi 3 Draft. S.picks registra solo quelle passate di mano:
@@ -2210,7 +2222,7 @@ function tradeOddsPkg(p, xs, tid, bp = [], ap = []) {
   const dB = tradeVal(p) + needBonus(tid, p, x0) + picksVal(ap) - pkgVal(xs, bp);
   const dA = pkgVal(xs, bp) + (x0 ? needBonus(a, x0, p) : clamp((p.salary - marketValue(p)) / 3, 0, 4)) - tradeVal(p) - picksVal(ap);
   const pB = teamYes(dB, tid), pA = teamYes(dA, a);
-  return { pA, pB, c: clamp(pA * pB, 0.02, 0.92) };
+  return { pA, pB, c: pA * pB }; // la percentuale mostrata è quella vera: dicono sì tutte e due
 }
 
 // Le squadre si scambiano giocatori e scelte anche da sole: chi punta a vincere prende un giocatore forte e cede scelte,
@@ -4425,6 +4437,7 @@ const UI = {
         ${S.loan ? `<span>Hai già un prestito in corso: la banca non ti dà altro.</span>` : `<button class="btn primary sm" onclick="UI.loanModal()">Chiedi un prestito</button>`}</div></div>` : ''}
       ${this.unlCard()}
       ${this.nextMove()}
+      ${this.moodCards()}
       <div id="t-ev">
       ${poOn() && lgOpen() ? this.poHomeCard() : ''}
       <section class="box"><div class="box-h"><h2>Questa settimana</h2>${S.inbox.length ? `<span class="pill warn">${S.inbox.length} da decidere</span>` : ''}</div>
@@ -4772,7 +4785,8 @@ const UI = {
         ${t ? `<span>${fmtM(p.salary)} per ${p.years} ann${p.years > 1 ? 'i' : 'o'} · a te ${fmt$(p.salary * 1e6 * p.comm / 100)} l'anno</span>` : ''}
         ${p.injury ? `<span class="bad">Infortunato, fermo ${p.injury} sett.</span>` : ''}
         ${prom ? `<span class="warn">${prom} promess${prom > 1 ? 'e' : 'a'} da mantenere</span>` : ''}
-        ${t ? (() => { const h = happiness(p), m = moodOf(h.tot); return `<span class="cc-hap"><b class="${m[2]}">${m[1]}</b>${p.tradeReq ? `<span class="bad">vuole essere ceduto</span>` : `<span>per lui conta ${PREFS[h.pref][1]}</span>`}</span>`; })() : ''}
+        ${t ? (() => { const h = happiness(p), m = moodOf(h.tot); return `<span class="cc-hap"><b class="${m[2]}">${m[1]}</b>${p.tradeReq ? `<span class="bad">vuole essere ceduto</span>` : moodTip(p) ? `<span class="bad">${moodTip(p).why}</span>` : `<span>per lui conta ${PREFS[h.pref][1]}</span>`}</span>`; })() : ''}
+        ${t && moodTip(p) ? `<span class="cc-tip">${ic('chat')} ${esc(moodTip(p).tip)}</span>` : ''}
         <span class="cc-mor">Rapporto ${p.morale}/100<span class="bar"><i style="width:${p.morale}%;background:${mc}"></i></span></span>
       </div>
       <div class="cc-act">
@@ -5199,6 +5213,14 @@ const UI = {
       <p>${esc(r.msg)}</p>
       <div class="actions"><button class="btn primary" onclick="UI.player(${pid})">Ok</button></div>`);
   },
+  // in Home: chi è scontento, perché, e il consiglio per accontentarlo
+  moodCards() {
+    const list = clients().filter(p => p.team != null && !p.tradeReq).map(p => [p, moodTip(p)]).filter(x => x[1]).sort((a, b) => b[0].ovr - a[0].ovr);
+    if (!list.length) return '';
+    const shown = list.slice(0, 3);
+    return `<section class="box mood-box"><div class="box-h"><h2>Clienti scontenti</h2><span class="pill warn">${list.length}</span></div><div class="rowlist">${shown.map(([p, m]) => `<button class="row mood-row" onclick="UI.player(${p.id})">${avatarSVG(p, 36)}<span class="row-t"><b>${esc(p.name)} <span class="${m.mood[2]}">${m.mood[1].toLowerCase()} ${m.why}</span></b><small>${esc(m.txt)}</small><small class="mood-tip"><b>Consiglio:</b> ${esc(m.tip)}</small></span><span class="go">›</span></button>`).join('')}</div>
+      ${list.length > shown.length ? `<p class="small muted">E altri ${list.length - shown.length} in Clienti → Da accontentare.</p>` : ''}</section>`;
+  },
   spCards() {
     return (S.spRes || []).map((r, i) => {
       const p = P(r.pid); if (!p) return '';
@@ -5286,7 +5308,7 @@ const UI = {
     return `<div class="happy"><div class="happy-h"><span class="mood ${m[2]}">${m[1]}</span><small>Per lui conta: <b>${PREFS[h.pref][1]}</b></small></div>
       ${p.tradeReq ? `<div class="treq">${ic('alert')}<span><b>Chiede di essere ceduto:</b> ${esc(p.tradeReq.why)}.</span><button class="btn sm primary" onclick="UI.tradeModal(${p.id})">Proponi uno scambio</button></div>` : ''}
       ${h.rows.map(r => `<div class="happy-r"><span class="happy-l"><i class="dot ${cls(r.v)}"></i>${r.label}</span><small>${esc(r.txt)}</small></div>`).join('')}
-      ${p.tradeReq ? '' : `<div class="happy-w">${ic('chat')}<span>${esc(h.wish)}</span></div>`}</div>`;
+      ${p.tradeReq ? '' : `<div class="happy-w">${ic('chat')}<span>${h.tot < -0.2 ? '<b>Consiglio:</b> ' : ''}${esc(h.wish)}</span></div>`}</div>`;
   },
   ptab: 'info',
   player(pid, tab) {
