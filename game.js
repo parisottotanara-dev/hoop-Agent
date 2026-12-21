@@ -5618,30 +5618,58 @@ const UI = {
         <button class="btn sm" onclick="UI.loanModal()">Chiedi un prestito</button>`}</div>
 ` : `      <h2>Investimenti</h2>
       ${qh(`Compra una squadra un 5% alla volta. Un club europeo costa molto meno di una squadra della lega americana${lgOpen() ? '' : ', dove per ora non ti conoscono'}. A fine stagione ogni quota paga i dividendi, di più se la squadra ha vinto, e la squadra tratta meglio te e i tuoi clienti. La quota vale di più quando la squadra vince e di meno quando perde; se la rivendi lasci un decimo in spese. Con il 51% sei presidente, con il 100% la squadra è tua, ma le altre parlano di conflitto d'interessi.`)}
-      ${Object.keys(S.stakes || {}).length ? `<div class="stake-own">${Object.entries(S.stakes).map(([tid, pct]) => { const t = S.teams[tid]; return `<div class="card stake-row"><div><b>${esc(teamName(t))}</b> <span class="gold">${pct}%</span><div class="muted small">Vale ${fmt$(pct / 5 * stakePrice(t))} · l'ultima stagione ha reso ${fmt$(pct / 5 * stakeDiv(t))}</div></div>
-        <button class="btn sm" onclick="UI.doSellStake(${tid})">Vendi il 5% (${fmt$(Math.round(stakePrice(t) * (1 - STAKE_FEE) / 1000) * 1000)})</button></div>`; }).join('')}</div>` : ''}
-      <div class="lev-row stake-buy">
-        <select id="stake-team" aria-label="Squadra" onchange="UI.stakeInfo()">${(lgOpen() ? [['Lega americana', LT()]] : []).concat(EU_LEAGUES.map(([lg, n]) => [n, euTeams(lg)])).map(([n, ts]) => `<optgroup label="${esc(n)}">${ts.filter(t => stakeOf(t.id) < 100).sort((x, y) => stakePrice(x) - stakePrice(y)).map(t => `<option value="${t.id}"${t.id === UI.stakeSel ? ' selected' : ''}>${esc(teamName(t))} · 5% a ${fmt$(stakePrice(t))}${stakeOf(t.id) ? ` (hai il ${stakeOf(t.id)}%)` : ''}</option>`).join('')}</optgroup>`).join('')}</select>
-        <button class="btn primary sm" onclick="UI.doStake()">Compra il 5%</button>
-      </div>
-      <p class="muted small" id="stake-info">${UI.stakeTxt()}</p>
+      ${UI.stakeHead()}
+      ${Object.keys(S.stakes || {}).length ? `<h3 class="stk-h">Le tue squadre</h3><div class="stk-own">${Object.keys(S.stakes).map(tid => UI.stakeCard(S.teams[tid], true)).join('')}</div>` : ''}
+      <h3 class="stk-h">Compra una quota</h3>
+      ${UI.stakeShop()}
       <div class="card"><h3>Fondazione benefica</h3><div class="muted small">Dona $1M una volta a stagione: +3 reputazione e un rapporto migliore con tutti gli sponsor.</div>
         <div class="actions"><button class="btn sm" onclick="UI.doDonate()" ${S.donated === S.season || S.cash < 1e6 ? 'disabled' : ''}>Dona $1M</button></div></div>`}`;
   },
   qhToggle(id, b) { const el = document.getElementById(id); if (!el) return; el.hidden = !el.hidden; b.setAttribute('aria-expanded', String(!el.hidden)); },
-  stakeSel: null, // la squadra scelta resta scelta dopo l'acquisto
-  doStake() { const tid = +document.getElementById('stake-team').value, r = buyStake(tid); this.stakeSel = tid; save(); this.render(); toast(r.msg, r.type, r.type === 'good' ? 'Investimento!' : undefined); },
-  doSellStake(tid) { const r = sellStake(tid); save(); this.render(); toast(r.msg, r.type); },
-  stakeInfo() { const sel = document.getElementById('stake-team'); this.stakeSel = +sel.value; document.getElementById('stake-info').innerHTML = this.stakeTxt(); },
-  // sotto la scelta: quanto costa, come va la squadra e quanto renderebbe
-  stakeTxt() {
-    const ok = t => t && stakeOpen(t) && stakeOf(t.id) < 100;
-    let t = S.teams[this.stakeSel];
-    if (!ok(t)) { const first = (lgOpen() ? LT() : euTeams(EU_LEAGUES[0][0])).filter(ok).sort((x, y) => stakePrice(x) - stakePrice(y))[0]; t = first; this.stakeSel = t ? t.id : null; }
-    if (!t) return '';
-    const v = t.val || 1, trend = v >= 1.08 ? ', più del solito perché vince' : v <= 0.92 ? ', meno del solito perché perde' : '';
-    return `Il 5% costa ${fmt$(stakePrice(t))}${trend}. Rende circa ${fmt$(stakeDiv(t))} l'anno.`;
+  // Investimenti nello stile dell'album: ogni squadra è una figurina con i suoi colori, lo stemma e le quote a tacche
+  stakeLg: null, // campionato scelto nella vetrina ('L' = lega americana)
+  stakeCrest(t, size = 46) {
+    const c1 = t.color || '#4b2c83', c2 = (t.color2 || '#fbecc6').toLowerCase() === '#ffffff' ? '#f5f1e6' : t.color2 || '#fbecc6';
+    const ini = teamName(t).split(/\s+/).filter(w => /^[A-ZÀ-Ü0-9]/.test(w)).map(w => w[0]).join('').slice(0, 3) || t.name.slice(0, 2).toUpperCase();
+    return `<svg class="stk-crest" viewBox="0 0 40 46" width="${size}" height="${Math.round(size * 1.15)}" aria-hidden="true"><path d="M3 4h34v18c0 11-8 18-17 21C11 40 3 33 3 22z" fill="${c1}" stroke="#1d1530" stroke-width="2.5" stroke-linejoin="round"/><path d="M3 15h34v6H3z" fill="${c2}"/><path d="M3 4h34v18c0 11-8 18-17 21C11 40 3 33 3 22z" fill="none" stroke="#1d1530" stroke-width="2.5" stroke-linejoin="round"/><text x="20" y="36" text-anchor="middle" font-family="BarlowC, Arial Narrow, sans-serif" font-weight="800" font-style="italic" font-size="${ini.length > 2 ? 11 : 13}" fill="${lum(c1) > 0.6 ? '#1d1530' : '#fff'}">${esc(ini)}</text></svg>`;
   },
+  // in cima: quanto valgono le quote e quanto rendono, accanto alla cassa
+  stakeHead() {
+    const own = Object.entries(S.stakes || {}).map(([tid, pct]) => [S.teams[tid], pct]);
+    const val = own.reduce((s, [t, pct]) => s + pct / 5 * stakePrice(t), 0), div = own.reduce((s, [t, pct]) => s + pct / 5 * stakeDiv(t), 0);
+    return `<div class="stk-head">${[['In cassa', fmt$(S.cash)], ['Le tue quote', own.length ? fmt$(val) : 'nessuna'], ['Dividendi', own.length ? '~' + fmt$(div) : '—']].map(([k, v]) => `<div><small>${k}</small><b>${v}</b></div>`).join('')}</div>`;
+  },
+  // la figurina di una squadra: stemma, nome, quote a tacche (20 da 5%), prezzo, rendita e pulsanti
+  stakeCard(t, own) {
+    const pct = stakeOf(t.id), price = stakePrice(t), v = t.val || 1, sell = Math.round(price * (1 - STAKE_FEE) / 1000) * 1000;
+    const c1 = t.color || '#4b2c83', c2 = (t.color2 || '#fbecc6').toLowerCase() === '#ffffff' ? '#f5f1e6' : t.color2 || '#fbecc6';
+    const trend = v >= 1.08 ? '<i class="up">↑ vince, vale di più</i>' : v <= 0.92 ? '<i class="down">↓ perde, vale di meno</i>' : '';
+    const title = pct >= 100 ? 'È tua' : pct >= 51 ? 'Presidente' : '';
+    const can = stakeOpen(t) && pct < 100, poor = S.cash < price;
+    const top = own ? `<div class="stk-top">${UI.stakeCrest(t, 46)}<div class="stk-id"><b class="stk-nm" onclick="UI.teamModal(${t.id})">${esc(teamName(t))}</b><span>${teamPosTxt(t)}</span></div><span class="stk-pct">${pct}%</span></div>`
+      : `<div class="stk-ph" onclick="UI.teamModal(${t.id})">${UI.stakeCrest(t, 40)}${pct ? `<span class="stk-pct">${pct}%</span>` : ''}</div><b class="stk-band" onclick="UI.teamModal(${t.id})">${esc(teamName(t))}</b><span class="stk-pos">${teamPosTxt(t)}</span>`;
+    return `<div class="stk${own ? ' mine' : ''}" style="--t1:${c1};--t2:${c2}"><div class="stk-in">
+      ${top}
+      ${own ? `<div class="stk-bar" title="${pct}% su 100">${Array.from({ length: 20 }, (_, i) => `<i class="${i < pct / 5 ? 'on' : ''}${i === 10 ? ' half' : ''}"></i>`).join('')}</div>
+      <p class="stk-lbl">${title ? `<b>${title}</b> · ` : ''}${pct < 51 ? `al 51% diventi presidente` : pct < 100 ? `al 100% è tua` : 'la squadra è tutta tua'}</p>` : ''}
+      <div class="stk-num"><span><small>${own ? 'Valgono' : 'Il 5% costa'}</small><b>${fmt$(own ? pct / 5 * price : price)}</b></span><span><small>${own ? "Rende l'anno" : 'Ogni anno'}</small><b>~${fmt$(own ? pct / 5 * stakeDiv(t) : stakeDiv(t))}</b></span></div>
+      ${trend ? `<p class="stk-tr">${trend}</p>` : ''}
+      <div class="stk-act">${can ? `<button class="btn primary sm" onclick="UI.doStake(${t.id})" ${poor ? 'disabled' : ''}>${own ? `Compra un altro 5% (${fmt$(price)})` : 'Compra il 5%'}</button>` : ''}
+        ${own ? `<button class="btn sm" onclick="UI.doSellStake(${t.id})">Vendi il 5% (${fmt$(sell)})</button>` : ''}</div>
+      ${can && poor && !own ? `<p class="stk-poor">Ti mancano ${fmt$(price - S.cash)}</p>` : ''}
+    </div></div>`;
+  },
+  // la vetrina: un campionato alla volta, le squadre come figurine dalla più economica
+  stakeShop() {
+    const lgs = (lgOpen() ? [['L', 'Lega americana']] : []).concat(EU_LEAGUES.map(([lg]) => [lg, NATIONS[EU_NAT[lg]].name]));
+    if (!lgs.some(([k]) => k === this.stakeLg)) this.stakeLg = lgs[0][0];
+    const ts = (this.stakeLg === 'L' ? LT() : euTeams(this.stakeLg)).filter(t => stakeOf(t.id) < 100).sort((x, y) => stakePrice(x) - stakePrice(y));
+    return `<div class="pv-chips seen-chips stk-lgs">${lgs.map(([k, n]) => `<button class="${k === this.stakeLg ? 'on' : ''}" onclick="UI.stakeLg='${k}';UI.render()">${n}</button>`).join('')}</div>
+      ${lgOpen() ? '' : `<p class="small muted">${ic('lock', 'in')} Le squadre della lega americana arrivano quando ti conoscono anche là.</p>`}
+      <div class="stk-shop">${ts.length ? ts.map(t => UI.stakeCard(t, false)).join('') : '<div class="card muted">Possiedi già tutte queste squadre.</div>'}</div>`;
+  },
+  doStake(tid) { const r = buyStake(tid); save(); this.render(); toast(r.msg, r.type, r.type === 'good' ? 'Investimento!' : undefined); },
+  doSellStake(tid) { const r = sellStake(tid); save(); this.render(); toast(r.msg, r.type); },
   doDonate() { const r = donate(); save(); this.render(); toast(r.msg, r.type); },
   upgrade(k) {
     const cost = upgradeCost(S.staff[k] || 0, k);
