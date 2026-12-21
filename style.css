@@ -1160,27 +1160,33 @@ tr.mine td { background: rgba(47,209,197,.25) !important; }
 .al-tile.wide .al-pip { position: static; }
 /* figurine: bordo della squadra, interno secondo la valutazione */
 .al-cards { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px 12px; }
-.fg { position: relative; padding: 5px; border-radius: 8px; background: var(--t1); border: 2px solid var(--ink); box-shadow: 3px 3px 0 var(--ink); color: var(--ink); font: inherit; text-align: left; min-width: 0; }
+/* figurina cromata (scelta dell'utente del 21/12/2026): cornice di metallo secondo la valutazione (--tg),
+   carta scura con il colore della squadra, numero di maglia grande dietro al ritratto */
+.fg { position: relative; padding: 4px; border-radius: 11px; background: var(--tg); border: 2px solid var(--ink); box-shadow: 3px 3px 0 var(--ink); color: #fff; font: inherit; text-align: left; min-width: 0; }
 .fg:active { transform: translate(2px, 2px); box-shadow: 1px 1px 0 var(--ink); }
-.fg .in { display: block; border: 3px solid var(--t2); border-radius: 4px; background: var(--tl); overflow: hidden; }
-.fg .ph { position: relative; height: 112px; display: grid; place-items: end center; background-image: repeating-linear-gradient(-55deg, rgba(255,255,255,.14) 0 5px, transparent 5px 12px), var(--tg); }
-.fg .ph svg { width: 92px; height: 92px; display: block; position: relative; z-index: 1; }
-.fg .pos { position: absolute; left: 6px; top: 6px; z-index: 2; width: 30px; height: 30px; border-radius: 50%; background: #fff; border: 2px solid var(--ink); display: grid; place-items: center; font-family: var(--disp); font-weight: 800; font-size: 14px; }
+.fg .in { display: block; position: relative; border-radius: 7px; overflow: hidden; background: linear-gradient(160deg, color-mix(in srgb, var(--t1) 70%, #000), #07080f 75%); }
+.fg .ph { position: relative; display: block; aspect-ratio: 1 / 1; overflow: hidden;
+  background: repeating-linear-gradient(60deg, rgba(255,255,255,.05) 0 1px, transparent 1px 14px), repeating-linear-gradient(-60deg, rgba(255,255,255,.05) 0 1px, transparent 1px 14px); }
+.fg .ph .rt { position: absolute; left: 4%; width: 92%; height: auto; bottom: -2%; display: block; }
+.fg .big { position: absolute; right: -4px; top: -12px; font-family: var(--disp); font-weight: 800; font-style: italic; font-size: 112px; line-height: 1; color: transparent; -webkit-text-stroke: 2px var(--t2); opacity: .35; }
+.fg .holo { position: absolute; inset: 0; opacity: .3; background: linear-gradient(125deg, transparent 20%, #ff9ad5 35%, #9cffc7 45%, #8fd3ff 55%, transparent 70%); }
+.fg .bo { position: absolute; left: 6px; top: 6px; z-index: 2; width: 40px; padding: 3px 0 5px; text-align: center; background: var(--tg); color: var(--ink); clip-path: polygon(0 0, 100% 0, 100% 80%, 50% 100%, 0 80%); }
+.fg .bo b { display: block; font-family: var(--disp); font-weight: 800; font-style: italic; font-size: 21px; line-height: 1; }
+.fg .bo small { display: block; font-family: var(--disp); font-weight: 700; font-size: 11px; }
 .fg .dv { position: absolute; left: 6px; bottom: 6px; z-index: 2; font-family: var(--disp); font-weight: 800; font-size: 14px; padding: 0 5px; border-radius: 4px; border: 1.5px solid var(--ink); background: #fff; }
 .fg .dv.up { color: var(--good); } .fg .dv.down { color: var(--bad); }
-.fg .nm { display: block; background: var(--ink); color: #fff; font-family: var(--disp); font-weight: 800; font-style: italic; font-size: 18px; line-height: 1.05; padding: 5px 7px 4px; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.fg .row { display: flex !important; align-items: flex-end; justify-content: space-between; padding: 6px 7px 3px; gap: 4px; border: 0 !important; }
-.fg .tm { font-size: 12px; color: #4a4438; line-height: 1.2; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.fg .pt { display: grid; text-align: center; } .fg .pt small { font-size: 10px; color: #4a4438; font-weight: 700; } .fg .pt b { font-family: var(--disp); font-weight: 800; font-style: italic; font-size: 20px; line-height: 1; }
-.fg .ag { display: block; font-size: 12px; padding: 0 7px 7px; color: var(--good); font-weight: 700; } .fg .ag.riv { color: #4a4438; font-weight: 500; }
-.fg .ag.mood-good { color: var(--good); } .fg .ag.mood-warn { color: var(--warn); } .fg .ag.mood-bad { color: var(--bad); }
-.fg .bond { display: block; height: 5px; margin: 0 7px 6px; border-radius: 3px; background: rgba(29,21,48,.15); overflow: hidden; } .fg .bond i { display: block; height: 100%; background: var(--accent); }
-.fg .tg { display: flex; flex-wrap: wrap; gap: 4px; padding: 0 6px 7px; } .fg .tg i { font-style: normal; font-size: 11px; font-weight: 700; padding: 1px 6px; border-radius: 4px; background: rgba(29,21,48,.1); }
-.fg .tg i.bad { background: #ffd2cc; color: #9b1c1c; } .fg .tg i.hot { background: #ffd166; }
+.fg .pl { display: block; height: 2px; background: var(--tg); }
+.fg .nm { display: block; color: #fff; font-family: var(--disp); font-weight: 800; font-style: italic; font-size: 18px; line-height: 1.05; padding: 6px 8px 0; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fg .row { display: flex !important; align-items: flex-end; justify-content: space-between; padding: 3px 8px 3px; gap: 4px; border: 0 !important; }
+.fg .tm { font-size: 12px; color: #b4bbcf; line-height: 1.25; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fg .pt { display: grid; text-align: center; } .fg .pt small { font-size: 10px; color: #b4bbcf; font-weight: 700; } .fg .pt b { font-family: var(--disp); font-weight: 800; font-style: italic; font-size: 20px; line-height: 1; color: #fff; }
+.fg .ag { display: block; font-size: 12px; padding: 0 8px 7px; color: #6be3a2; font-weight: 700; } .fg .ag.riv { color: #9aa2b8; font-weight: 500; }
+.fg .ag.mood-good { color: #6be3a2; } .fg .ag.mood-warn { color: #ffc861; } .fg .ag.mood-bad { color: #ff8a80; }
+.fg .bond { display: block; height: 5px; margin: 0 8px 6px; border-radius: 3px; background: rgba(255,255,255,.15); overflow: hidden; } .fg .bond i { display: block; height: 100%; background: var(--accent); }
+.fg .tg { display: flex; flex-wrap: wrap; gap: 4px; padding: 0 6px 7px; } .fg .tg i { font-style: normal; font-size: 11px; font-weight: 700; padding: 1px 6px; border-radius: 4px; background: rgba(255,255,255,.14); color: #e4e8f2; }
+.fg .tg i.bad { background: #ffd2cc; color: #9b1c1c; } .fg .tg i.hot { background: #ffd166; color: var(--ink); }
 .fg .tg i .ic { width: 11px; height: 11px; vertical-align: -1px; margin-right: 3px; }
-.fg.locked .ph, .fg.locked .nm, .fg.locked .row { opacity: .6; }
-.bo { position: absolute; right: 5px; top: 5px; z-index: 2; width: 46px; height: 46px; border-radius: 50%; border: 2px solid var(--ink); display: grid; place-items: center; background: var(--tg);
-  font-family: var(--disp); font-weight: 800; font-style: italic; font-size: 23px; color: var(--tn); -webkit-text-stroke: .6px var(--ink); box-shadow: inset 0 0 0 3px rgba(255,255,255,.5), inset -3px -4px 0 rgba(0,0,0,.18); }
+.fg.locked .ph, .fg.locked .nm, .fg.locked .row { opacity: .55; }
 .t-bronzo { --tg: linear-gradient(135deg, #f0bd8a, #a35b22 60%, #6e3610); --tl: #f6e5d4; --tn: #fff2e4; }
 .t-argento { --tg: linear-gradient(135deg, #ffffff, #b9c2ca 55%, #7d8791); --tl: #eef0f2; --tn: #fff; }
 .t-oro { --tg: linear-gradient(135deg, #fff3a8, #f2c230 50%, #b07a00); --tl: #fff3cf; --tn: #fff8d6; }
@@ -1189,10 +1195,7 @@ tr.mine td { background: rgba(47,209,197,.25) !important; }
 .t-diamante { --tg: linear-gradient(135deg, #ffffff, #9fe3ff 40%, #6fb5ff 70%, #c7b5ff); --tl: #e5f6ff; --tn: #fff; }
 .t-opale { --tg: conic-gradient(from 40deg at 40% 40%, #ff9ad5, #ffe28a, #9cffc7, #8fd3ff, #c6a2ff, #ff9ad5); --tl: linear-gradient(90deg, #ffe9f4, #fff8de, #e6fff2, #e4f4ff, #f1e8ff); --tn: #fff; }
 .t-cov { --tg: repeating-linear-gradient(45deg, #d9d4c6 0 6px, #c7c1b0 6px 12px); --tl: #ebe7dc; --tn: #5e5a50; }
-.fg.t-cov .bo { -webkit-text-stroke: 0; font-size: 19px; }
-.fg.t-smeraldo .ph::after, .fg.t-rubino .ph::after, .fg.t-diamante .ph::after, .fg.t-opale .ph::after { content: ''; position: absolute; inset: 0; pointer-events: none;
-  background: linear-gradient(115deg, transparent 30%, rgba(255,255,255,.6) 45%, transparent 60%); }
-@media (max-width: 359px) { .al-tile b { font-size: 19px; } .al-tile .n { font-size: 28px; } .fg .nm { font-size: 15px; } .fg .ph { height: 96px; } .fg .ph svg { width: 80px; height: 80px; } .bo { width: 38px; height: 38px; font-size: 19px; } h2.pg { font-size: 34px; } }
+@media (max-width: 359px) { .al-tile b { font-size: 19px; } .al-tile .n { font-size: 28px; } .fg .nm { font-size: 15px; } .fg .big { font-size: 92px; } .fg .bo { width: 34px; } .fg .bo b { font-size: 18px; } h2.pg { font-size: 34px; } }
 html { background: var(--bg); }
 header.top .btn.help { background: none !important; border: 0 !important; box-shadow: none !important; }
 .hero-txt h1, .hero-txt p { color: #fff !important; text-shadow: 2px 2px 0 var(--ink); }

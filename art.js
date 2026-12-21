@@ -11,7 +11,7 @@ function genLook() {
     skin: SKINS[Math.floor(Math.random() * SKINS.length)],
     hair: r < .3 ? 'short' : r < .5 ? 'buzz' : r < .65 ? 'afro' : r < .78 ? 'braids' : r < .9 ? 'bald' : 'short',
     hairColor: HAIR_COLORS[Math.floor(Math.random() * HAIR_COLORS.length)],
-    beard: Math.random() < .3 ? 'short' : Math.random() < .06 ? 'long' : null,
+    beard: Math.random() < .3 ? 'short' : Math.random() < .06 ? 'long' : Math.random() < .1 ? 'goatee' : null,
     headband: Math.random() < .1,
   };
 }
@@ -63,19 +63,11 @@ function headSVG(look) {
   return back + ears + head + hair + face + top;
 }
 
-/* Avatar (testa e spalle) per carte e liste. */
+/* Avatar tondo (testa e spalle) per liste e schede: lo stesso ritratto delle figurine, inquadrato più stretto. */
 function avatarSVG(p, size = 64) {
-  const k = kitOf(p), L = p.look || {};
-  return `<svg class="avatar" width="${size}" height="${size}" viewBox="0 0 64 64" aria-hidden="true">
-    <circle cx="32" cy="32" r="31" fill="var(--panel2)"/>
-    <clipPath id="ac${p.id}"><circle cx="32" cy="32" r="31"/></clipPath>
-    <g clip-path="url(#ac${p.id})">
-      <path d="M8 66 Q8 44 32 44 Q56 44 56 66Z" fill="${k.main}"/>
-      <path d="M25 44 Q32 52 39 44" fill="${L.skin || '#c68642'}"/>
-      ${L.chain ? '<path d="M24 46 Q32 57 40 46" stroke="#f2c94c" stroke-width="2" fill="none"/>' : ''}
-      <text x="32" y="62" text-anchor="middle" font-family="Arial Black,Arial,sans-serif" font-weight="900" font-size="9" fill="${k.num}">${p.num ?? ''}</text>
-      <g transform="translate(32 27) scale(.68)">${headSVG(L)}</g>
-    </g></svg>`;
+  const r = portraitParts(p, size < 60);
+  return `<svg class="avatar" width="${size}" height="${size}" viewBox="28 34 144 144" aria-hidden="true"><defs>${r.defs}<clipPath id="${r.id}c"><circle cx="100" cy="106" r="72"/></clipPath></defs>
+    <circle cx="100" cy="106" r="72" fill="var(--panel2)"/><g clip-path="url(#${r.id}c)">${r.art}</g></svg>`;
 }
 
 /* Illustrazione della Home: il cliente più pagato che schiaccia nel palazzetto. */
@@ -216,4 +208,144 @@ function emoIcon(e) {
   const ch = [...String(e || '')][0] || '';
   for (const [n, set] of EMO_CAT) if (ch && set.includes(ch)) return n;
   return 'spark';
+}
+
+/* ===== Ritratti realistici (figurine cromate, scelta dell'utente del 21/12/2026) =====
+   Ogni giocatore ha una delle 9 forme di viso (FACE_SHAPES) più piccole differenze sue
+   (larghezze, mento, occhi, naso, bocca, orecchie): due giocatori non hanno mai la stessa faccia.
+   Il viso nasce dall'id del giocatore (faceOf), così anche i salvataggi vecchi lo hanno senza cambiare nulla;
+   se look.face c'è (il gemello) vale quello. Disegno in uno spazio 200×240. */
+const FACE_SHAPES = {
+  // larghezza zigomi, fronte, mascella, altezza mento, cima della testa, mascella con gli angoli, mento piatto
+  square: [35, 35, 17, 157, 48, 1, 0], round: [37, 36, 19, 155, 46, 0, 5], wide: [39, 38, 18, 155, 49, 1, 0],
+  heart: [34, 39, 9, 159, 45, 0, 0], oval: [31, 30, 13, 162, 44, 0, 0], pear: [32, 23, 23, 157, 50, 1, 0],
+  rect: [32, 32, 18, 165, 41, 1, 0], chubby: [40, 37, 25, 155, 47, 0, 11], long: [27, 27, 10, 167, 40, 0, 0],
+};
+const FACE_KEYS = Object.keys(FACE_SHAPES);
+function hashRnd(seed) { let x = (seed * 2654435761) >>> 0; return () => { x ^= x << 13; x >>>= 0; x ^= x >> 17; x ^= x << 5; x >>>= 0; return x / 4294967296; }; }
+function faceOf(p) {
+  const L = (p && p.look) || {};
+  if (L.face) return L.face;
+  const r = hashRnd(((p && p.id) || 0) * 7919 + 17), j = a => +((r() * 2 - 1) * a).toFixed(1);
+  for (let i = 0; i < 3; i++) r();
+  return { s: FACE_KEYS[Math.floor(r() * FACE_KEYS.length)], cw: j(2), fw: j(2.5), jw: j(2.5), cy: j(2.5), ty: j(2.5),
+    ex: j(1.6), ey: j(1.5), es: j(.5), nw: j(2.5), nl: j(3), mw: j(2.5), lp: j(1), bw: j(.8), ba: j(2), ear: j(1.5), nk: j(3),
+    eye: r(), seed: 1 + Math.floor(r() * 3), alt: r() };
+}
+function hx(h) { const n = parseInt(String(h).replace('#', '').padEnd(6, '0').slice(0, 6), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; }
+function mixC(a, b, t) { const A = hx(a), B = hx(b); return '#' + A.map((v, i) => Math.round(v + (B[i] - v) * t).toString(16).padStart(2, '0')).join(''); }
+const dkC = (c, t) => mixC(c, '#000000', t), ltC = (c, t) => mixC(c, '#ffffff', t);
+// filtri comuni a tutti i ritratti: una volta sola nella pagina
+function rtDefs() {
+  if (typeof document === 'undefined' || !document.body || document.getElementById('rt-defs')) return;
+  const tex = s => `<filter id="rt-t${s}" x="0" y="0" width="1" height="1"><feTurbulence type="fractalNoise" baseFrequency="1.6" numOctaves="2" seed="${s}"/><feColorMatrix values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 -1.6 1.05"/><feComposite in2="SourceGraphic" operator="in"/></filter>`;
+  document.body.insertAdjacentHTML('afterbegin', `<svg id="rt-defs" width="0" height="0" style="position:absolute" aria-hidden="true"><defs>${tex(1)}${tex(2)}${tex(3)}
+    <filter id="rt-c" x="-10%" y="-10%" width="120%" height="120%"><feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="3" seed="5"/><feDisplacementMap in="SourceGraphic" scale="5"/></filter>
+    <filter id="rt-s" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="3"/></filter></defs></svg>`);
+}
+let RT_N = 0;
+const EYE_COLS = ['#3a2416', '#3a2416', '#2b1a10', '#4a2f1c', '#4a6b8a', '#5d7f3a', '#6b5a3a'];
+/* Il ritratto: spalle, canotta della squadra, viso con luci e ombre. Restituisce il contenuto e i defs. */
+function portraitParts(p, lite) {
+  rtDefs();
+  const L = (p && p.look) || {}, F = faceOf(p), k = kitOf(p), id = 'rt' + (RT_N++);
+  const s = L.skin || '#c68642', h = L.hairColor || '#151210', sh = dkC(s, .32), hi = ltC(s, .22), lip = mixC(dkC(s, .28), '#8a3a3a', .25);
+  const base = FACE_SHAPES[F.s] || FACE_SHAPES.square;
+  const cw = base[0] + F.cw, fw = base[1] + F.fw, jw = Math.max(7, base[2] + F.jw), cy = base[3] + F.cy, ty = base[4] + F.ty, ang = base[5], cf = base[6];
+  const fx = 100 - cw, fx2 = 100 + cw, jx = 100 - jw, jx2 = 100 + jw, f1 = 100 - fw, f2 = 100 + fw;
+  const tp = `M${fx},98 C${f1 - 1},${ty + 20} 82,${ty} 100,${ty} C118,${ty} ${f2 + 1},${ty + 20} ${fx2},98`;
+  const face = ang ? `${tp} C${fx2 + 1},118 ${fx2},${cy - 28} ${100 + jw + 7},${cy - 13} L${jx2},${cy - 3} Q100,${cy + 1} ${jx},${cy - 3} L${100 - jw - 7},${cy - 13} C${fx},${cy - 28} ${fx - 1},118 ${fx},98Z`
+    : `${tp} C${fx2},124 ${fx2 - 3},${cy - 18} ${jx2},${cy - 5} C${100 + cf + 5},${cy + 1} ${100 - cf - 5},${cy + 1} ${jx},${cy - 5} C${fx + 3},${cy - 18} ${fx},124 ${fx},98Z`;
+  const w = cw - 32, blur = lite ? '' : ' filter="url(#rt-s)"', tex = lite ? '' : ` filter="url(#rt-t${F.seed || 1})"`, curl = lite ? '' : ' filter="url(#rt-c)"';
+  const light = lum(s) > .35, eyeC = light && F.eye > .55 ? EYE_COLS[4 + Math.floor((F.eye - .55) / .15) % 3] : EYE_COLS[Math.floor(F.eye * 4)];
+  // senza squadra: maglia da allenamento grigia; al college i colori del college (come la figurina)
+  const tm = p && p.team != null && typeof S !== 'undefined' && S && S.teams[p.team];
+  const kit = tm ? { main: k.main, trim: k.num, num: k.num } : p && p.school ? { main: '#2f4a8a', trim: '#ffd23f', num: '#ffd23f' } : { main: '#5d6470', trim: '#cfc9b8', num: '#e8e4d8' };
+  const defs = `<radialGradient id="${id}f" cx=".38" cy=".35" r=".75"><stop offset="0" stop-color="${hi}"/><stop offset=".55" stop-color="${s}"/><stop offset="1" stop-color="${sh}"/></radialGradient>
+   <linearGradient id="${id}n" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${dkC(s, .45)}"/><stop offset=".5" stop-color="${dkC(s, .15)}"/><stop offset="1" stop-color="${s}"/></linearGradient>
+   <radialGradient id="${id}b" cx=".35" cy=".2" r="1"><stop offset="0" stop-color="${hi}"/><stop offset=".5" stop-color="${s}"/><stop offset="1" stop-color="${sh}"/></radialGradient>
+   <linearGradient id="${id}j" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${ltC(kit.main, .18)}"/><stop offset=".6" stop-color="${kit.main}"/><stop offset="1" stop-color="${dkC(kit.main, .35)}"/></linearGradient>
+   <clipPath id="${id}k"><path d="${face}"/></clipPath>`;
+  const nk = 14 + F.nk / 2;
+  const body = `<path d="M8,240 C10,205 30,186 62,180 L${100 - nk},170 L${100 + nk},170 L138,180 C170,186 190,205 192,240Z" fill="url(#${id}b)"/>
+   <path d="M30,206 C36,196 48,189 60,186" stroke="${hi}" stroke-width="3" fill="none" opacity=".35" stroke-linecap="round"/>
+   <path d="M${100 - nk},140 L${100 - nk - 2},178 Q100,190 ${100 + nk + 2},178 L${100 + nk},140Z" fill="url(#${id}n)"/>
+   <path d="M90,168 Q100,176 110,168" stroke="${dkC(s, .3)}" stroke-width="1.5" fill="none" opacity=".6"/>`;
+  const jersey = `<path d="M52,240 L56,196 C60,188 66,184 72,182 C78,198 122,198 128,182 C134,184 140,188 144,196 L148,240Z" fill="url(#${id}j)"/>
+   <path d="M72,182 C78,200 122,200 128,182 M56,196 C60,188 66,184 72,182 M144,196 C140,188 134,184 128,182" stroke="${kit.trim}" stroke-width="5" fill="none"/>
+   <path d="M60,200 L62,240 M140,200 L138,240" stroke="${dkC(kit.main, .3)}" stroke-width="2" opacity=".5"/>
+   <text x="100" y="236" text-anchor="middle" font-family="BarlowC,Arial Narrow,sans-serif" font-style="italic" font-weight="800" font-size="34" fill="${kit.num}">${p && p.num != null ? p.num : ''}</text>
+   <path d="M56,196 L148,240 L52,240Z" fill="#000" opacity=".08"/>`;
+  // capelli: quelli di prima diventano più veri (treccine = dreadlock o treccine strette, a caso ma sempre le stesse)
+  let hair = L.hair || 'short';
+  if (hair === 'braids') hair = F.alt < .5 ? 'dreads' : 'cornrows';
+  if (hair === 'short' && light && F.alt > .6) hair = 'wavy';
+  let back = '', top = '', hairS = '';
+  if (hair === 'afro') back = `<g${curl}><ellipse cx="100" cy="${ty + 24}" rx="${46 + w}" ry="40" fill="${h}"/><ellipse cx="88" cy="${ty + 6}" rx="22" ry="12" fill="${ltC(h, .12)}" opacity=".5"/></g>`;
+  if (hair === 'dreads') back = `<g stroke="${h}" stroke-width="7" stroke-linecap="round" fill="none">${[-36, -28, -20, 20, 28, 36].map(x => `<path d="M${100 + x * cw / 34},70 Q${100 + x * 1.12 * cw / 34},120 ${100 + x * 1.05 * cw / 34},${150 + Math.abs(x) / 3}"/>`).join('')}</g>`;
+  const cap = `M${fx - 1},92 C${f1 - 3},${ty + 10} 80,${ty - 6} 100,${ty - 6} C120,${ty - 6} ${f2 + 3},${ty + 10} ${fx2 + 1},92 C${fx2 - 4},74 ${fx2 - 12},66 118,64 C106,62 94,62 82,64 C${fx + 12},66 ${fx + 4},74 ${fx - 1},92Z`;
+  if (hair === 'buzz') hairS = `<path d="${cap}" fill="${h}" opacity=".9"${tex}/>`;
+  if (hair === 'short') hairS = `<path d="M${fx - 2},94 C${f1 - 5},${ty + 4} 80,${ty - 12} 100,${ty - 12} C122,${ty - 12} ${f2 + 5},${ty + 4} ${fx2 + 2},94 C${fx2 - 3},72 ${fx2 - 12},62 118,60 C106,57 94,57 82,60 C${fx + 12},62 ${fx + 3},72 ${fx - 2},94Z" fill="${h}"/>
+     <path d="M80,${ty - 6} Q100,${ty - 16} 122,${ty - 6}" stroke="${ltC(h, .25)}" stroke-width="3" fill="none" opacity=".5"${curl}/>`;
+  if (hair === 'afro') hairS = `<path d="M${fx - 2},96 C${f1 - 4},${ty + 14} 80,${ty + 2} 100,${ty + 2} C120,${ty + 2} ${f2 + 4},${ty + 14} ${fx2 + 2},96 C${fx2 - 4},74 ${fx2 - 12},64 118,62 C106,59 94,59 82,62 C${fx + 12},64 ${fx + 4},74 ${fx - 2},96Z" fill="${h}"${curl}/>`;
+  if (hair === 'dreads') hairS = `<path d="${cap}" fill="${h}"/>${[-24, -12, 0, 12, 24].map(x => `<path d="M${100 + x},${ty} Q${100 + x * 1.1},${ty + 14} ${100 + x * 1.25},${ty + 26}" stroke="${ltC(h, .18)}" stroke-width="2" fill="none"/>`).join('')}`;
+  if (hair === 'cornrows') hairS = `<path d="${cap}" fill="${h}"/>${[-22, -11, 0, 11, 22].map(x => `<path d="M${100 + x * .6},${ty - 2} Q${100 + x},${ty + 12} ${100 + x * 1.3},${ty + 26}" stroke="${ltC(h, .3)}" stroke-width="1.4" stroke-dasharray="3 2" fill="none"/>`).join('')}`;
+  if (hair === 'wavy') hairS = `<path d="M${fx - 4},100 C${f1 - 8},${ty + 4} 78,${ty - 14} 102,${ty - 12} C128,${ty - 12} ${f2 + 8},${ty + 8} ${fx2 + 3},98 C${fx2 - 2},76 ${fx2 - 6},64 120,58 C110,66 92,64 78,60 C${fx + 6},66 ${fx + 2},80 ${fx - 4},100Z" fill="${h}"/>
+     <path d="M80,${ty} Q96,${ty - 8} 116,${ty - 2} M84,${ty + 8} Q100,${ty + 2} 120,${ty + 8}" stroke="${ltC(h, .3)}" stroke-width="2.5" fill="none" opacity=".55"/>`;
+  if (hair === 'mohawk') hairS = `<path d="M92,${ty + 4} Q94,${ty - 22} 100,${ty - 26} Q106,${ty - 22} 108,${ty + 4} Q100,${ty} 92,${ty + 4}Z" fill="${h}"${curl}/><path d="${cap}" fill="${h}" opacity=".35"${tex}/>`;
+  if (hair === 'bald') hairS = `<ellipse cx="88" cy="${ty + 10}" rx="12" ry="6" fill="#fff" opacity=".28"${blur}/>`;
+  if (L.headband) top += `<path d="M${fx - 1},74 Q100,62 ${fx2 + 1},74 L${fx2 + 1},83 Q100,71 ${fx - 1},83Z" fill="#f4f4f4"/><path d="M${fx},78 Q100,67 ${fx2},78" stroke="#000" opacity=".1" stroke-width="2" fill="none"/>`;
+  const ears = `<g fill="url(#${id}f)"><ellipse cx="${fx + 1}" cy="110" rx="${7 + F.ear / 3}" ry="${12 + F.ear}"/><ellipse cx="${fx2 - 1}" cy="110" rx="${7 + F.ear / 3}" ry="${12 + F.ear}"/></g>
+   <path d="M${fx + 1},104 q-3,6 1,12 M${fx2 - 1},104 q3,6 -1,12" stroke="${sh}" stroke-width="1.6" fill="none"/>`;
+  const shade = `<g clip-path="url(#${id}k)">
+    <path d="M118,44 C140,60 ${fx2 + 4},110 ${jx2},160 L140,170 L140,40Z" fill="${sh}" opacity="${lite ? .22 : .35}"${blur}/>
+    ${lite ? '' : `<ellipse cx="86" cy="80" rx="16" ry="10" fill="${hi}" opacity=".35"${blur}/>
+    <path d="M${fx + 4},118 Q80,132 92,130" stroke="${sh}" stroke-width="5" opacity=".25" fill="none"${blur}/>
+    <path d="M${fx2 - 4},118 Q120,132 108,130" stroke="${sh}" stroke-width="6" opacity=".35" fill="none"${blur}/>
+    <ellipse cx="100" cy="${cy - 1}" rx="${jw + 8}" ry="6" fill="${sh}" opacity=".35"${blur}/>
+    <path d="M${fx2 - 2},60 C${fx2 + 4},80 ${fx2 + 2},120 ${jx2 + 2},150" stroke="#a9dcff" stroke-width="4" opacity=".4" fill="none"${blur}/>`}
+  </g>`;
+  const ey = 104 + F.ey, es = 14 + F.ex, er = 3.6 + F.es / 2;
+  const eyes = [100 - es, 100 + es].map((x, i) => {
+    const d = i ? 1 : -1;
+    return `<path d="M${x - 9},${ey} Q${x},${ey - 6} ${x + 9},${ey} Q${x},${ey + 4} ${x - 9},${ey}Z" fill="#f3ece2"/>
+    <circle cx="${x + d * .5}" cy="${ey - .4}" r="${er}" fill="${eyeC}"/><circle cx="${x + d * .5}" cy="${ey - .4}" r="1.7" fill="#0c0806"/>
+    <circle cx="${x - 1}" cy="${ey - 1.7}" r=".9" fill="#fff"/>
+    <path d="M${x - 9.5},${ey} Q${x},${ey - 6.5} ${x + 9.5},${ey}" stroke="${dkC(s, .6)}" stroke-width="1.6" fill="none" stroke-linecap="round"/>
+    <path d="M${x - 7},${ey + 3.5} Q${x},${ey + 5.5} ${x + 7},${ey + 3.5}" stroke="${sh}" stroke-width=".9" fill="none" opacity=".7"/>
+    <path d="M${x - 8},${ey - 5} Q${x},${ey - 9} ${x + 8},${ey - 5}" stroke="${sh}" stroke-width="2" fill="none" opacity=".35"/>`;
+  }).join('');
+  const by = ey - 9, bw = 3.2 + F.bw, ba = F.ba;
+  const brows = `<path d="M${100 - es - 11},${by} Q${100 - es - 1},${by - 6 - ba} ${100 - es + 9},${by - 1}" stroke="${h}" stroke-width="${bw}" fill="none" stroke-linecap="round"/>
+    <path d="M${100 + es + 11},${by} Q${100 + es + 1},${by - 6 - ba} ${100 + es - 9},${by - 1}" stroke="${h}" stroke-width="${bw}" fill="none" stroke-linecap="round"/>`;
+  const nw = F.nw, ny = 126 + F.nl / 2;
+  const nose = `<path d="M96,${ey} C95,${ey + 10} 92,${ny - 6} ${91 - nw},${ny}" stroke="${sh}" stroke-width="1.4" fill="none" opacity=".55"/>
+    <path d="M104,${ey} C106,${ey + 10} 109,${ny - 5} ${110 + nw},${ny}" stroke="${sh}" stroke-width="2.4" fill="none" opacity=".45"/>
+    <path d="M${90 - nw},${ny + 1} Q${92 - nw},${ny + 6} 96,${ny + 5} Q100,${ny + 8} 104,${ny + 5} Q${108 + nw},${ny + 6} ${110 + nw},${ny + 1}" stroke="${dkC(s, .45)}" stroke-width="1.6" fill="none" stroke-linecap="round"/>
+    <ellipse cx="100" cy="${ny - 1}" rx="4" ry="2.5" fill="${hi}" opacity=".45"/>`;
+  const my = Math.min(143 + F.nl / 3, cy - 12), mw = 12 + F.mw, lp = F.lp;
+  const lips = `<path d="M${100 - mw},${my} Q94,${my - 4 - lp} 100,${my - 2} Q106,${my - 4 - lp} ${100 + mw},${my} Q100,${my + 2} ${100 - mw},${my}Z" fill="${lip}"/>
+    <path d="M${100 - mw},${my} Q100,${my + 9 + lp} ${100 + mw},${my} Q100,${my + 3} ${100 - mw},${my}Z" fill="${ltC(lip, .12)}"/>
+    <path d="M${100 - mw - 1},${my} Q100,${my + 1.5} ${100 + mw + 1},${my}" stroke="${dkC(lip, .45)}" stroke-width="1.2" fill="none" stroke-linecap="round"/>`;
+  let beard = '';
+  const bp = `M${fx + 2},112 C${fx + 4},136 ${jx - 2},${cy - 4} ${jx},${cy - 4} C94,${cy + 5} 106,${cy + 5} ${jx2},${cy - 4} C${jx2 + 2},${cy - 4} ${fx2 - 4},136 ${fx2 - 2},112 C${fx2 - 6},130 118,${my - 5} 112,${my - 7} C106,${my - 9} 94,${my - 9} 88,${my - 7} C82,${my - 5} ${fx + 6},130 ${fx + 2},112Z`;
+  const bd = L.beard === 'short' ? (F.alt < .45 ? 'stubble' : 'full') : L.beard;
+  if (bd === 'stubble') beard = `<path d="${bp}" fill="${h}" opacity="${lite ? .3 : .55}"${tex}/>`;
+  if (bd === 'full') beard = `<path d="${bp}" fill="${h}"${curl}/>`;
+  if (bd === 'long') beard = `<path d="${bp.replace(`C94,${cy + 5} 106,${cy + 5}`, `C92,${cy + 26} 108,${cy + 26}`)}" fill="${h}"${curl}/>`;
+  if (bd === 'mustache') beard = `<path d="M${100 - mw - 1},${my - 2} Q100,${my - 9} ${100 + mw + 1},${my - 2} Q100,${my - 5} ${100 - mw - 1},${my - 2}Z" fill="${h}"/>`;
+  if (bd === 'goatee') beard = `<path d="M90,${my + 5} Q100,${cy + 4} 110,${my + 5} Q100,${my + 11} 90,${my + 5}Z" fill="${h}"${curl}/>`;
+  let extra = '';
+  if (L.tattoo === 'face') extra += `<g stroke="#1b2a4a" stroke-width="1.3" fill="none" stroke-linecap="round"><path d="M${100 + es + 2},${ey + 10} l2 3 l2 -3 l2 3"/><circle cx="${100 + es + 4}" cy="${ey + 18}" r="1.2" fill="#1b2a4a"/></g>`;
+  if (L.glasses === 'sun') extra += `<g fill="#111"><rect x="${100 - es - 11}" y="${ey - 6}" width="22" height="12" rx="4"/><rect x="${100 + es - 11}" y="${ey - 6}" width="22" height="12" rx="4"/></g><path d="M${100 - es + 11},${ey - 2} H${100 + es - 11} M${fx},${ey - 3} h${100 - es - 11 - fx} M${fx2},${ey - 3} h${-(fx2 - (100 + es + 11))}" stroke="#111" stroke-width="2"/>`;
+  if (L.glasses === 'goggles') extra += `<path d="M${fx - 2},${ey} H${fx2 + 2}" stroke="#222" stroke-width="4"/><g fill="rgba(170,215,255,.45)" stroke="#e8eef5" stroke-width="2.4"><rect x="${100 - es - 11}" y="${ey - 7}" width="22" height="14" rx="6"/><rect x="${100 + es - 11}" y="${ey - 7}" width="22" height="14" rx="6"/></g>`;
+  if (L.mask) extra += `<path d="M${fx + 6},${ey - 8} Q100,${ey - 14} ${fx2 - 6},${ey - 8} L${fx2 - 8},${ny + 4} Q100,${ny + 10} ${fx + 8},${ny + 4}Z" fill="rgba(255,255,255,.25)" stroke="rgba(255,255,255,.85)" stroke-width="2"/>`;
+  const chain = L.chain ? `<path d="M80,178 Q100,206 120,178" stroke="#e8c45a" stroke-width="2.5" fill="none"/><circle cx="100" cy="198" r="3.5" fill="#e8c45a"/>` : '';
+  const art = `${body}${jersey}${chain}${back}${ears}<path d="${face}" fill="url(#${id}f)"/>${shade}${beard}${eyes}${brows}${nose}${lips}${extra}${hairS}${top}`;
+  return { defs, art, id };
+}
+/* Figurina: ritratto intero (200×240) */
+function portraitSVG(p) {
+  const r = portraitParts(p, false);
+  return `<svg class="rt" viewBox="0 0 200 240" aria-hidden="true"><defs>${r.defs}</defs>${r.art}</svg>`;
 }
