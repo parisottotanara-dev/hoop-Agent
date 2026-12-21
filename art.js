@@ -74,11 +74,12 @@ function avatarSVG(p, size = 64) {
 /* Il giocatore che schiaccia in Home (scelta dell'utente del 21/12/2026, strada B: stile animato con proporzioni vere).
    Ripreso da sotto il canestro, un po' di lato. Tutto viene da immagini in grigio fatte una volta con l'IA
    (img/hero/): il corpo calvo e senza barba (corpo.webp), la divisa (divisa.webp) e un livello per ogni
-   caratteristica (capelli, barbe, tatuaggi, fascia, occhiali, maschera, catenina). Il gioco mette solo i livelli
+   caratteristica (capelli, barbe, tatuaggi, fascia, occhiali, maschera, catenina); il pallone stretto nelle mani
+   è dentro il corpo e palla.webp lo colora d'arancio senza le dita. Il gioco mette solo i livelli
    del suo aspetto e li colora con un filtro (feComponentTransfer, dal grigio al colore con ombre e luci):
    pelle per corpo e tatuaggi, colore dei capelli per capelli e barba, colore della squadra per la divisa.
    HERO_L: posizione e misure di ogni livello nell'immagine da 640 px, più il grigio medio per il filtro. */
-const HERO_L = {"corpo":[25,4,385,607,.34],"divisa":[141,419,238,192,.93],"afro":[217,122,296,312,.55],"buzz":[335,242,63,109,.58],"chain":[179,378,193,160,.55],"cornrows":[299,234,103,161,.53],"dreads":[290,224,147,210,.45],"full":[237,281,142,120,.54],"goatee":[244,297,71,74,.53],"goggles":[264,255,133,73,0],"headband":[279,238,121,107,0],"long":[280,226,160,245,.64],"longbeard":[235,281,140,120,.51],"mask":[263,248,131,94,0],"mohawk":[297,208,113,166,.59],"mustache":[242,279,83,58,.53],"short":[292,221,112,145,.64],"stubble":[260,299,53,44,.31],"sun":[266,261,128,74,0],"tatarm":[114,165,281,315,.34],"tatface":[316,284,24,20,.34],"wavy":[273,213,152,192,.54]};
+const HERO_L = {"corpo":[2,2,408,609,.34],"palla":[2,2,186,188,.77],"divisa":[141,419,238,192,.93],"afro":[217,122,296,312,.55],"buzz":[335,242,63,109,.58],"chain":[179,378,193,160,.55],"cornrows":[299,234,103,161,.53],"dreads":[290,224,147,210,.45],"full":[237,281,142,120,.54],"goatee":[244,297,71,74,.53],"goggles":[264,255,133,73,0],"headband":[279,238,121,107,0],"long":[280,226,160,245,.64],"longbeard":[235,281,140,120,.51],"mask":[263,248,131,94,0],"mohawk":[297,208,113,166,.59],"mustache":[242,279,83,58,.53],"short":[292,221,112,145,.64],"stubble":[260,299,53,44,.31],"sun":[266,261,128,74,0],"tatarm":[114,165,281,315,.34],"tatface":[316,284,24,20,.34],"wavy":[273,213,152,192,.54]};
 const heroSrc = n => (typeof HERO_IMG !== 'undefined' && HERO_IMG[n]) || `img/hero/${n}.webp`;
 let HERO_N = 0;
 function heroRamp(hex, mid) { // tabella grigio → colore: nero-colore fino a mid, poi verso il chiaro
@@ -100,7 +101,7 @@ function heroFilter(id, hex, mid) {
 // Quali livelli servono per l'aspetto di un giocatore, nell'ordine in cui si disegnano, con il colore del filtro
 function heroLayers(P) {
   const L = P.look || {}, F = faceOf(P), skin = L.skin || '#7a4a2a', hc = L.hairColor || '#1a1a1a';
-  const light = lum(skin) > .35, out = [['corpo', skin], ['divisa', 'kit']];
+  const light = lum(skin) > .35, out = [['corpo', skin], ['palla', '#e2691d'], ['divisa', 'kit']];
   if (L.tattoo === 'arm') out.push(['tatarm', skin]);
   if (L.tattoo === 'face') out.push(['tatface', skin]);
   const bd = L.beard === 'short' ? (F.alt < .45 ? 'stubble' : 'full') : L.beard === 'long' ? 'longbeard' : L.beard;
@@ -145,7 +146,6 @@ function heroSVG(p) {
     <radialGradient id="${id}lt" cx=".35" cy="0" r=".8"><stop offset="0" stop-color="#fff6d8" stop-opacity=".5"/><stop offset="1" stop-color="#fff6d8" stop-opacity="0"/></radialGradient>
     <linearGradient id="${id}gl" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#dfe9f3" stop-opacity=".55"/><stop offset="1" stop-color="#9fb2c6" stop-opacity=".35"/></linearGradient>
     <radialGradient id="${id}sp"><stop offset="0" stop-color="#fffbe8"/><stop offset=".25" stop-color="#fffbe8" stop-opacity=".8"/><stop offset="1" stop-color="#fffbe8" stop-opacity="0"/></radialGradient>
-    <radialGradient id="${id}b" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#ffb36b"/><stop offset=".6" stop-color="#e46a1c"/><stop offset="1" stop-color="#8a3508"/></radialGradient>
     <filter id="${id}bl"><feGaussianBlur stdDeviation="2.2"/></filter>
     ${defs}
   </defs>
@@ -159,7 +159,6 @@ function heroSVG(p) {
   <polygon points="22,-17 205,-17 203,-13 24,-13" fill="#4a515c"/><rect x="104" y="-16" width="26" height="5" fill="#4a515c"/>
   <path d="M88 -6 A30 9 0 0 1 148 -6" fill="none" stroke="#a83208" stroke-width="3.5"/>
   ${imgs}
-  <g transform="translate(124 -12)"><circle r="13" fill="url(#${id}b)"/><path d="M-13 0 H13 M0 -13 V13 M-9.1 -9.1 Q-2.6 0 -9.1 9.1 M9.1 -9.1 Q2.6 0 9.1 9.1" stroke="#3a1606" stroke-width="1.2" fill="none" opacity=".8"/></g>
   <g stroke="#f2f2f2" stroke-width="1.2" fill="none" opacity=".9">${net}<path d="M96 6 Q118 14 140 6 M99 14 Q118 20 137 14" stroke-width="1"/></g>
   <path d="M88 -6 A30 9 0 0 0 148 -6" fill="none" stroke="#e84a10" stroke-width="4"/>
 </svg>`;
