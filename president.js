@@ -6,12 +6,12 @@
 /* progetto, prezzo dei biglietti, proposte del direttore sportivo.    */
 /* I conti sono tutti in proporzione al valore del club (presVal),     */
 /* così un club europeo e una squadra della lega rendono allo stesso   */
-/* modo: gestito normalmente un club guadagna il 4% del suo valore     */
+/* modo: gestito normalmente un club guadagna dal 2 al 5% del valore    */
 /* l'anno, come i dividendi che sostituisce.                           */
 /* ================================================================== */
-const PRES_RESERVE = 0.04;   // parte del valore che deve restare nella cassa del club: non si può prelevare
+const PRES_RESERVE = 0.06;   // parte del valore che deve restare nella cassa del club: non si può prelevare
 const PRES_FILL = 0.68;      // quanto si riempie il palazzetto in una partita normale
-const PRES_COACH = 0.022, PRES_RUN = 0.03, PRES_GAIN = 0.04; // allenatore, spese e guadagno di un anno normale
+const PRES_COACH = 0.022, PRES_RUN = 0.03, PRES_GAIN = 0.05; // allenatore, spese e guadagno di un anno normale
 const presOn = tid => stakeOf(tid) >= 100;
 const presTeams = () => Object.keys((S && S.stakes) || {}).map(Number).filter(presOn);
 const presVal = t => stakeBase(t) * 20;
@@ -89,14 +89,20 @@ const FAN_WORDS = [[85, 'Ti farebbero una statua'], [65, 'Ti vogliono bene'], [4
 const fanWord = v => FAN_WORDS.find(x => v >= x[0])[1];
 const fanColor = v => v >= 65 ? '#2e9e57' : v >= 45 ? '#e0962a' : '#d2553f';
 const PRES_EXP = { titolo: 0.65, alto: 0.55, giovani: 0.45, ricostruisce: 0.36 }; // quante vittorie si aspettano i tifosi da ogni progetto
+// quante vittorie si aspetta la gente: quelle del progetto, ma se la squadra è forte lo vedono tutti e chiamarla "ricostruzione" non basta
+function presExp(tid) {
+  const t = S.teams[tid], all = isEuT(t) ? euTeams(t.lg) : LT(), me = teamStrength(tid);
+  return Math.max(PRES_EXP[teamDir(tid)], 0.3 + 0.27 * all.filter(x => x.id !== tid && teamStrength(x.id) < me).length / Math.max(1, all.length - 1));
+}
 // cosa pesa oggi sull'umore dei tifosi: [frase, quanto]
 function fanWhy(tid) {
   const t = S.teams[tid], r = pres(tid), out = [], g = t.w + t.l, eu = isEuT(t), ros = rosterOf(tid);
   if (g) {
-    const d = Math.round((winPct(t) - PRES_EXP[teamDir(tid)]) * 65 * Math.min(1, g / (eu ? 6 : 20)));
+    const d = Math.round((winPct(t) - presExp(tid)) * 65 * Math.min(1, g / (eu ? 6 : 20)));
     if (d) out.push([d > 0 ? 'Risultati migliori del previsto' : 'Si aspettavano più vittorie', d]);
   }
-  const pr = Math.round(-(r.price / presRef(t) - 1) * 30);
+  // conta il prezzo pagato all'ultima in casa: abbassarlo quando si gioca fuori non fa contento nessuno
+  const pr = Math.round(-(Math.max(r.price, r.paid || 0) / presRef(t) - 1) * 30);
   if (pr) out.push([pr > 0 ? 'Biglietti alla portata di tutti' : 'Biglietti cari', pr]);
   const st = ros.filter(p => p.ovr >= (eu ? 68 : 84)).length;
   if (st) out.push([st > 1 ? 'Ci sono campioni da applaudire' : 'C\'è un campione da applaudire', Math.min(6, st * 3)]);
@@ -142,6 +148,7 @@ function presGames(games) {
     for (const g of games[tid] || []) {
       if (g.win) r.coach.w++; else r.coach.l++;
       if (!g.home) continue;
+      r.paid = r.price;
       const n = Math.round(clamp(presFill(tid, g.opp, r.price).v + gauss() * 0.035, 0.08, 1) * presCap(t));
       r.gate += n * r.price;
       r.att = [...(r.att || []), { opp: g.opp, n, rev: n * r.price, win: g.win, us: g.us, them: g.them }].slice(-8);
@@ -157,7 +164,7 @@ function presWeek() {
     if (r.season !== S.season || (S.phase === 'reg' && S.week === 1)) presSeason(tid);
     r.wk++;
     // tv e sponsor seguono la gente, e pagano meno chi risparmia sugli stipendi: svuotare la rosa non conviene
-    const cheap = Math.max(0, r.payRef * 0.95 - payroll(tid)) * 1e6;
+    const cheap = Math.max(0, r.payRef * 0.95 - payroll(tid)) * 1.2e6;
     const inc = Math.max(0, r.other * (1 + (r.fans - 55) / 400) - cheap) / TURNS_PER_YEAR + (r.gate || 0);
     const out = (payroll(tid) * 1e6 + r.coach.sal + presVal(t) * PRES_RUN) / TURNS_PER_YEAR;
     r.last = { inc: Math.round(inc), out: Math.round(out), gate: r.gate || 0 };
@@ -184,7 +191,7 @@ function presRed(tid) {
   if (r.red === 1) addNews(`🏦 La cassa dei ${esc(teamName(t))} è in rosso. Mettici soldi tuoi o taglia le spese: tra un mese la squadra dovrà cedere qualcuno.`, 'bad');
   if (r.red < 5) return;
   const p = rosterOf(tid).filter(x => !isClient(x)).sort((a, b) => b.salary - a.salary)[0]; if (!p) return;
-  r.cash += Math.round(p.salary * 5e5); r.red = 1; toFA(p); fanAct(tid, `Ceduto ${p.name} per far quadrare i conti`, -8);
+  r.cash += Math.round(p.salary * 5e5); r.red = 1; r.forced = (r.forced || 0) + 1; toFA(p); fillRosters(tid); fanAct(tid, `Ceduto ${p.name} per far quadrare i conti`, -8);
   addNews(`🏦 Per pagare i debiti i ${esc(teamName(t))} hanno dovuto cedere <b>${esc(p.name)}</b>. I tifosi l'hanno saputo dal giornale.`, 'bad');
 }
 // fine stagione: i titoli vinti portano soldi e fanno innamorare la città (chiamata dopo teamValues)
@@ -193,7 +200,7 @@ function presSeasonEnd() {
     const r = pres(tid), t = S.teams[tid];
     if (!t.champ) continue;
     const eh = (S.euHist || []).slice(-1)[0], what = !isEuT(t) ? ['Campioni della lega'] : [eh && eh[t.lg] === tid ? lgName(t.lg) : null, eh && eh.cup === tid ? EU_CUP : null].filter(Boolean);
-    const m = presRnd(presVal(t) * 0.03 * what.length); r.cash += m;
+    const m = presRnd(presVal(t) * 0.02 * what.length); r.cash += m;
     for (const w of what) r.titles = [...(r.titles || []), { season: seasonLabel(), w }];
     fanAct(tid, 'Hai vinto un titolo!', 15);
     addNews(`🏆 I tuoi ${esc(teamName(t))} hanno vinto: ${what.join(' e ')}! Nella cassa del club entrano ${fmt$(m)} di premi.`, 'gold');
@@ -209,7 +216,7 @@ function presFire(tid, quiet) {
   if (r.coach.k === 'vice') return { msg: 'Il vice non si esonera: si sostituisce.', type: 'warn' };
   if (r.cash < sev) return { msg: `La buonuscita costa ${fmt$(sev)} e nella cassa del club non ci sono.`, type: 'bad' };
   r.cash -= sev;
-  const bad = t.w + t.l > 5 && winPct(t) < PRES_EXP[teamDir(tid)] - 0.05;
+  const bad = t.w + t.l > 5 && winPct(t) < presExp(tid) - 0.05;
   fanAct(tid, bad ? `Via ${c.n}: era ora` : `Via ${c.n}: non l'hanno capita`, (bad ? 4 : -5) - (c.fans >= 5 ? 4 : 0));
   r.gone = [c.k, ...(r.gone || [])].slice(0, 3);
   r.coach = { k: 'vice', sal: coachSal(t, 'vice'), until: S.season, at: S.turn, w: 0, l: 0 };

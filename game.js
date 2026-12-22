@@ -1300,12 +1300,14 @@ function aiFreeAgency(prob) {
     n[c.t.id]++; pay[c.t.id] += p.salary;
   }
 }
-function fillRosters() {
+function fillRosters(only) {
   const n = rosterSizes();
   for (const t of S.teams) {
+    if (only != null && t.id !== only) continue;
     const eu = isEuT(t);
     while (n[t.id] < (eu ? EU_ROSTER_MIN : 13)) {
-      const fa = Object.values(S.players).filter(p => p.team == null && !p.school && !p.retired && !isClient(p) && (eu ? p.ovr < EU_CEIL - 4 || p.euLoyal : true))
+      // al presidente che non fa mercato non regalano i migliori svincolati al minimo: arrivano solo i rimasti
+      const fa = Object.values(S.players).filter(p => p.team == null && !p.school && !p.retired && !isClient(p) && (eu ? p.ovr < EU_CEIL - 4 || p.euLoyal : !presOn(t.id) || p.ovr <= LG_FLOOR + 2))
         .sort((a, b) => b.ovr - a.ovr)[0];
       if (fa) signContract(fa, t.id, eu ? euValue(fa) * 0.8 : MIN_SAL, 1);
       else if (eu) { const p = euPlayer(t, randi(EU_FLOOR, EU_FLOOR + 5)); p.years = 1; }
@@ -2663,7 +2665,6 @@ function putOnMkt(pid, on) {
   return { msg: `${p.name} è sul mercato. Ora cerca le squadre per lui.`, type: 'good' };
 }
 function svInterest(p, tid) {
-  if (stakeOf(tid) >= 100) return 0.95; // è la tua squadra
   const room = affordable(tid) - pendingOffers(tid), val = marketValue(p, tid) * fsMarketMult(tid), eu = isEuT(S.teams[tid]);
   if (!eu && p.euOnly === S.season) return 0; // ha rescisso per tornare in Europa
   if (rosterOf(tid).length >= (eu ? EU_ROSTER : 15) || room < salMin(tid)) return 0.03;
@@ -2672,6 +2673,7 @@ function svInterest(p, tid) {
   const jump = !eu && inEu(p);
   if (jump && p.ovr < JUMP_MIN) return 0.03;
   if (eu && p.ovr >= 80) return 0.03;
+  if (stakeOf(tid) >= 100 && tMktOpen(tid) && p.team !== tid) return 0.95; // è la tua squadra: basta che ci sia posto, e in Europa i campioni della lega non vengono
   if (!eu && !lgOpen()) return 0; // la lega americana ancora non ti conosce
   if (!tMktOpen(tid)) return 0; // la lega americana a stagione inoltrata non cerca più nessuno
   if (p.team === tid) return 0.03;
@@ -3055,11 +3057,17 @@ function buyStake(tid) {
 function sellStake(tid) {
   const t = S.teams[tid], cur = stakeOf(tid);
   if (!cur) return { msg: 'Non hai quote di questa squadra.', type: 'warn' };
+  let left = 0;
+  // da presidente non si scappa dai debiti, e quello che avanza in cassa si preleva prima di lasciare l'ufficio
+  if (presOn(tid)) {
+    if (pres(tid).cash < 0) return { msg: `La cassa dei ${t.name} è in rosso di ${fmt$(-pres(tid).cash)}: nessuno compra finché non paghi i debiti.`, type: 'warn' };
+    left = presMaxOut(tid); if (left > 0) presTake(tid, left);
+  }
   const got = Math.round(stakePrice(t) * (1 - STAKE_FEE) / 1000) * 1000;
   S.cash += got; // è un rimborso, non un guadagno della stagione
   S.stakes[tid] = cur - 5; if (!S.stakes[tid]) delete S.stakes[tid];
   addNews(`🏟️ Hai venduto il 5% dei ${esc(teamName(t))} per ${fmt$(got)}${S.stakes[tid] ? `: ti resta il ${S.stakes[tid]}%` : ''}.`, 'info');
-  return { msg: `Venduto il 5% dei ${t.name} per ${fmt$(got)}.`, type: 'good' };
+  return { msg: `Venduto il 5% dei ${t.name} per ${fmt$(got)}.${left ? ` Prima di lasciare l'ufficio hai ritirato ${fmt$(left)} dalla cassa del club.` : ''}`, type: 'good' };
 }
 // fine stagione: chi ha vinto vale di più, chi ha perso di meno (prima che si azzerino le vittorie)
 function teamValues() {
