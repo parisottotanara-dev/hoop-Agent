@@ -21,6 +21,10 @@ vdir = os.path.join(D, 'voice')
 vdata = {f[:-4]: 'data:audio/mpeg;base64,' + base64.b64encode(open(os.path.join(vdir, f), 'rb').read()).decode() for f in sorted(os.listdir(vdir)) if f.endswith('.mp3')}
 import json
 js = '<script>const VOICE_DATA = ' + json.dumps(vdata) + ';</script>\n' + js
+# il giocatore della Home a livelli (img/hero/) dentro il file, come la voce
+hdir = os.path.join(D, 'img', 'hero')
+himg = {f[:-5]: 'data:image/webp;base64,' + base64.b64encode(open(os.path.join(hdir, f), 'rb').read()).decode() for f in sorted(os.listdir(hdir)) if f.endswith('.webp')}
+js = '<script>const HERO_IMG = ' + json.dumps(himg) + ';</script>\n' + js
 html = f'''<!doctype html><html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><title>Hoop Agent</title>
 <style>{css}</style></head><body>{body}{js}</body></html>'''
 out = sys.argv[1] if len(sys.argv) > 1 else 'hoop-agent.html'
