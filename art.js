@@ -75,11 +75,13 @@ function avatarSVG(p, size = 64) {
    Ripreso da sotto il canestro, un po' di lato. Tutto viene da immagini in grigio fatte una volta con l'IA
    (img/hero/): il corpo calvo e senza barba (corpo.webp), la divisa (divisa.webp) e un livello per ogni
    caratteristica (capelli, barbe, tatuaggi, fascia, occhiali, maschera, catenina); il pallone stretto nelle mani
-   è dentro il corpo e palla.webp lo colora d'arancio senza le dita. Il gioco mette solo i livelli
+   è dentro il corpo e palla.webp lo colora d'arancio senza le dita. Il canestro (canestro.webp) è già a colori. Il gioco mette solo i livelli
    del suo aspetto e li colora con un filtro (feComponentTransfer, dal grigio al colore con ombre e luci):
    pelle per corpo e tatuaggi, colore dei capelli per capelli e barba, colore della squadra per la divisa.
    HERO_L: posizione e misure di ogni livello nell'immagine da 640 px, più il grigio medio per il filtro. */
-const HERO_L = {"corpo":[2,2,408,609,.34],"palla":[2,2,186,188,.77],"divisa":[141,419,238,192,.93],"afro":[217,122,296,312,.55],"buzz":[335,242,63,109,.58],"chain":[179,378,193,160,.55],"cornrows":[299,234,103,161,.53],"dreads":[290,224,147,210,.45],"full":[237,281,142,120,.54],"goatee":[244,297,71,74,.53],"goggles":[264,255,133,73,0],"headband":[279,238,121,107,0],"long":[280,226,160,245,.64],"longbeard":[235,281,140,120,.51],"mask":[263,248,131,94,0],"mohawk":[297,208,113,166,.59],"mustache":[242,279,83,58,.53],"short":[292,221,112,145,.64],"stubble":[260,299,53,44,.31],"sun":[266,261,128,74,0],"tatarm":[114,165,281,315,.34],"tatface":[316,284,24,20,.34],"wavy":[273,213,152,192,.54]};
+const HERO_L = {"corpo":[2,2,408,609,.34],"palla":[2,2,191,189,.66],"divisa":[141,419,238,192,.93],"afro":[233,123,280,277,.54],"buzz":[311,238,87,115,.44],"chain":[179,378,193,160,.55],"cornrows":[310,235,93,144,.6],"dreads":[304,224,134,194,.47],"full":[252,295,112,72,.53],"goatee":[259,298,49,59,.57],"goggles":[264,255,133,73,0],"headband":[279,238,121,107,0],"long":[287,226,150,230,.65],"longbeard":[248,295,115,82,.53],"mask":[263,248,131,94,0],"mohawk":[311,208,98,151,.81],"mustache":[258,295,57,29,.66],"short":[306,221,98,137,.65],"stubble":[261,299,99,63,.31],"sun":[266,261,128,74,0],"tatarm":[114,165,281,315,.34],"tatface":[316,284,24,20,.34],"wavy":[273,213,152,176,.35]};
+// Il canestro, già a colori: posizione e misure nella scena. Sta davanti a tutto, il giocatore è dall'altra parte del ferro
+const HERO_HOOP = [-0.2, -34.2, 163.5, 154.5];
 const heroSrc = n => (typeof HERO_IMG !== 'undefined' && HERO_IMG[n]) || `img/hero/${n}.webp`;
 let HERO_N = 0;
 function heroRamp(hex, mid) { // tabella grigio → colore: nero-colore fino a mid, poi verso il chiaro
@@ -119,7 +121,7 @@ function heroLayers(P) {
 function heroSVG(p) {
   const P = p || { id: 7, num: 0, look: { skin: '#7a4a2a', hair: 'short', hairColor: '#1a1a1a', headband: true } };
   const k = kitOf(p), id = 'hr' + (HERO_N++);
-  const s = .28, x0 = 104, y0 = -32, f = s * 880 / 640;
+  const s = .28, x0 = 112, y0 = -32, f = s * 880 / 640;
   const lay = heroLayers(P);
   let defs = '', imgs = '';
   lay.forEach(([n, col], i) => {
@@ -135,16 +137,10 @@ function heroSVG(p) {
   }
   let fl = '';
   for (let i = 0; i < 16; i++) fl += `<circle cx="${(i * 61) % 360}" cy="${120 + ((i * 29) % 70)}" r="${1 + (i % 3)}" fill="#fff" opacity="${.3 + (i % 4) * .15}"/>`;
-  let net = '';
-  for (let i = 0; i <= 8; i++) {
-    const t = i / 8, x1 = 88 + 60 * t, x2 = 100 + 36 * t;
-    net += `<path d="M${x1} ${(-6 + Math.sin(Math.PI * t) * 8.5).toFixed(1)} Q${(x1 + x2) / 2} 12 ${x2} 22"/>`;
-  }
   return `<svg viewBox="0 -34 360 234" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="${p ? esc(p.name) : 'Giocatore'} schiaccia a canestro">
   <defs>
     <linearGradient id="${id}sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#05070f"/><stop offset=".55" stop-color="${mixC(k.main, '#120c26', .78)}"/><stop offset="1" stop-color="#1a1233"/></linearGradient>
     <radialGradient id="${id}lt" cx=".35" cy="0" r=".8"><stop offset="0" stop-color="#fff6d8" stop-opacity=".5"/><stop offset="1" stop-color="#fff6d8" stop-opacity="0"/></radialGradient>
-    <linearGradient id="${id}gl" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#dfe9f3" stop-opacity=".55"/><stop offset="1" stop-color="#9fb2c6" stop-opacity=".35"/></linearGradient>
     <radialGradient id="${id}sp"><stop offset="0" stop-color="#fffbe8"/><stop offset=".25" stop-color="#fffbe8" stop-opacity=".8"/><stop offset="1" stop-color="#fffbe8" stop-opacity="0"/></radialGradient>
     <filter id="${id}bl"><feGaussianBlur stdDeviation="2.2"/></filter>
     ${defs}
@@ -154,13 +150,8 @@ function heroSVG(p) {
   ${[[300, -20], [350, 20], [250, -28], [20, 40]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="18" fill="url(#${id}sp)"/>`).join('')}
   <g filter="url(#${id}bl)" opacity=".85">${crowd}${fl}</g>
   <polygon points="40,-34 260,-34 330,200 -40,200" fill="url(#${id}lt)"/>
-  <rect x="150" y="-34" width="10" height="18" fill="#3a404c"/>
-  <polygon points="10,-34 215,-34 205,-17 22,-17" fill="url(#${id}gl)" stroke="#e8eef5" stroke-width="2"/>
-  <polygon points="22,-17 205,-17 203,-13 24,-13" fill="#4a515c"/><rect x="104" y="-16" width="26" height="5" fill="#4a515c"/>
-  <path d="M88 -6 A30 9 0 0 1 148 -6" fill="none" stroke="#a83208" stroke-width="3.5"/>
   ${imgs}
-  <g stroke="#f2f2f2" stroke-width="1.2" fill="none" opacity=".9">${net}<path d="M96 6 Q118 14 140 6 M99 14 Q118 20 137 14" stroke-width="1"/></g>
-  <path d="M88 -6 A30 9 0 0 0 148 -6" fill="none" stroke="#e84a10" stroke-width="4"/>
+  <image href="${heroSrc('canestro')}" x="${HERO_HOOP[0]}" y="${HERO_HOOP[1]}" width="${HERO_HOOP[2]}" height="${HERO_HOOP[3]}"/>
 </svg>`;
 }
 

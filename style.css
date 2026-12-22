@@ -172,9 +172,10 @@ svg.avatar { display: block; flex: none; }
 
 .hero { position: relative; border-radius: 18px; overflow: hidden; border: 1px solid var(--line); }
 .hero > svg { display: block; width: 100%; height: auto; max-height: 360px; }
-.hero-txt { position: absolute; left: 42%; top: 12px; right: 14px; text-align: right; } /* a destra: a sinistra in alto ci sono tabellone e ferro */
-.hero-txt h1 { margin: 0; font-size: clamp(18px, 4.6vw, 26px); letter-spacing: -.3px; text-shadow: 0 2px 8px #000; text-wrap: balance; }
-.hero-txt p { margin: 2px 0 0; font-size: 12.5px; color: #ffd9b8; text-shadow: 0 1px 4px #000; }
+.hero-txt { position: absolute; left: 54%; top: 10px; right: 14px; text-align: right; } /* a destra: a sinistra ci sono canestro e pallone */
+.hero-txt h1 { margin: 0; line-height: 1.05; font-size: clamp(18px, 4.6vw, 26px); letter-spacing: -.3px; text-shadow: 0 2px 8px #000; text-wrap: balance; }
+.hero-txt p { margin: 2px 0 0; font-size: 12.5px; line-height: 1.25; text-wrap: balance; color: #ffd9b8; text-shadow: 0 1px 4px #000; }
+@media (max-width: 340px) { .hero-txt { top: 7px; right: 10px; } .hero-txt h1 { font-size: 16px; } .hero-txt p { font-size: 11px; line-height: 1.15; } }
 .hero-tag { position: absolute; left: 10px; bottom: 10px; max-width: calc(100% - 20px); background: rgba(13,17,23,.82); color: var(--text);
   border: 1px solid rgba(255,255,255,.18); border-radius: 20px; padding: 5px 11px; font-size: 12.5px; font-weight: 600;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
