@@ -41,7 +41,7 @@ const { chromium, devices } = require('playwright');
     // proposta a una tiepida, con prezzo basso e cena: deve dare una probabilità e un esito
     const tiep = Object.entries(res).find(([, x]) => x.lvl !== 'alto');
     if (tiep) {
-      const tid = +tiep[0], val = marketValue(p), room = affordable(tid) - pendingOffers(tid, tiep[1].oid);
+      const tid = +tiep[0], val = marketValue(p), room = affordable(tid, p) - pendingOffers(tid, tiep[1].oid);
       out.spazioTiepida = fmtM(room) + ' (valore ' + fmtM(val) + ')';
       out.probBassa = Math.round(pushChance(p, tid, r1(Math.min(room, val * 0.6)), 2, true) * 100);
       out.probAlta = Math.round(pushChance(p, tid, r1(Math.min(room, val)), 2, false) * 100);
