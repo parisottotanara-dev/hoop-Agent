@@ -71,56 +71,87 @@ function avatarSVG(p, size = 64) {
 }
 
 /* Illustrazione della Home: il cliente più pagato che schiaccia nel palazzetto. */
-function heroSVG(p) {
-  const L = (p && p.look) || { skin: '#7a4a2a', hair: 'short', hairColor: '#1a1a1a', headband: true };
-  const k = kitOf(p), skin = L.skin || '#7a4a2a';
-  let crowd = '';
-  const cc = ['#3b2f6b', '#4a3a80', '#2e2557', '#5a3f8a'];
-  for (let r = 0; r < 4; r++) for (let x = (r % 2) * 9; x < 360; x += 18) {
-    const c = cc[(x + r) % 4];
-    crowd += `<circle cx="${x}" cy="${100 + r * 14}" r="6" fill="${c}"/><rect x="${x - 7}" y="${105 + r * 14}" width="14" height="10" rx="5" fill="${c}"/>`;
+/* Il giocatore che schiaccia in Home (scelta dell'utente del 21/12/2026, strada B: stile animato con proporzioni vere).
+   Ripreso da sotto il canestro, un po' di lato. Tutto viene da immagini in grigio fatte una volta con l'IA
+   (img/hero/): il corpo calvo e senza barba (corpo.webp), la divisa (divisa.webp) e un livello per ogni
+   caratteristica (capelli, barbe, tatuaggi, fascia, occhiali, maschera, catenina); il pallone stretto nelle mani
+   è dentro il corpo e palla.webp lo colora d'arancio senza le dita. Il canestro (canestro.webp) è già a colori. Il gioco mette solo i livelli
+   del suo aspetto e li colora con un filtro (feComponentTransfer, dal grigio al colore con ombre e luci):
+   pelle per corpo e tatuaggi, colore dei capelli per capelli e barba, colore della squadra per la divisa.
+   HERO_L: posizione e misure di ogni livello nell'immagine da 640 px, più il grigio medio per il filtro. */
+const HERO_L = {"corpo":[2,2,408,609,.34],"palla":[2,2,191,189,.66],"divisa":[141,419,238,192,.93],"afro":[233,123,280,277,.54],"buzz":[311,238,87,115,.44],"chain":[179,378,193,160,.55],"cornrows":[310,235,93,144,.6],"dreads":[304,224,134,194,.47],"full":[252,295,112,72,.53],"goatee":[259,298,49,59,.57],"goggles":[264,255,133,73,0],"headband":[279,238,121,107,0],"long":[287,226,150,230,.65],"longbeard":[248,295,115,82,.53],"mask":[263,248,131,94,0],"mohawk":[311,208,98,151,.81],"mustache":[258,295,57,29,.66],"short":[306,221,98,137,.65],"stubble":[261,299,99,63,.31],"sun":[266,261,128,74,0],"tatarm":[114,165,281,315,.34],"tatface":[316,284,24,20,.34],"wavy":[273,213,152,176,.35]};
+// Il canestro, già a colori: posizione e misure nella scena. Sta davanti a tutto, il giocatore è dall'altra parte del ferro
+const HERO_HOOP = [-0.2, -34.2, 163.5, 154.5];
+const heroSrc = n => (typeof HERO_IMG !== 'undefined' && HERO_IMG[n]) || `img/hero/${n}.webp`;
+let HERO_N = 0;
+function heroRamp(hex, mid) { // tabella grigio → colore: nero-colore fino a mid, poi verso il chiaro
+  const c = hx(hex), out = [[], [], []];
+  for (let i = 0; i <= 40; i++) {
+    const l = i / 40;
+    for (let j = 0; j < 3; j++) {
+      const v = c[j], dark = v * .18;
+      const y = l < mid ? dark + (v - dark) * l / mid : v + (Math.min(255, v * 1.35 + 40) - v) * ((l - mid) / (1 - mid)) * .45;
+      out[j].push((Math.max(0, Math.min(255, y)) / 255).toFixed(3));
+    }
   }
-  const armTat = L.tattoo === 'arm' ? `<path d="M206 82 l4 -4 m3 -1 l4 -4 m2 0 l3 -3" stroke="#1b2a4a" stroke-width="2"/>` : '';
+  return out.map(a => a.join(' '));
+}
+function heroFilter(id, hex, mid) {
+  const [r, g, b] = heroRamp(hex, mid);
+  return `<filter id="${id}" color-interpolation-filters="sRGB"><feComponentTransfer><feFuncR type="table" tableValues="${r}"/><feFuncG type="table" tableValues="${g}"/><feFuncB type="table" tableValues="${b}"/></feComponentTransfer></filter>`;
+}
+// Quali livelli servono per l'aspetto di un giocatore, nell'ordine in cui si disegnano, con il colore del filtro
+function heroLayers(P) {
+  const L = P.look || {}, F = faceOf(P), skin = L.skin || '#7a4a2a', hc = L.hairColor || '#1a1a1a';
+  const light = lum(skin) > .35, out = [['corpo', skin], ['palla', '#e2691d'], ['divisa', 'kit']];
+  if (L.tattoo === 'arm') out.push(['tatarm', skin]);
+  if (L.tattoo === 'face') out.push(['tatface', skin]);
+  const bd = L.beard === 'short' ? (F.alt < .45 ? 'stubble' : 'full') : L.beard === 'long' ? 'longbeard' : L.beard;
+  if (HERO_L[bd]) out.push([bd, hc]);
+  let hair = L.hair || 'short';
+  if (hair === 'braids') hair = F.alt < .5 ? 'dreads' : 'cornrows';
+  if (hair === 'short' && light && F.alt > .6) hair = 'wavy';
+  if (hair !== 'bald') out.push([HERO_L[hair] ? hair : 'short', hc]);
+  if (L.headband) out.push(['headband']);
+  if (L.glasses === 'sun' || L.glasses === 'goggles') out.push([L.glasses]);
+  if (L.mask) out.push(['mask']);
+  if (L.chain) out.push(['chain', '#d4a531']);
+  return out;
+}
+function heroSVG(p) {
+  const P = p || { id: 7, num: 0, look: { skin: '#7a4a2a', hair: 'short', hairColor: '#1a1a1a', headband: true } };
+  const k = kitOf(p), id = 'hr' + (HERO_N++);
+  const s = .28, x0 = 112, y0 = -32, f = s * 880 / 640;
+  const lay = heroLayers(P);
+  let defs = '', imgs = '';
+  lay.forEach(([n, col], i) => {
+    const [x, y, w, h, mid] = HERO_L[n], c = col === 'kit' ? k.main : col;
+    if (c) defs += heroFilter(`${id}f${i}`, c, mid);
+    imgs += `<image href="${heroSrc(n)}" x="${(x0 + x * f).toFixed(2)}" y="${(y0 + y * f).toFixed(2)}" width="${(w * f).toFixed(2)}" height="${(h * f).toFixed(2)}"${c ? ` filter="url(#${id}f${i})"` : ''}/>`;
+    if (n === 'divisa') imgs += `<text transform="translate(${x0 + 318 * s} ${y0 + 668 * s}) rotate(-8)" text-anchor="middle" font-family="BarlowC,Arial Narrow,sans-serif" font-style="italic" font-weight="800" font-size="26" fill="${k.num}" opacity=".95">${P.num ?? ''}</text>`;
+  });
+  let crowd = '';
+  for (let row = 0; row < 6; row++) for (let x = (row % 2) * 9; x < 370; x += 18) {
+    const c = ['#251c45', '#2f2457', '#1c1638', '#3a2d66'][(x * 7 + row) % 4], y = 200 - row * 15;
+    crowd += `<circle cx="${x}" cy="${y - 8}" r="6" fill="${c}"/><rect x="${x - 7}" y="${y - 3}" width="14" height="12" rx="6" fill="${c}"/>`;
+  }
+  let fl = '';
+  for (let i = 0; i < 16; i++) fl += `<circle cx="${(i * 61) % 360}" cy="${120 + ((i * 29) % 70)}" r="${1 + (i % 3)}" fill="#fff" opacity="${.3 + (i % 4) * .15}"/>`;
   return `<svg viewBox="0 -34 360 234" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="${p ? esc(p.name) : 'Giocatore'} schiaccia a canestro">
   <defs>
-    <linearGradient id="hsky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0b1530"/><stop offset="1" stop-color="#22184a"/></linearGradient>
-    <linearGradient id="hfloor" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#d99a5b"/><stop offset="1" stop-color="#b8743a"/></linearGradient>
-    <radialGradient id="hlight" cx=".5" cy="0" r=".9"><stop offset="0" stop-color="#fff6d8" stop-opacity=".5"/><stop offset="1" stop-color="#fff6d8" stop-opacity="0"/></radialGradient>
+    <linearGradient id="${id}sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#05070f"/><stop offset=".55" stop-color="${mixC(k.main, '#120c26', .78)}"/><stop offset="1" stop-color="#1a1233"/></linearGradient>
+    <radialGradient id="${id}lt" cx=".35" cy="0" r=".8"><stop offset="0" stop-color="#fff6d8" stop-opacity=".5"/><stop offset="1" stop-color="#fff6d8" stop-opacity="0"/></radialGradient>
+    <radialGradient id="${id}sp"><stop offset="0" stop-color="#fffbe8"/><stop offset=".25" stop-color="#fffbe8" stop-opacity=".8"/><stop offset="1" stop-color="#fffbe8" stop-opacity="0"/></radialGradient>
+    <filter id="${id}bl"><feGaussianBlur stdDeviation="2.2"/></filter>
+    ${defs}
   </defs>
-  <rect y="-34" width="360" height="234" fill="url(#hsky)"/>
-  <g opacity=".9">${crowd}</g>
-  <polygon points="120,-34 230,-34 300,165 60,165" fill="url(#hlight)"/>
-  <rect y="150" width="360" height="50" fill="url(#hfloor)"/>
-  <g stroke="#a8652f" stroke-width="1" opacity=".5"><line x1="0" y1="160" x2="360" y2="160"/><line x1="0" y1="172" x2="360" y2="172"/><line x1="0" y1="186" x2="360" y2="186"/></g>
-  <path d="M210 200 Q250 158 360 156" fill="none" stroke="#fff" stroke-width="2" opacity=".8"/>
-  <rect x="282" y="152" width="78" height="48" fill="${k.main}" opacity=".35"/>
-  <rect x="318" y="40" width="7" height="125" fill="#58606c"/>
-  <rect x="300" y="22" width="8" height="62" rx="2" fill="#f4f7fb" stroke="#c8d0da"/>
-  <rect x="301" y="48" width="6" height="18" fill="none" stroke="#ff7a1a" stroke-width="2"/>
-  <rect x="306" y="60" width="14" height="5" fill="#58606c"/>
-  <path d="M262 74 L268 98 M270 74 L273 98 M279 74 L279 98 M288 74 L285 98 M296 74 L291 98 M268 98 L291 98 M265 86 L294 86" stroke="#f0f0f0" stroke-width="1.4" fill="none"/>
-  <ellipse cx="279" cy="73" rx="18" ry="4" fill="none" stroke="#ff5a00" stroke-width="3.5"/>
-  <ellipse cx="175" cy="188" rx="40" ry="6" fill="#000" opacity=".25"/>
-  <g stroke-linecap="round" stroke-linejoin="round">
-    <path d="M168 146 L160 166 L150 176" stroke="${skin}" stroke-width="10" fill="none"/>
-    <path d="M184 146 L198 160 L196 176" stroke="${skin}" stroke-width="10" fill="none"/>
-    <ellipse cx="146" cy="178" rx="11" ry="6" fill="#fff"/><path d="M137 178 h18" stroke="${k.main}" stroke-width="2"/>
-    <ellipse cx="199" cy="179" rx="11" ry="6" fill="#fff"/><path d="M190 179 h18" stroke="${k.main}" stroke-width="2"/>
-    <path d="M154 126 h44 l2 24 h-48 z" fill="${k.shorts}" stroke="rgba(0,0,0,.25)"/>
-    <path d="M153 88 Q176 80 199 88 L196 130 L156 130 Z" fill="${k.main}" stroke="rgba(0,0,0,.25)"/>
-    <path d="M166 88 Q176 98 186 88" fill="${skin}"/>
-    ${L.chain ? '<path d="M166 90 Q176 106 186 90" stroke="#f2c94c" stroke-width="2.5" fill="none"/><circle cx="176" cy="104" r="3" fill="#f2c94c"/>' : ''}
-    <text x="176" y="122" text-anchor="middle" font-family="Arial Black,Arial,sans-serif" font-weight="900" font-size="19" fill="${k.num}">${p ? (p.num ?? '') : 0}</text>
-    <path d="M196 92 L222 66 L244 72" stroke="${skin}" stroke-width="10" fill="none"/>
-    ${armTat}
-    <path d="M157 94 L140 80 L132 60" stroke="${skin}" stroke-width="10" fill="none"/>
-    <g transform="translate(176 64) scale(1.05)">${headSVG(L)}</g>
-  </g>
-  <g transform="translate(256 62)">
-    <circle r="13" fill="#ff7a1a" stroke="#7a3300" stroke-width="1.5"/>
-    <path d="M-13 0 H13 M0 -13 V13 M-9 -9 Q-3 0 -9 9 M9 -9 Q3 0 9 9" stroke="#7a3300" stroke-width="1.3" fill="none"/>
-  </g>
-  <path d="M232 48 l-8 -6 M236 40 l-6 -9 M244 36 l-2 -10" stroke="#fff" stroke-width="2" opacity=".85" stroke-linecap="round"/>
+  <rect y="-34" width="360" height="234" fill="url(#${id}sky)"/>
+  <g stroke="#2b2f45" stroke-width="2" opacity=".7"><line x1="0" y1="10" x2="360" y2="-30"/><line x1="0" y1="40" x2="360" y2="0"/><line x1="60" y1="-34" x2="0" y2="60"/><line x1="200" y1="-34" x2="140" y2="60"/><line x1="330" y1="-34" x2="280" y2="60"/></g>
+  ${[[300, -20], [350, 20], [250, -28], [20, 40]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="18" fill="url(#${id}sp)"/>`).join('')}
+  <g filter="url(#${id}bl)" opacity=".85">${crowd}${fl}</g>
+  <polygon points="40,-34 260,-34 330,200 -40,200" fill="url(#${id}lt)"/>
+  ${imgs}
+  <image href="${heroSrc('canestro')}" x="${HERO_HOOP[0]}" y="${HERO_HOOP[1]}" width="${HERO_HOOP[2]}" height="${HERO_HOOP[3]}"/>
 </svg>`;
 }
 
