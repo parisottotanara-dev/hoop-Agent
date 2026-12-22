@@ -3,10 +3,10 @@
    senza internet si gioca con la copia salvata sul telefono. */
 'use strict';
 
-const CACHE = 'hoop-agent-v111';
+const CACHE = 'hoop-agent-v112';
 const APP = [
   './', './index.html', './style.css', './manifest.webmanifest',
-  './names.js', './nations.js', './events.js', './events_extra.js', './traits.js', './tuning.js', './records_data.js', './art.js', './map_data.js', './game.js',
+  './names.js', './nations.js', './events.js', './events_extra.js', './traits.js', './tuning.js', './records_data.js', './art.js', './map_data.js', './president.js', './game.js',
   './fonts/barlow-condensed-latin-800-italic.woff2', './fonts/barlow-condensed-latin-700-normal.woff2', './fonts/barlow-latin-500-normal.woff2', './fonts/barlow-latin-700-normal.woff2',
   './img/hero/afro.webp', './img/hero/buzz.webp', './img/hero/chain.webp', './img/hero/cornrows.webp', './img/hero/canestro.webp', './img/hero/corpo.webp', './img/hero/divisa.webp', './img/hero/dreads.webp', './img/hero/full.webp', './img/hero/goatee.webp', './img/hero/goggles.webp', './img/hero/headband.webp', './img/hero/long.webp', './img/hero/longbeard.webp', './img/hero/mask.webp', './img/hero/mohawk.webp', './img/hero/mustache.webp', './img/hero/palla.webp', './img/hero/short.webp', './img/hero/stubble.webp', './img/hero/sun.webp', './img/hero/tatarm.webp', './img/hero/tatface.webp', './img/hero/wavy.webp',
   './icons/icon.svg', './icons/icon-180.png', './icons/icon-192.png', './icons/icon-512.png', './icons/icon-512-maskable.png',

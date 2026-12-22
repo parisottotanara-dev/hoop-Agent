@@ -866,7 +866,7 @@ function teamStrength(tid) {
   if (!r.length) return 50;
   const w = [1.5, 1.35, 1.2, 1.05, 0.95, 0.75, 0.6, 0.5];
   let s = 0, ws = 0; r.forEach((o, i) => { s += o * w[i]; ws += w[i]; });
-  return s / ws;
+  return s / ws + presBoost(tid);
 }
 const winProb = (a, b) => 1 / (1 + Math.exp(-(a - b) / 3.2));
 
@@ -941,6 +941,7 @@ function simWeekGames() {
     add(ai, { opp: b, home: true, win, us: sa, them: sb, cup: true });
     add(b, { opp: ai, home: false, win: !win, us: sb, them: sa, cup: true });
   }
+  presGames(games);
   S.nextRound = nextRounds(); // il primo avversario della prossima settimana
   // statistiche individuali
   recInit();
@@ -994,7 +995,7 @@ function depthChart(tid, healthy = true, extra = null) {
   let r = rosterOf(tid).filter(x => !extra || x.id !== extra.id);
   if (extra) r.push(extra);
   if (healthy) r = r.filter(x => !x.injury);
-  r.sort(rotCmp);
+  r.sort(presCmp(tid) || rotCmp); // l'allenatore scelto dal presidente può preferire i giovani o i veterani
   const free = new Set(r), out = new Map(), st = {}, bk = {};
   const take = pos => {
     let c = r.find(x => free.has(x) && x.pos === pos);
@@ -1091,6 +1092,7 @@ const playerScore = p => p.ovr + avg(p, 'pts') * 0.45 + (teamOf(p) ? winPct(team
 /* ================================================================== */
 function affordable(tid) {
   const t = S.teams[tid];
+  if (presOn(tid)) return Math.max(presRoom(tid), isEuT(t) ? 0.1 : MIN_SAL); // la squadra è tua: contano i soldi del club
   if (isEuT(t)) { const room = r2((t.budget || 4) - payroll(tid)); return room >= EU_MIN ? room : 0.1; }
   const pr = payroll(tid), room = CAP - pr;
   if (room >= MIN_SAL) return room;
@@ -1282,14 +1284,14 @@ function aiFreeAgency(prob) {
     if (lgWants(p)) {
       const val = lgValue(p);
       // ogni squadra cerca secondo il suo progetto: chi punta al titolo vuole giocatori pronti, chi ricostruisce i giovani
-      const cands = LT().map(t => ({ t, room: roomOf(t), n: n[t.id], f: dirFit(p, t.id)[0] }))
+      const cands = LT().filter(t => !presOn(t.id)).map(t => ({ t, room: roomOf(t), n: n[t.id], f: dirFit(p, t.id)[0] }))
         .filter(c => c.n < 15 && c.room >= Math.min(val * 0.8, MID_LEVEL) || (c.n < 13 && c.room >= MIN_SAL))
         .filter(c => c.f > -0.5 || c.n < 13);
       if (cands.length) { for (const c of cands) c.sc = c.n - c.f * 4 + rand(-2, 2); cands.sort((a, b) => a.sc - b.sc); c = cands[0]; c.sal = Math.max(MIN_SAL, Math.min(val * rand(0.85, 1.05) * (1 + c.f * 0.1), c.room)); }
     }
     if (!c && (p.ovr < EU_CEIL || p.euLoyal)) {
       const val = euValue(p);
-      const cands = euTeams().map(t => ({ t, room: roomOf(t), n: n[t.id], f: dirFit(p, t.id)[0] }))
+      const cands = euTeams().filter(t => !presOn(t.id)).map(t => ({ t, room: roomOf(t), n: n[t.id], f: dirFit(p, t.id)[0] }))
         .filter(c => c.n < EU_ROSTER && c.room >= val * 0.8 || c.n < EU_ROSTER_MIN);
       if (cands.length) { for (const c of cands) c.sc = c.n - c.f * 3 + rand(-2, 2) - c.t.market * 3 * (p.ovr - 60) / 10; cands.sort((a, b) => a.sc - b.sc); c = cands[0]; c.sal = Math.max(EU_MIN, Math.min(val * rand(0.85, 1.05) * (1 + c.f * 0.1), c.room)); }
     }
@@ -2040,6 +2042,7 @@ function tradePlayer(p, toContender, dest = null) {
   // in Europa si cambia club nello stesso campionato
   let pool = (eu ? euTeams(S.teams[cur].lg) : LT()).filter(t => t.id !== cur);
   if (toContender) pool = (eu ? euStandings(S.teams[cur].lg) : standings()).filter(t => t.id !== cur).slice(0, eu ? 5 : 12);
+  pool = pool.filter(t => !presOn(t.id)); // la squadra di cui sei presidente si muove solo se lo decidi tu
   const to = dest != null ? S.teams[dest] : pick(pool);
   // contropartita: un giocatore di valore simile fa il viaggio opposto
   const back = rosterOf(to.id).filter(x => !isClient(x)).sort((a, b) => Math.abs(a.salary - p.salary) - Math.abs(b.salary - p.salary))[0];
@@ -2124,6 +2127,7 @@ function teamDirsCalc() {
 }
 function teamDir(tid) {
   const t = S.teams[tid];
+  if (S.pres && S.pres[tid] && S.pres[tid].dir && presOn(tid)) return S.pres[tid].dir; // lo sceglie il presidente
   if (!t.dir || t.dirS !== S.season) teamDirsCalc();
   return t.dir || 'alto';
 }
@@ -2253,7 +2257,7 @@ function tradeOddsPkg(p, xs, tid, bp = [], ap = []) {
 function aiTradeWeek() {
   if (!tradeOpen() || !chance(S.phase === 'fa' ? 0.5 : 0.22)) return;
   // compra chi punta in alto, vende chi ricostruisce o punta sui giovani
-  const byStr = LT().sort((a, b) => teamStrength(b.id) - teamStrength(a.id));
+  const byStr = LT().filter(t => !presOn(t.id)).sort((a, b) => teamStrength(b.id) - teamStrength(a.id));
   const buyers = byStr.filter(t => ['titolo', 'alto'].includes(teamDir(t.id))), sellers = byStr.filter(t => ['giovani', 'ricostruisce'].includes(teamDir(t.id)));
   const buyer = pick(buyers.length ? buyers : byStr.slice(0, 10)), seller = pick(sellers.length ? sellers : byStr.slice(-12));
   if (!buyer || !seller || buyer.id === seller.id) return;
@@ -3042,7 +3046,9 @@ function buyStake(tid) {
     checkGoal('fullowner', true);
     // conflitto d'interessi: le altre squadre si fidano meno di te (in Europa quelle del suo campionato)
     for (const o of isEuT(t) ? euTeams(t.lg) : LT()) if (o.id !== tid) changeTeamRel(o.id, -8);
-    addNews(`👑 <b>I ${esc(teamName(t))} sono tuoi al 100%.</b> Da proprietario decidi tu chi gioca lì, ma le altre squadre parlano di conflitto d'interessi.`, 'gold');
+    addNews(`👑 <b>I ${esc(teamName(t))} sono tuoi al 100%.</b> Sei il <b>presidente</b>: l'ufficio ti aspetta nello Staff. Le altre squadre parlano di conflitto d'interessi.`, 'gold');
+    pres(tid);
+    return { msg: `I ${t.name} sono tuoi. L'ufficio del presidente ti aspetta.`, type: 'goal', pres: true };
   }
   return { msg: `Ora possiedi il ${S.stakes[tid]}% dei ${t.name}.`, type: 'good' };
 }
@@ -3068,7 +3074,7 @@ function teamValues() {
 }
 function payDividends() {
   let tot = 0;
-  for (const [tid, pct] of Object.entries(S.stakes || {})) { const t = S.teams[tid]; tot += pct / 5 * stakeDiv(t); S.teamRel[tid] = Math.max(teamRel(+tid), Math.min(100, 60 + pct / 2)); }
+  for (const [tid, pct] of Object.entries(S.stakes || {})) { const t = S.teams[tid]; tot += pct / 5 * stakeDiv(t) * presDivShare(+tid); if (S.pres && S.pres[tid]) S.pres[tid].wk = 0; S.teamRel[tid] = Math.max(teamRel(+tid), Math.min(100, 60 + pct / 2)); }
   if (tot) { earn(tot); addNews(`🏟️ Dividendi dalle tue quote societarie: ${fmt$(tot)}.`, 'good'); }
 }
 function donate() {
@@ -3299,6 +3305,7 @@ function advance() {
 
   chalUpdate('income', Math.round(S.seasonIncome / 1000), 'set');
   if (S.phase === 'fa' || S.phase === 'reg') informerWeek();
+  presWeek();
   prospectWeek();
   rivalDeadlines();
   sponsorWeek();
@@ -3387,7 +3394,7 @@ function extensionOffers() {
   }
 }
 function randomLeagueNews() {
-  const p = pick(Object.values(S.players).filter(x => x.team != null && !isClient(x) && x.ovr >= 75 && !isEuT(teamOf(x))));
+  const p = pick(Object.values(S.players).filter(x => x.team != null && !isClient(x) && x.ovr >= 75 && !isEuT(teamOf(x)) && !presOn(x.team)));
   if (!p) return;
   const to = tradePlayer(p, false);
   addNews(`🔁 Mercato: ${esc(p.name)} (${p.ovr}) passa ai ${esc(teamName(to))}.`);
@@ -3892,6 +3899,7 @@ function developPlayer(p) {
   if (amb && p.age <= 30 && chance(0.5)) d += 1;
   if (sat) d = d > 0 ? d * 0.6 : d * 1.3;
   if (hasTrait(p, 'festaiolo') && chance(0.3)) d -= 1;
+  d += presGrow(p); // l'allenatore scelto dal presidente
   // il camp estivo, il centro di allenamento e lo staff personale frenano il declino (ma nessuno ferma il tempo)
   if (d < 0) d *= Math.max(0.35, careFactor(p) * (p.campBoost ? (p.campBoost === true ? 0.5 : p.campBoost) : 1));
   p.campBoost = false;
@@ -4022,7 +4030,9 @@ function offseason() {
         // i club europei tengono volentieri i loro giocatori (i tuoi clienti no: decidi tu)
         const t = S.teams[p.team];
         // chi è da lega americana prova il salto quando scade il contratto
-        if (isEuT(t) && !isClient(p) && p.age < 33 && chance(p.euLoyal ? 0.95 : p.ovr >= 70 ? 0.2 : 0.6)) { p.years = randi(1, 3); p.salary = clamp(rs(euValue(p) * rand(0.9, 1.1), t.id), EU_MIN, EU_MAX); }
+        const own = presOn(t.id);
+        if (own && !isClient(p) && !isEuT(t) && presKeeps(p) && p.age < 34 && chance(0.6)) { p.years = randi(1, 3); p.salary = clamp(rs(lgValue(p) * rand(0.95, 1.1), t.id), MIN_SAL, MAX_SAL); }
+        else if (isEuT(t) && !isClient(p) && p.age < 33 && (!own || presKeeps(p)) && chance(p.euLoyal ? 0.95 : p.ovr >= 70 ? 0.2 : 0.6)) { p.years = randi(1, 3); p.salary = clamp(rs(euValue(p) * rand(0.9, 1.1), t.id), EU_MIN, EU_MAX); }
         else toFA(p);
       }
     }
@@ -4058,6 +4068,7 @@ function offseason() {
   for (const t of euTeams()) t.budget = r2(Math.max(payroll(t.id) * 1.02, 2.6 + t.market * 2.4 + rand(-0.3, 0.3)));
   euFlagsSeason();
   teamValues();
+  presSeasonEnd();
   for (const t of S.teams) { t.w = 0; t.l = 0; t.last = []; if (S.teamRel[t.id] != null) S.teamRel[t.id] = Math.round(S.teamRel[t.id] + (50 - S.teamRel[t.id]) * 0.2); }
   for (const b of Object.keys(S.brandRel)) S.brandRel[b] = Math.round(S.brandRel[b] + (50 - S.brandRel[b]) * 0.2);
   closeChallenges();
@@ -4095,8 +4106,8 @@ const GOALS = [
   ['rich', 'Patrimonio di $10M'],
   ['legend', 'Reputazione 100: agente leggendario'],
   ['owner', 'Diventa socio di una squadra'],
-  ['majority', 'Compra il 51% di una squadra: sei il presidente'],
-  ['fullowner', 'Compra un\'intera squadra'],
+  ['majority', 'Compra il 51% di una squadra: comandi tu'],
+  ['fullowner', 'Compra un\'intera squadra: sei il presidente'],
   ['homegrown', 'Crea un campione: un ragazzo della tua accademia arriva a 90'],
   // traguardi da leggenda: si vedono dopo la novità "traguardi"
   ['hof', 'Un tuo cliente entra nella Hall of Fame dell\'agenzia'],
@@ -4366,7 +4377,7 @@ const UI = {
     app.innerHTML = deEmo(`
       <header class="top">
         <div class="top-row">
-          <div class="brand">${ic('ball', 'logo')} <span>${esc(S.agency)}</span>${S.legend ? ` <span class="legend" title="Agente leggendario">${ic('trophy')}</span>` : ''}${S.president ? ` <span class="legend" title="Presidente">${ic('crown')}</span>` : ''}${S.talentScout ? ` <span class="legend" title="Scopritore di talenti">${ic('star')}</span>` : ''}${S.dynasty ? ` <span class="legend" title="Re delle dinastie">${ic('ring')}</span>` : ''}${S.hofBadge ? ` <span class="legend" title="Casa dei campioni">${ic('medal')}</span>` : ''}</div>
+          <div class="brand">${ic('ball', 'logo')} <span>${esc(S.agency)}</span>${S.legend ? ` <span class="legend" title="Agente leggendario">${ic('trophy')}</span>` : ''}${presTeams().length ? ` <span class="legend" title="Presidente">${ic('crown')}</span>` : ''}${S.talentScout ? ` <span class="legend" title="Scopritore di talenti">${ic('star')}</span>` : ''}${S.dynasty ? ` <span class="legend" title="Re delle dinastie">${ic('ring')}</span>` : ''}${S.hofBadge ? ` <span class="legend" title="Casa dei campioni">${ic('medal')}</span>` : ''}</div>
           <div class="spacer"></div>
           <div class="cash-pill ${S.cash < 0 ? 'bad' : ''}" id="t-cash2">${fmt$(S.cash)}</div>
           <button class="btn help" id="t-feedback" onclick="openFeedback()" aria-label="Dai un parere">${ic('chat')}</button>
@@ -4374,7 +4385,7 @@ const UI = {
           <button class="btn primary big ${inbox ? 'blocked' : ''}" id="t-adv" onclick="advance()" ${S.over ? 'disabled' : ''}>${inbox ? `Decidi ${inbox === 1 ? 'l\'imprevisto' : 'gli ' + inbox + ' imprevisti'}` : advLabel}</button>
         </div>
         <nav class="tabs">
-          ${[['home', 'Home', inbox, 'home'], ['clients', 'Clienti', nOffers, 'users'], ['market', 'Mercato', Object.values(S.players).filter(p => p.school && (p.bond || 0) >= 30 && p.rivalDeadline != null && !p.agency && !isClient(p)).length, 'search'], ['league', 'Lega', 0, 'trophy'], ['staff', 'Staff', 0, 'building']]
+          ${[['home', 'Home', inbox, 'home'], ['clients', 'Clienti', nOffers, 'users'], ['market', 'Mercato', Object.values(S.players).filter(p => p.school && (p.bond || 0) >= 30 && p.rivalDeadline != null && !p.agency && !isClient(p)).length, 'search'], ['league', 'Lega', 0, 'trophy'], ['staff', 'Staff', this.presPip(), 'building']]
             .map(([k, l, b, i]) => `<button id="tab-${k}" class="${this.tab === k ? 'on' : ''}" onclick="UI.go('${k}')">${ic(i)}<span>${l}</span>${b ? `<span class="badge">${b}</span>` : ''}</button>`).join('')}
         </nav>
         ${this.chasePill()}
@@ -4779,6 +4790,7 @@ const UI = {
     else if (unhappy) m = ['alert', `${esc(unhappy.name)} vuole essere ceduto`, tradeWhyNot(unhappy) ? 'Per ora non si può scambiare: rendilo più contento' : 'Proponi uno scambio o rendilo più contento', `UI.player(${unhappy.id})`];
     else if (star) m = ['star', star.school ? `Incontra ${esc(star.name)}` : `${esc(star.name)} vuole lavorare con te`, star.school ? 'Il ragazzo scoperto dal tuo scout ti aspetta' : 'Una stella europea ti ha cercato: incontralo', `UI.player(${star.id})`];
     else if (chased) m = ['target', `Un rivale vuole ${esc(chased.name)}`, 'Coltiva il legame prima che firmi con loro', `UI.player(${chased.id})`];
+    else if (this.presPip()) m = ['crown', 'Il tuo direttore sportivo ti cerca', this.presPip() > 1 ? `Ha ${this.presPip()} proposte per la squadra` : 'Ha una proposta per la squadra', "UI.presGo('mkt'," + presTeams().find(id => pres(id).props.length) + ')'];
     else if (!cl.length || cl.length < capacity() && S.turn < 4) m = ['users', 'Trova un nuovo cliente', 'Nel Mercato gli svincolati firmano subito', "UI.go('market');UI.open('market','fa')"];
     else if (bigSp) m = ['star', `Sfida: trova uno sponsor a ${esc(bigSp.name)}`, `Premio speciale: ${fmt$(CHAL_BIG.cash * 1000)} e +${CHAL_BIG.rep} reputazione`, `UI.player(${bigSp.id})`];
     else if (cl.length < capacity() && toScout && scoutsLeft() > 0 && S.phase !== 'draft') m = ['eye', `Osserva ${esc(toScout.name)}`, 'Scopri quanto vale davvero un prospetto', `UI.player(${toScout.id})`];
@@ -5636,7 +5648,7 @@ const UI = {
         <p class="small muted">${eu ? `${euRank(tid)}ª nel ${lgName(t.lg).toLowerCase()} · ${t.w}-${t.l} · ultime 10: ${last10(t)}${cupR ? ` · ${EU_CUP} ${cupR[0]}-${cupR[1]}` : ''}`
           : `${confRank(tid)}ª a ${CONF_NAME[confOf(t)]} · ${t.w}-${t.l} · ultime 10: ${last10(t)} · ${pw}ª nel power ranking`}</p></div></div>
       <div class="tm-facts"><span>Forza <b>${teamStrength(tid).toFixed(1)}</b></span><span>Monte ingaggi <b>${fmtM(pr)}</b></span>
-        ${eu ? `<span>Budget libero <b class="${t.budget - pr >= EU_MIN ? 'good' : 'muted'}">${t.budget - pr >= EU_MIN ? fmtM(r2(t.budget - pr)) : 'nessuno'}</b></span>`
+        ${eu ? `<span>Budget libero <b class="${(presOn(tid) ? presRoom(tid) : t.budget - pr) >= EU_MIN ? 'good' : 'muted'}">${(presOn(tid) ? presRoom(tid) : t.budget - pr) >= EU_MIN ? fmtM(r2(presOn(tid) ? presRoom(tid) : t.budget - pr)) : 'nessuno'}</b></span>`
           : `<span>Spazio cap <b class="${CAP - pr > 0 ? 'good' : 'muted'}">${CAP - pr > 0 ? fmtM(CAP - pr) : 'nessuno'}</b></span>`}<span>Rapporto <b>${relLabel(teamRel(tid))}</b></span>${stake ? `<span>Tua quota <b class="gold">${stake}%</b></span>` : ''}</div>
       <p class="small"><b>${dirLabel(tid)}</b>: ${DIRS[teamDir(tid)][1]}. Direttore sportivo ${GM_STYLES[gmStyle(tid)]}.</p>
       <p class="small">Cercano: ${needChips(tid)}</p>
@@ -5828,9 +5840,11 @@ const UI = {
   v_staff() {
     const net = weeklyIncomeEstimate() - weeklyCost() - loanRate();
     const sec = this.sub.staff;
+    if (sec === 'pres') return this.v_pres();
     if (!sec) {
       const lv = Object.keys(STAFF).reduce((a, k) => a + (S.staff[k] || 0), 0), nst = Object.keys(S.stakes || {}).length;
       return `<h2 class="pg">Staff</h2><p class="pg-sub">Fai crescere l'agenzia: persone, sede, soldi.</p>${this.caselle([
+        ...(presTeams().length ? [{ wide: true, id: 't-st-pres', ic: 'crown', t: 'Ufficio del presidente', s: esc(presTeams().map(id => S.teams[id].name).join(', ')), c: '#b3261e', pip: this.presPip(), on: 'UI.presGo()' }] : []),
         { ic: 'building', t: 'Staff e strutture', s: `Costi ${fmt$(weeklyCost())} a settimana`, c: '#4b2c83', n: lv, on: "UI.open('staff','str')", id: 't-st-str' },
         { ic: 'coin', t: 'Banca', s: S.loan ? `Rata ${fmt$(S.loan.perWeek)} a settimana` : 'Nessun prestito', c: '#ff5a36', on: "UI.open('staff','bank')" },
         ...(unl('investimenti') || nst ? [{ wide: true, ic: 'chart', t: 'Investimenti', s: nst ? `Quote in ${nst} squadr${nst > 1 ? 'e' : 'a'}` : 'Quote delle squadre e fondazione', c: '#19a39b', on: "UI.open('staff','inv')" }] : [])])}`;
@@ -5855,7 +5869,7 @@ const UI = {
         : `<p class="muted small">La banca ti può prestare fino a <b>${fmt$(loanOffer().max)}</b>, da restituire a rate in qualche stagione. Più sei famoso, meno interessi paghi.</p>
         <button class="btn sm" onclick="UI.loanModal()">Chiedi un prestito</button>`}</div>
 ` : `      <h2>Investimenti</h2>
-      ${qh(`Compra una squadra un 5% alla volta. Un club europeo costa molto meno di una squadra della lega americana${lgOpen() ? '' : ', dove per ora non ti conoscono'}. A fine stagione ogni quota paga i dividendi, di più se la squadra ha vinto, e la squadra tratta meglio te e i tuoi clienti. La quota vale di più quando la squadra vince e di meno quando perde; se la rivendi lasci un decimo in spese. Con il 51% sei presidente, con il 100% la squadra è tua, ma le altre parlano di conflitto d'interessi.`)}
+      ${qh(`Compra una squadra un 5% alla volta. Un club europeo costa molto meno di una squadra della lega americana${lgOpen() ? '' : ', dove per ora non ti conoscono'}. A fine stagione ogni quota paga i dividendi, di più se la squadra ha vinto, e la squadra tratta meglio te e i tuoi clienti. La quota vale di più quando la squadra vince e di meno quando perde; se la rivendi lasci un decimo in spese. Con il 100% la squadra è tua e diventi presidente: hai il tuo ufficio, e i guadagni restano nella cassa del club. Le altre squadre però parlano di conflitto d'interessi.`)}
       ${UI.stakeHead()}
       ${Object.keys(S.stakes || {}).length ? `<h3 class="stk-h">Le tue squadre</h3><div class="stk-own">${Object.keys(S.stakes).map(tid => UI.stakeCard(S.teams[tid], true)).join('')}</div>` : ''}
       <h3 class="stk-h">Compra una quota</h3>
@@ -5874,25 +5888,25 @@ const UI = {
   // in cima: quanto valgono le quote e quanto rendono, accanto alla cassa
   stakeHead() {
     const own = Object.entries(S.stakes || {}).map(([tid, pct]) => [S.teams[tid], pct]);
-    const val = own.reduce((s, [t, pct]) => s + pct / 5 * stakePrice(t), 0), div = own.reduce((s, [t, pct]) => s + pct / 5 * stakeDiv(t), 0);
-    return `<div class="stk-head">${[['In cassa', fmt$(S.cash)], ['Le tue quote', own.length ? fmt$(val) : 'nessuna'], ['Dividendi', own.length ? '~' + fmt$(div) : '—']].map(([k, v]) => `<div><small>${k}</small><b>${v}</b></div>`).join('')}</div>`;
+    const val = own.reduce((s, [t, pct]) => s + pct / 5 * stakePrice(t), 0), div = own.reduce((s, [t, pct]) => s + (pct < 100 ? pct / 5 * stakeDiv(t) : 0), 0);
+    return `<div class="stk-head">${[['In cassa', fmt$(S.cash)], ['Le tue quote', own.length ? fmt$(val) : 'nessuna'], ['Dividendi', div ? '~' + fmt$(div) : own.length ? 'nel club' : '—']].map(([k, v]) => `<div><small>${k}</small><b>${v}</b></div>`).join('')}</div>`;
   },
   // la figurina di una squadra: stemma, nome, quote a tacche (20 da 5%), prezzo, rendita e pulsanti
   stakeCard(t, own) {
     const pct = stakeOf(t.id), price = stakePrice(t), v = t.val || 1, sell = Math.round(price * (1 - STAKE_FEE) / 1000) * 1000;
     const c1 = t.color || '#4b2c83', c2 = (t.color2 || '#fbecc6').toLowerCase() === '#ffffff' ? '#f5f1e6' : t.color2 || '#fbecc6';
     const trend = v >= 1.08 ? '<i class="up">↑ vince, vale di più</i>' : v <= 0.92 ? '<i class="down">↓ perde, vale di meno</i>' : '';
-    const title = pct >= 100 ? 'È tua' : pct >= 51 ? 'Presidente' : '';
+    const title = pct >= 100 ? 'Presidente' : pct >= 51 ? 'Comandi tu' : '';
     const can = stakeOpen(t) && pct < 100, poor = S.cash < price;
     const top = own ? `<div class="stk-top">${UI.stakeCrest(t, 46)}<div class="stk-id"><b class="stk-nm" onclick="UI.teamModal(${t.id})">${esc(teamName(t))}</b><span>${teamPosTxt(t)}</span></div><span class="stk-pct">${pct}%</span></div>`
       : `<div class="stk-ph" onclick="UI.teamModal(${t.id})">${UI.stakeCrest(t, 40)}${pct ? `<span class="stk-pct">${pct}%</span>` : ''}</div><b class="stk-band" onclick="UI.teamModal(${t.id})">${esc(teamName(t))}</b><span class="stk-pos">${teamPosTxt(t)}</span>`;
     return `<div class="stk${own ? ' mine' : ''}" style="--t1:${c1};--t2:${c2}"><div class="stk-in">
       ${top}
       ${own ? `<div class="stk-bar" title="${pct}% su 100">${Array.from({ length: 20 }, (_, i) => `<i class="${i < pct / 5 ? 'on' : ''}${i === 10 ? ' half' : ''}"></i>`).join('')}</div>
-      <p class="stk-lbl">${title ? `<b>${title}</b> · ` : ''}${pct < 51 ? `al 51% diventi presidente` : pct < 100 ? `al 100% è tua` : 'la squadra è tutta tua'}</p>` : ''}
-      <div class="stk-num"><span><small>${own ? 'Valgono' : 'Il 5% costa'}</small><b>${fmt$(own ? pct / 5 * price : price)}</b></span><span><small>${own ? "Rende l'anno" : 'Ogni anno'}</small><b>~${fmt$(own ? pct / 5 * stakeDiv(t) : stakeDiv(t))}</b></span></div>
+      <p class="stk-lbl">${title ? `<b>${title}</b> · ` : ''}${pct < 100 ? 'al 100% diventi presidente' : 'la squadra è tutta tua'}</p>` : ''}
+      <div class="stk-num"><span><small>${own ? 'Valgono' : 'Il 5% costa'}</small><b>${fmt$(own ? pct / 5 * price : price)}</b></span>${pct >= 100 ? `<span><small>Cassa del club</small><b>${fmt$(pres(t.id).cash)}</b></span>` : `<span><small>${own ? "Rende l'anno" : 'Ogni anno'}</small><b>~${fmt$(own ? pct / 5 * stakeDiv(t) : stakeDiv(t))}</b></span>`}</div>
       ${trend ? `<p class="stk-tr">${trend}</p>` : ''}
-      <div class="stk-act">${can ? `<button class="btn primary sm" onclick="UI.doStake(${t.id})" ${poor ? 'disabled' : ''}>${own ? `Compra un altro 5% (${fmt$(price)})` : 'Compra il 5%'}</button>` : ''}
+      <div class="stk-act">${pct >= 100 ? `<button class="btn primary sm" onclick="UI.presGo(null,${t.id})">Vai in ufficio</button>` : ''}${can ? `<button class="btn primary sm" onclick="UI.doStake(${t.id})" ${poor ? 'disabled' : ''}>${own ? `Compra un altro 5% (${fmt$(price)})` : 'Compra il 5%'}</button>` : ''}
         ${own ? `<button class="btn sm" onclick="UI.doSellStake(${t.id})">Vendi il 5% (${fmt$(sell)})</button>` : ''}</div>
       ${can && poor && !own ? `<p class="stk-poor">Ti mancano ${fmt$(price - S.cash)}</p>` : ''}
     </div></div>`;
@@ -5906,7 +5920,7 @@ const UI = {
       ${lgOpen() ? '' : `<p class="small muted">${ic('lock', 'in')} Le squadre della lega americana arrivano quando ti conoscono anche là.</p>`}
       <div class="stk-shop">${ts.length ? ts.map(t => UI.stakeCard(t, false)).join('') : '<div class="card muted">Possiedi già tutte queste squadre.</div>'}</div>`;
   },
-  doStake(tid) { const r = buyStake(tid); save(); this.render(); toast(r.msg, r.type, r.type === 'good' ? 'Investimento!' : undefined); },
+  doStake(tid) { const r = buyStake(tid); save(); if (r.pres) { this.presGo(null, tid); return toast(r.msg, 'goal', 'Presidente!'); } this.render(); toast(r.msg, r.type, r.type === 'good' ? 'Investimento!' : undefined); },
   doSellStake(tid) { const r = sellStake(tid); save(); this.render(); toast(r.msg, r.type); },
   doDonate() { const r = donate(); save(); this.render(); toast(r.msg, r.type); },
   upgrade(k) {
@@ -6694,6 +6708,8 @@ const Mission = {
 
 load();
 if (S && !S.staffV) { for (const k of Object.keys(S.staff || {})) S.staff[k] = Math.min(STAFF_MAX, (S.staff[k] || 0) * 2); S.staffV = 2; }
+Object.assign(UI, PresUI); // l'ufficio del presidente (president.js)
+if (S) for (const tid of presTeams()) pres(tid); // chi aveva già una squadra intera trova l'ufficio pronto
 if (S) { for (const p of Object.values(S.players)) { if (p.appeal == null) p.appeal = newAppeal(); if (!p.nat) p.nat = inferNat(p); } S.teamRel = S.teamRel || {}; S.brandRel = S.brandRel || {}; recInit(); S.staff.hq = S.staff.hq || 0; S.staff.academy = S.staff.academy || 0; if (!S.chal || S.chal.season !== S.season) newChallenges(); for (const p of Object.values(S.players)) capPot(p); S.goalRewards = S.goalRewards || {}; for (const k of Object.keys(S.goals || {})) if (!S.goalRewards[k]) { const t = giveReward(k); if (t) addNews(`🎁 Ricompensa per un obiettivo già raggiunto (${esc(GOALS.find(x => x[0] === k)[1])}): ${esc(t)}.`, 'gold'); } for (const p of Object.values(S.players)) if (!p.traits) p.traits = genTraits(); S.talks = S.talks || {}; S.staff.informer = S.staff.informer || 0; S.intel = S.intel || []; pruneIntel(); S.recentEv = S.recentEv || []; S.teamRel = S.teamRel || {}; S.brandRel = S.brandRel || {}; S.inbox = (S.inbox || []).filter(e => e.ev && e.data && e.data.mult); }
 // salvataggi di prima dell'Europa: arrivano i campionati europei, la lega americana resta aperta
 if (S && !S.teams.some(t => t.lg)) { addEuTeams(); euFreeAgents(40); S.nextRound = null; for (const p of Object.values(S.players)) if (p.team == null && !p.school && !p.fz) p.fz = 'L'; save(); }
