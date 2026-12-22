@@ -2940,7 +2940,7 @@ function euSeasonEnd() {
     mine = true;
     if (p.team === champ) {
       p.career.cups = (p.career.cups || 0) + 1; p.morale = clamp(p.morale + 12, 0, 100); p.hype = clamp(p.hype + 10, 0, 100);
-      changeRep(2.5); addNews(`🇪🇺 Il tuo cliente <b>${esc(p.name)}</b> vince la ${EU_CUP}!`, 'gold');
+      changeRep(2.5); const me = awardBonus(p, 'cup', 'eu'); addNews(`🇪🇺 Il tuo cliente <b>${esc(p.name)}</b> vince la ${EU_CUP}! A te arrivano ${fmt$(me)} di premio.`, 'gold');
     } else changeRep(0.5);
   }
   if (mvp && isClient(mvp)) { mvp.hype = clamp(mvp.hype + 10, 0, 100); changeRep(1); }
@@ -3240,7 +3240,7 @@ function advance() {
   S.turn++;
   UI.advancing = true; UI.goalQueue = [];
   expireOffers();
-  let played = false, draftNight = false, cupNight = false;
+  let played = false, draftNight = false, cupNight = false, awardsNight = false;
   spend(weeklyCost());
   payLoanWeek();
   S.rep = r1(S.rep * (0.9975 + sl('hq') * 0.0004)); // la fama va mantenuta (una bella sede aiuta)
@@ -3287,7 +3287,7 @@ function advance() {
     else S.week++;
   } else if (S.phase === 'po') {
     if (!S.po || S.po.season !== seasonLabel() || S.po.champ == null) poSimAll();
-    poFinish();
+    poFinish(); awardsNight = true;
     S.phase = 'draft'; S.week = 1;
   } else if (S.phase === 'draft') {
     bondedJoin();
@@ -3337,7 +3337,8 @@ function advance() {
   };
   const next = cupNight ? () => S.watchCup === false ? UI.showCup(after) : UI.openCup(after) : after;
   // la serata del Draft si vede con la lega americana aperta, o quando c'è in gioco un tuo cliente (richiesta dell'utente del 21/12/2026)
-  if (draftNight && S.lastDraft && (lgOpen() || S.lastDraft.picks.some(x => x.mine) || (S.lastDraft.undrafted || []).length)) UI.showDraft(after);
+  if (awardsNight && !UI.autoPo) UI.showAwards(after);
+  else if (draftNight && S.lastDraft && (lgOpen() || S.lastDraft.picks.some(x => x.mine) || (S.lastDraft.undrafted || []).length)) UI.showDraft(after);
   else if (played && S.showGames !== false) UI.showWeek(next); else if (weekLoader()) { UI.wkNext = () => { UI.wkNext = null; clearTimeout(UI.wkT); UI.render(); next(); }; UI.wkT = setTimeout(UI.wkNext, 700); } else next();
 }
 
@@ -3632,6 +3633,85 @@ function poDay(skip = null) {
 function poSimRound() { const r = S.po.round; while (S.po.champ == null && S.po.round === r) poDay(); }
 function poSimAll() { if (!S.po || S.po.season !== seasonLabel()) poInit(); while (S.po.champ == null) poDay(); }
 
+/* ---------- Premi di fine anno ----------
+   Nella lega e in Europa: MVP, miglior difensore, primo e secondo quintetto dell'anno, primo e secondo quintetto difensivo
+   (un giocatore per ruolo). Chi vince prende dal club un premio in percentuale sullo stipendio; all'agente ne va un decimo.
+   Lo stesso premio in soldi c'è per il titolo della lega e per la Coppa d'Europa. */
+const AWARDS = {
+  mvp: { t: 'MVP', w: 'è l\'MVP della stagione', pct: 0.10, rep: 5, hype: 30, rel: 10 },
+  def: { t: 'Miglior difensore', w: 'è il miglior difensore dell\'anno', pct: 0.06, rep: 3, hype: 15, rel: 8 },
+  q1: { t: '1º quintetto', w: 'è nel primo quintetto dell\'anno', pct: 0.05, rep: 1.5, hype: 10, rel: 6 },
+  q2: { t: '2º quintetto', w: 'è nel secondo quintetto dell\'anno', pct: 0.03, rep: 0.8, hype: 6, rel: 4 },
+  d1: { t: '1º difensivo', w: 'è nel primo quintetto difensivo', pct: 0.03, rep: 1, hype: 6, rel: 4 },
+  d2: { t: '2º difensivo', w: 'è nel secondo quintetto difensivo', pct: 0.02, rep: 0.5, hype: 4, rel: 3 },
+  // reputazione, popolarità e rapporto di questi due si danno già dove si assegna il trofeo
+  title: { t: 'Campione della lega', w: 'è campione della lega', pct: 0.06 },
+  cup: { t: EU_CUP, w: `vince la ${EU_CUP}`, pct: 0.06 },
+};
+const AWARD_CUT = 0.10; // la parte dell'agente sui premi dei clienti
+const AW_TEAMS = ['q1', 'q2', 'd1', 'd2'];
+const awRec = () => {
+  S.awards = S.awards || [];
+  let r = S.awards.find(x => x.season === seasonLabel());
+  if (!r) { r = { season: seasonLabel(), mine: [] }; S.awards = [...S.awards, r].slice(-10); }
+  return r;
+};
+// quanto è portato per la difesa: talento suo (fisso), carattere e centimetri rispetto al ruolo
+function defGift(p) {
+  if (!p.h) genBody(p);
+  const [lo, hi] = BODY[p.pos] || BODY.SF, has = k => (p.traits || []).includes(k);
+  return hashRnd(p.id * 104729 + 31)() * 14 - 7 + clamp((p.h - (lo + hi) / 2) * 0.3, -3, 3)
+    + (has('aggressivo') ? 2 : 0) + (has('professionista') ? 2 : 0) + (has('leader') ? 1 : 0) - (has('appagato') ? 2 : 0) - (has('festaiolo') ? 1 : 0);
+}
+const defWord = p => { const g = defGift(p); return g >= 6 ? 'un muro' : g >= 2 ? 'attento' : g >= -3 ? 'fa il suo' : 'distratto'; };
+const defScore = p => p.ovr + defGift(p) + avg(p, 'min') * 0.15 + (teamOf(p) ? winPct(teamOf(p)) * 10 : 0);
+// il premio in soldi: a lui dal club, a te la tua parte
+function awardBonus(p, k, z) {
+  const him = Math.round(p.salary * 1e6 * AWARDS[k].pct / 100) * 100, me = Math.round(him * AWARD_CUT / 100) * 100;
+  earn(me);
+  awRec().mine.push({ pid: p.id, n: p.name, k, z, him, me });
+  return me;
+}
+function giveAwards(z) {
+  const eu = z === 'eu', R = awRec();
+  const pool = Object.values(S.players).filter(p => p.team != null && !p.retired && isEuT(teamOf(p)) === eu && p.gp > (eu ? 11 : 20));
+  if (!pool.length) return;
+  const row = (p, d) => ({ id: p.id, n: p.name, pos: p.pos, tid: p.team, s: d ? `${r1(avg(p, 'reb'))} rb · ${r1(avg(p, 'min'))} min` : `${r1(avg(p, 'pts'))} pt · ${r1(avg(p, 'reb'))} rb · ${r1(avg(p, 'ast'))} as` });
+  const out = R[z] = {};
+  const win = (p, k) => {
+    const A = AWARDS[k], c = p.career;
+    if (k === 'mvp' && !eu) c.mvp++; else { c.aw = c.aw || {}; const key = (eu ? 'e' : '') + k; c.aw[key] = (c.aw[key] || 0) + 1; }
+    p.hype = clamp(p.hype + A.hype * (eu ? 0.5 : 1), 0, 100);
+    if (!isClient(p)) return;
+    p.morale = clamp(p.morale + A.rel, 0, 100);
+    changeRep(A.rep * (eu ? 0.4 : 1));
+    const me = awardBonus(p, k, z);
+    addNews(`🏅 <b>${esc(p.name)}</b> ${A.w}${eu ? ' in Europa' : ''}! A te arrivano ${fmt$(me)} di premio.`, 'gold');
+  };
+  for (const [score, best, first, second, d] of [[playerScore, 'mvp', 'q1', 'q2', false], [defScore, 'def', 'd1', 'd2', true]]) {
+    const sc = new Map(pool.map(p => [p.id, score(p)])), by = [...pool].sort((a, b) => sc.get(b.id) - sc.get(a.id));
+    out[best] = row(by[0], d); win(by[0], best);
+    [first, second].forEach((k, i) => {
+      const five = POS.map(pos => by.filter(p => p.pos === pos)[i]).filter(Boolean);
+      out[k] = five.map(p => row(p, d)); five.forEach(p => win(p, k));
+    });
+  }
+  if (eu || lgOpen()) addNews(`🥇 Premi ${eu ? 'd\'Europa' : 'della lega'}: MVP <b>${esc(out.mvp.n)}</b> (${esc(teamName(S.teams[out.mvp.tid]))}, ${out.mvp.s}), miglior difensore <b>${esc(out.def.n)}</b> (${esc(teamName(S.teams[out.def.tid]))}).`, 'gold');
+  if (!eu && isClient(P(out.mvp.id))) { checkGoal('mvp', true); ag().mvps++; checkGoal('mvp3', ag().mvps >= 3); }
+}
+// i premi nel palmarès della scheda
+function awTxt(c) {
+  const a = c.aw || {}, o = [], n = (k, one, many) => { if (a[k]) o.push(`${a[k]} ${a[k] > 1 ? many : one}`); };
+  for (const [e, w] of [['', ''], ['e', ' in Europa']]) {
+    if (e) n('emvp', 'MVP in Europa', 'MVP in Europa');
+    n(e + 'def', 'volta miglior difensore' + w, 'volte miglior difensore' + w);
+    const q = (a[e + 'q1'] || 0) + (a[e + 'q2'] || 0), d = (a[e + 'd1'] || 0) + (a[e + 'd2'] || 0);
+    if (q) o.push(`${q} ${q > 1 ? 'volte' : 'volta'} nei quintetti dell'anno${w}`);
+    if (d) o.push(`${d} ${d > 1 ? 'volte' : 'volta'} nei quintetti difensivi${w}`);
+  }
+  return o.map(x => ' · ' + x).join('');
+}
+
 // fine dei playoff: titolo, premi, reputazione
 function poFinish() {
   const po = S.po, champ = po.champ;
@@ -3646,17 +3726,12 @@ function poFinish() {
   for (const p of clients()) {
     if (p.team === champ) {
       p.career.titles++; p.hype = clamp(p.hype + 12, 0, 100); p.morale = clamp(p.morale + 15, 0, 100);
-      changeRep(4); addNews(`💍 Il tuo cliente <b>${esc(p.name)}</b> è campione!`, 'gold'); checkGoal('ring', true);
+      changeRep(4); const me = awardBonus(p, 'title', 'lg'); addNews(`💍 Il tuo cliente <b>${esc(p.name)}</b> è campione! A te arrivano ${fmt$(me)} di premio.`, 'gold'); checkGoal('ring', true);
     } else if (playoffTeams.has(p.team)) changeRep(0.3);
   }
   // premi
   const pool = Object.values(S.players).filter(p => p.team != null && !p.retired && p.gp > 20 && !isEuT(teamOf(p)));
-  const mvp = pool.sort((a, b) => playerScore(b) - playerScore(a))[0];
-  if (mvp) {
-    mvp.career.mvp++; mvp.hype = clamp(mvp.hype + 30, 0, 100);
-    addNews(`🥇 MVP della stagione: <b>${esc(mvp.name)}</b> (${esc(teamName(teamOf(mvp)))}, ${statLine(mvp)}).`, 'gold');
-    if (isClient(mvp)) { changeRep(6); checkGoal('mvp', true); ag().mvps++; checkGoal('mvp3', ag().mvps >= 3); }
-  }
+  giveAwards('lg'); giveAwards('eu');
   const rookies = pool.filter(p => p.rookieSeason === S.season).sort((a, b) => avg(b, 'pts') - avg(a, 'pts'));
   if (rookies[0]) {
     const roy = rookies[0]; roy.career.roy++; roy.hype = clamp(roy.hype + 15, 0, 100);
@@ -4648,7 +4723,8 @@ const UI = {
       if (prom) tags.push(['', `${prom} promess${prom > 1 ? 'e' : 'a'}`]);
       if (t) { const m = moodOf(happiness(p).tot); foot = `<span class="ag mood-${m[2]}">${m[1]}</span>`; }
       else foot = `<span class="ag riv">${p.school ? 'Draft ' + projTxt(p) : 'Cerca squadra'}</span>`;
-    } else {
+    } else if (mode === 'award') foot = `<span class="ag ${isClient(p) ? '' : 'riv'}">${isClient(p) ? 'Tuo cliente' : p.agency ? esc(p.agency) : 'Nessun agente'}</span>`;
+    else {
       const dl = p.rivalDeadline != null && !p.agency ? p.rivalDeadline - S.turn : null;
       if (dl != null) tags.push(['bad', `${esc(p.rivalWho || 'un rivale')}: ${rivalStage(p)[0]}`]);
       if (!ex && p.intelPot != null) tags.push(['', 'soffiata sul potenziale']);
@@ -4658,7 +4734,7 @@ const UI = {
       foot = `<span class="ag ${p.agency ? 'riv' : ''}">${p.agency ? esc(p.agency) : 'Nessun agente'}</span>`;
     }
     const open = mode === 'offers' ? `UI.negotiation(${p.id})` : `UI.player(${p.id})`;
-    const locked = mode !== 'client' && mode !== 'offers' && !isClient(p) && openChance(p) === 0;
+    const locked = mode !== 'client' && mode !== 'offers' && mode !== 'award' && !isClient(p) && openChance(p) === 0;
     // figurina cromata (scelta dell'utente del 21/12/2026): cornice di metallo secondo la valutazione, numero di maglia dietro
     const holo = ['rubino', 'diamante', 'opale'].includes(tier);
     return `<button class="fg t-${tier}${locked ? ' locked' : ''}" style="--t1:${t1};--t2:${t2}" onclick="${open}"><span class="in">
@@ -5008,6 +5084,82 @@ const UI = {
     if (m) setTimeout(() => m.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }), Math.min(2200, (+m.style.animationDelay.replace('ms', '') || 0) + 300));
     document.getElementById('dn-go').onclick = () => { box.hidden = true; after && after(); };
   },
+  /* ---------- Serata dei premi di fine anno ---------- */
+  awZ: null, awQ: null, awI: null,
+  awMoney(pid, k) {
+    const m = ((S.awards || []).find(r => r.season === seasonLabel()) || { mine: [] }).mine.find(x => x.pid === pid && x.k === k);
+    return m ? ` <small>Premio del club: ${fmt$(m.him)} a lui, <b>${fmt$(m.me)} a te</b>.</small>` : '';
+  },
+  // le zone da mostrare: la lega solo quando è aperta, o se c'è di mezzo un tuo cliente
+  awZones(R) { return ['lg', 'eu'].filter(z => R[z] && (z === 'eu' || lgOpen() || R.mine.some(m => m.z === 'lg'))); },
+  // si apre dove ha vinto qualcosa un tuo cliente
+  awStart(R) {
+    const zs = this.awZones(R), won = z => R.mine.filter(m => m.z === z && AW_TEAMS.includes(m.k));
+    this.awZ = zs.find(z => won(z).length) || zs[0] || null;
+    this.awQ = AW_TEAMS.find(k => won(this.awZ).some(m => m.k === k)) || 'q1';
+  },
+  awSet(k, v) {
+    this[k] = v;
+    if (k === 'awZ') { const R = this.awCur; this.awQ = AW_TEAMS.find(q => R.mine.some(m => m.z === v && m.k === q)) || 'q1'; }
+    if (this.awOpen) this.awDraw(); else this.render();
+  },
+  awBody(R) {
+    this.awCur = R;
+    const zs = this.awZones(R), z = this.awZ, A = R[z]; if (!A) return '';
+    const isMine = (id, k) => R.mine.some(m => m.pid === id && m.z === z && m.k === k);
+    const tap = id => S.players[id] ? `class="tap" role="button" onclick="UI.player(${id})"` : '';
+    const now = R === (S.awards || []).slice(-1)[0] && S.phase === 'draft';
+    const big = k => { const x = A[k], p = S.players[x.id];
+      return `<div class="aw-big ${isMine(x.id, k) ? 'mine' : ''}"><div class="aw-lbl">${ic(k === 'mvp' ? 'crown' : 'shield')} ${AWARDS[k].t}</div>
+        ${now && p ? this.figura(p, 'award') : `<div class="aw-old"><b ${tap(x.id)}>${esc(x.n)}</b><small>${x.pos} · ${esc(teamName(S.teams[x.tid]))}</small></div>`}
+        <small class="aw-st">${x.s}</small></div>`; };
+    const spot = x => { const p = S.players[x.id], me = isMine(x.id, this.awQ), [first, ...rest] = x.n.split(' ');
+      return `<button class="aw-p p-${x.pos} ${me ? 'mine' : ''}" ${p ? `onclick="UI.player(${x.id})"` : 'disabled'}>
+        <span class="aw-av">${p ? avatarSVG(p, 52) : ic('users')}</span><b>${esc(rest.join(' ') || first)}</b><small>${esc(S.teams[x.tid].abbr)} · ${x.pos}</small></button>`; };
+    return `${zs.length > 1 ? `<div class="seg aw-seg">${zs.map(k => `<button class="${z === k ? 'on' : ''}" onclick="UI.awSet('awZ','${k}')">${k === 'lg' ? 'Lega americana' : 'Europa'}</button>`).join('')}</div>` : ''}
+      <div class="aw-two">${big('mvp')}${big('def')}</div>
+      <div class="pv-chips aw-chips">${AW_TEAMS.map(k => `<button class="${this.awQ === k ? 'on' : ''}" onclick="UI.awSet('awQ','${k}')">${AWARDS[k].t}${R.mine.some(m => m.z === z && m.k === k) ? ' <i class="po-dot"></i>' : ''}</button>`).join('')}</div>
+      <div class="aw-court"><svg viewBox="0 0 100 86" preserveAspectRatio="none" aria-hidden="true"><path d="M1 1H99V85H1ZM34 85V52H66V85M34 52a16 13 0 0 1 32 0M8 85V66C8 30 92 30 92 66V85M42 80H58"/></svg>${A[this.awQ].map(spot).join('')}</div>`;
+  },
+  awMine(R) {
+    if (!R.mine.length) return '<div class="dn-sum">Nessun premio per i tuoi clienti quest\'anno. Ecco chi se li è portati a casa.</div>';
+    const by = new Map(); for (const m of R.mine) by.set(m.pid, [...(by.get(m.pid) || []), m]);
+    const tot = R.mine.reduce((t, m) => t + m.me, 0);
+    return `<div class="aw-mine">${[...by.values()].map(l => `<div class="dn-sum good">${ic('trophy')}<div><b>${esc(l[0].n)}</b>${l.some(m => m.z === 'eu') ? ' in Europa' : ''}
+      <span class="aw-tags">${l.map(m => `<i>${AWARDS[m.k].t}</i>`).join('')}</span>
+      <small>Premio del club: ${fmt$(l.reduce((t, m) => t + m.him, 0))} a lui, <b>${fmt$(l.reduce((t, m) => t + m.me, 0))} a te</b>.</small></div></div>`).join('')}
+      ${by.size > 1 ? `<p class="aw-tot">In tutto a te: <b>${fmt$(tot)}</b></p>` : ''}</div>`;
+  },
+  showAwards(after) {
+    const R = (S.awards || []).find(r => r.season === seasonLabel());
+    if (!R || !this.awZones(R).length) { after && after(); return; }
+    hideToast(); this.awStart(R); this.awCur = R; this.awOpen = true; this.awAfter = after;
+    this.awDraw();
+    document.querySelector('#weekres .wr-panel').scrollTop = 0;
+  },
+  awDraw() {
+    let box = document.getElementById('weekres');
+    if (!box) { box = document.createElement('div'); box.id = 'weekres'; document.body.appendChild(box); }
+    const old = box.querySelector('.aw-panel'), y = old ? old.scrollTop : 0, R = this.awCur;
+    box.innerHTML = deEmo(`<div class="wr-panel dn-panel aw-panel" role="dialog" aria-label="Premi di fine anno">
+      <div class="wr-title">Premi ${esc(R.season)}</div>
+      ${this.awMine(R)}${this.awBody(R)}
+      <div class="wr-foot"><button class="btn primary wr-go" id="aw-go">Continua ▶</button></div></div>`);
+    box.hidden = false; box.firstElementChild.scrollTop = y;
+    document.getElementById('aw-go').onclick = () => { box.hidden = true; box.innerHTML = ''; this.awOpen = false; const f = this.awAfter; this.awAfter = null; f && f(); };
+  },
+  // Lega → Premi: gli ultimi dieci anni
+  lgAw() {
+    const L = (S.awards || []).filter(r => this.awZones(r).length);
+    if (!L.length) return '<h2>Premi di fine anno</h2><p class="muted">I primi premi si assegnano a fine stagione: MVP, miglior difensore, quintetti dell\'anno e quintetti difensivi.</p>';
+    const R = L.find(r => r.season === this.awI) || L[L.length - 1];
+    if (this.awI !== R.season) { this.awI = R.season; this.awStart(R); }
+    if (!R[this.awZ]) this.awStart(R);
+    return `<h2>Premi ${esc(R.season)}</h2>
+      ${L.length > 1 ? `<div class="pv-chips eu-tabs">${[...L].reverse().map(r => `<button class="${r === R ? 'on' : ''}" onclick="UI.awI='${r.season}';UI.awStart(S.awards.find(r=>r.season==='${r.season}'));UI.render()">${esc(r.season)}</button>`).join('')}</div>` : ''}
+      <div class="aw-page">${this.awMine(R)}${this.awBody(R)}</div>
+      ${qh(`Si assegnano dopo i playoff, nella lega americana e in Europa. Contano come ha giocato durante l'anno e i risultati della sua squadra; in difesa contano anche il carattere, i centimetri e quanta voglia ha di sbucciarsi le ginocchia. Se vince un tuo cliente il club gli paga un premio e una parte va a te, come per il titolo e per la ${EU_CUP}. In più diventa più famoso e il vostro rapporto migliora.`)}`;
+  },
   showCup(after) {
     const C = S.cup, F = C && C.ff;
     if (!F) { after && after(); return; }
@@ -5018,7 +5170,7 @@ const UI = {
         <span class="${g.w === g.a ? 'w' : ''}">${nm(g.a)}</span><b>${g.sa}-${g.sb}</b><span class="${g.w === g.b ? 'w' : ''}">${nm(g.b)}</span></div>`;
     const four = [F.semis[0].a, F.semis[0].b, F.semis[1].a, F.semis[1].b];
     const sum = clients().filter(p => p.team != null && four.includes(p.team)).sort((a, b) => (b.team === C.champ) - (a.team === C.champ)).map(p => p.team === C.champ
-      ? `<div class="dn-sum good">${ic('trophy')}<div><b>${esc(p.name)}</b> vince la ${EU_CUP} con il ${nm(p.team)}!${F.mvp === p.id ? ' <small>Ed è lui il migliore della Final Four.</small>' : ''}</div></div>`
+      ? `<div class="dn-sum good">${ic('trophy')}<div><b>${esc(p.name)}</b> vince la ${EU_CUP} con il ${nm(p.team)}!${F.mvp === p.id ? ' <small>Ed è lui il migliore della Final Four.</small>' : ''}${this.awMoney(p.id, 'cup')}</div></div>`
       : `<div class="dn-sum">${ic('star')}<div><b>${esc(p.name)}</b> si ferma ${F.fin.a === p.team || F.fin.b === p.team ? 'in finale' : 'in semifinale'} con il ${nm(p.team)}. <small>Arrivare fin qui fa comunque crescere il tuo nome.</small></div></div>`);
     const h = (S.euHist || []).slice(-1)[0] || {};
     const nat = EU_LEAGUES.filter(([lg]) => h[lg] != null).map(([lg]) => `<div class="cup-n ${mineT(h[lg]) ? 'mine' : ''}"><span>${esc(NATIONS[EU_NAT[lg]].name)}</span><b>${nm(h[lg])}</b></div>`).join('');
@@ -5436,7 +5588,8 @@ const UI = {
       <dl class="rows">
         ${p.cgp ? `<dt>In carriera</dt><dd>${p.cgp} gare · ${(p.cpts || 0).toLocaleString('it-IT')} pt · ${(p.creb || 0).toLocaleString('it-IT')} rb · ${(p.cast || 0).toLocaleString('it-IT')} as</dd>` : ''}
         ${p.hi && p.hi.pts ? `<dt>Massimi in una partita</dt><dd>${p.hi.pts} pt · ${p.hi.reb || 0} rb · ${p.hi.ast || 0} as</dd>` : ''}
-        <dt>Palmarès</dt><dd>${c.seasons} stag. · ${c.titles} titoli · ${c.allstar} All-Star · ${c.mvp} MVP${c.eutitles ? ` · ${c.eutitles} ${c.eutitles > 1 ? 'titoli nazionali' : 'titolo nazionale'} in Europa` : ''}${c.cups ? ` · ${c.cups} ${EU_CUP}` : ''}</dd>
+        <dt>Palmarès</dt><dd>${c.seasons} stag. · ${c.titles} titoli · ${c.allstar} All-Star · ${c.mvp} MVP${c.eutitles ? ` · ${c.eutitles} ${c.eutitles > 1 ? 'titoli nazionali' : 'titolo nazionale'} in Europa` : ''}${c.cups ? ` · ${c.cups} ${EU_CUP}` : ''}${awTxt(c)}</dd>
+        ${p.school ? '' : `<dt>In difesa</dt><dd>${defWord(p)}</dd>`}
         ${p.draftPick ? `<dt>Draft</dt><dd>scelta #${p.draftPick}</dd>` : ''}
         <dt>Valore di mercato</dt><dd>${ex ? '' : '~'}${fmtM(shownValue(p))}</dd>
         <dt>Popolarità</dt><dd>${Math.round(p.hype)}/100</dd>
@@ -5541,10 +5694,11 @@ const UI = {
         { ic: 'trophy', t: 'Classifiche', s: lgOpen() ? 'Est, Ovest e power ranking' : 'La lega americana, che ti aspetta', c: '#4b2c83', n: myPos ? myPos + 'ª' : null, on: "UI.open('league','cls')" },
         ...(lgOpen() ? [euBox] : []),
         { ic: 'star', t: 'Migliori giocatori', s: 'I 15 più forti della lega', c: '#ff5a36', on: "UI.open('league','top')" },
+        { ic: 'crown', t: 'Premi', s: 'MVP, difensore e quintetti dell\'anno', c: '#b3261e', on: "UI.awI=null;UI.open('league','aw')" },
         { ic: 'medal', t: 'Record', s: 'Partita, stagione e carriera', c: '#f2b705', on: "UI.open('league','rec')" },
         { ic: 'building', t: 'Agenzie', s: `Sei la ${agPos}ª per stipendi gestiti`, c: '#1d1530', on: "UI.open('league','ag')" },
         { ic: 'deal', t: 'Sponsor', s: 'Il tuo rapporto con i marchi', c: '#19a39b', on: "UI.open('league','sp')" }])}`
-      : `${this.backBar('league', 'Lega')}${v === 'cls' ? this.lgCls(myTeams) : v === 'eu' ? this.lgEu(myTeams) : v === 'top' ? this.lgTop() : v === 'ag' ? this.lgAg(rk) : v === 'sp' ? this.lgSp() : `<div id="t-rec">${this.v_records()}</div>`}`}`;
+      : `${this.backBar('league', 'Lega')}${v === 'cls' ? this.lgCls(myTeams) : v === 'eu' ? this.lgEu(myTeams) : v === 'top' ? this.lgTop() : v === 'aw' ? this.lgAw() : v === 'ag' ? this.lgAg(rk) : v === 'sp' ? this.lgSp() : `<div id="t-rec">${this.v_records()}</div>`}`}`;
   },
   euTab: null,
   lgEu(myTeams) {
