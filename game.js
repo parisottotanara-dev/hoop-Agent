@@ -609,21 +609,42 @@ const GAME_VERSION = '1.0';
 // Statistiche anonime senza cookie (GoatCounter): si caricano solo dal sito, non dalla chat.
 function track(name) {
   try {
-    const go = () => window.goatcounter && window.goatcounter.count && window.goatcounter.count({ path: 'evento/' + name, title: name, event: true });
-    if (window.goatcounter && window.goatcounter.count) go(); else setTimeout(go, 3000);
+    whenCounter(() => window.goatcounter.count({ path: 'evento/' + name, title: name, event: true }));
   } catch (e) { /* le statistiche non devono mai bloccare il gioco */ }
 }
+// con una connessione lenta il contatore arriva tardi: si riprova per mezzo minuto
+function whenCounter(fn, tries = 10) {
+  if (window.goatcounter && window.goatcounter.count) { try { fn(); } catch (e) { /* ignora */ } }
+  else if (tries > 0) setTimeout(() => whenCounter(fn, tries - 1), 3000);
+}
 // chi torna a giocare: il primo giorno e l'ultimo giorno di gioco restano solo su questo dispositivo
+const VISIT_KEY = 'superAgenteNBA.visite';
 function trackVisit() {
   try {
-    const today = new Date().toISOString().slice(0, 10), K = 'superAgenteNBA.visite';
-    const v = JSON.parse(localStorage.getItem(K) || 'null') || { first: today, last: null };
+    const today = new Date().toISOString().slice(0, 10);
+    const v = JSON.parse(localStorage.getItem(VISIT_KEY) || 'null') || { first: today, last: null };
     if (v.last !== today) {
       const days = Math.round((new Date(today) - new Date(v.first)) / 864e5);
       if (v.last) track(days <= 1 ? 'ritorno-giorno-dopo' : days <= 7 ? 'ritorno-entro-7-giorni' : days <= 30 ? 'ritorno-entro-30-giorni' : 'ritorno-dopo-30-giorni');
       else track('prima-visita');
-      v.last = today; localStorage.setItem(K, JSON.stringify(v));
+      track(matchMedia('(display-mode: standalone)').matches || navigator.standalone ? 'aperto-da-icona' : 'aperto-dal-browser');
+      v.last = today; localStorage.setItem(VISIT_KEY, JSON.stringify(v));
+      return true;
     }
+  } catch (e) { /* ignora */ }
+  return false;
+}
+// l'app rimasta aperta sul telefono non si ricarica: se la riprendi un altro giorno conta come una visita nuova
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible' && trackVisit()) whenCounter(() => window.goatcounter.count());
+});
+// chi gioca davvero, non solo chi apre: una volta al giorno, quando fa passare una settimana
+function trackPlay() {
+  try {
+    const today = new Date().toISOString().slice(0, 10), v = JSON.parse(localStorage.getItem(VISIT_KEY) || 'null');
+    if (!v || v.play === today) return;
+    v.play = today; localStorage.setItem(VISIT_KEY, JSON.stringify(v));
+    track('ha-giocato');
   } catch (e) { /* ignora */ }
 }
 function openFeedback() {
@@ -3215,6 +3236,7 @@ function advance() {
   // i playoff si giocano nella loro schermata; si va avanti solo a campione deciso
   // (finché la lega americana è chiusa si giocano da soli, senza schermata)
   if (S.phase === 'po' && lgOpen() && !UI.autoPo && !(S.po && S.po.season === seasonLabel() && S.po.champ != null)) return UI.openPlayoffs();
+  trackPlay();
   S.turn++;
   UI.advancing = true; UI.goalQueue = [];
   expireOffers();
