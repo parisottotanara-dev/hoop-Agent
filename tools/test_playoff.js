@@ -43,7 +43,11 @@ const OUT = p => path.join(os.tmpdir(), p);
     const wide = await pg.evaluate(() => { const v = document.getElementById('poview'); return v.scrollWidth > v.clientWidth + 1 ? 'esce dai bordi' : 'ok'; });
     console.log(dev, 'tabellone:', wide);
     // guarda una partita a velocità veloce
-    await pg.click('.po-acts .btn.big'); await pg.waitForTimeout(300);
+    // una casella del tabellone apre il foglio della serie, che si chiude
+    await pg.locator('.tb-s.live, .tb-s.mine').first().click();
+    if (await pg.locator('#tb-watch').count() !== 1) errs.push(dev + ': nel foglio della serie manca il pulsante per guardarla');
+    await pg.click('#tb-sheet .btn.help');
+    await pg.click('#po-watch'); await pg.waitForTimeout(300);
     await pg.click('[data-sp="2"]');
     await pg.waitForTimeout(2600);
     await pg.screenshot({ path: OUT(`po_live_${dev}.png`) });
@@ -52,8 +56,14 @@ const OUT = p => path.join(os.tmpdir(), p);
     const fin = await pg.evaluate(() => [document.getElementById('pl-hs').textContent, document.getElementById('pl-as').textContent].join('-') + ' / ' + (() => { const G = UI.poLast.games[0]; return G.hs + '-' + G.as; })());
     console.log(dev, 'tabellone finale = risultato:', fin);
     await pg.click('.po-endc .btn.primary'); await pg.waitForTimeout(200);
-    await pg.click('.po-acts2 .btn:nth-child(2)'); await pg.waitForTimeout(300);
+    await pg.click('#po-sim'); await pg.click('#sim-round'); await pg.waitForTimeout(300);
     await pg.screenshot({ path: OUT(`po_round_${dev}.png`) });
+    // i tuoi clienti: una scheda in alto per ognuno, il nome nel foglio della loro serie
+    const who = await pg.evaluate(() => {
+      const c = clients().find(p => p.team != null && UI.poCur(p.team)), n = document.querySelectorAll('.tb-c').length, all = clients().filter(p => p.team != null && UI.poCur(p.team)).length;
+      UI.poSheet(UI.poCur(c.team).id); const ok = document.getElementById('tb-sheet').textContent.includes(c.name); UI.poSheetClose(); return ok && n === all;
+    });
+    if (!who) errs.push(dev + ': i clienti non si vedono nel tabellone');
     // tutto fino ai campioni
     // "Salta fino al campione" fa scorrere le serie una giornata alla volta: si aspetta che finisca
     await pg.evaluate(() => UI.poSim('all')); await pg.waitForTimeout(800);
@@ -72,7 +82,7 @@ const OUT = p => path.join(os.tmpdir(), p);
       return { errs, g7, champ: teamName(S.teams[po.champ]), n: po.series.length };
     });
     console.log(dev, 'serie:', st.n, '· gare 7:', st.g7, '· campioni:', st.champ, '· errori:', st.errs.length ? st.errs : 'nessuno');
-    await pg.click('.po-champ .btn.primary'); await pg.waitForTimeout(500);
+    await pg.click('#po-go'); await pg.waitForTimeout(500);
     console.log(dev, 'dopo i playoff la fase è', await pg.evaluate(() => S.phase));
     await pg.evaluate(() => { UI.go('league'); });
     await pg.screenshot({ path: OUT(`po_league_${dev}.png`), fullPage: true });
