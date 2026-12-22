@@ -5701,6 +5701,29 @@ const UI = {
       : `${this.backBar('league', 'Lega')}${v === 'cls' ? this.lgCls(myTeams) : v === 'eu' ? this.lgEu(myTeams) : v === 'top' ? this.lgTop() : v === 'aw' ? this.lgAw() : v === 'ag' ? this.lgAg(rk) : v === 'sp' ? this.lgSp() : `<div id="t-rec">${this.v_records()}</div>`}`}`;
   },
   euTab: null,
+  // ogni tuo cliente in Europa: a che posto è la sua squadra in campionato e in Coppa
+  euMine() {
+    const L = clients().filter(p => p.team != null && isEuT(teamOf(p))); if (!L.length) return '';
+    const st = cupStandings();
+    const bar = (n, pos, gold) => `<div class="eu-pg" style="grid-template-columns:repeat(${n},1fr)" aria-hidden="true">${Array.from({ length: n }, (_, i) => `<i class="${i + 1 === pos ? 'me' : i < gold ? 'g' : ''}">${i + 1 === pos || i === 0 || i === n - 1 ? i + 1 : ''}</i>`).join('')}</div>`;
+    return `<div class="eu-cs">${L.map(p => {
+      const t = teamOf(p), n = euTeams(t.lg).length, r = euRank(t.id), k = st.indexOf(t.id) + 1, played = t.w + t.l > 0, ff = cupOn() && S.cup.ff;
+      const gap = k > 4 ? S.cup.rec[st[3]][0] - S.cup.rec[t.id][0] : 0, cg = k ? S.cup.rec[t.id][0] + S.cup.rec[t.id][1] : 0;
+      const cup = !k ? 'non la gioca' : S.cup.champ === t.id ? 'campioni d\'Europa!' : ff ? (k <= 4 ? 'è arrivata alla Final Four' : `chiude ${k}ª`) : !cg ? 'sta per cominciare'
+        : k <= 4 ? 'oggi è alla Final Four' : gap > 0 ? `a ${gap} vittori${gap > 1 ? 'e' : 'a'} dalla Final Four` : 'a un passo dalla Final Four';
+      return `<div class="eu-c"><div class="eu-ch tap" role="button" onclick="UI.player(${p.id})" style="background:${t.color};color:${txtOn(t.color)}">${avatarSVG(p, 46)}<span><b>${esc(p.name)}</b><small>${esc(t.name)} · ${esc(NATIONS[EU_NAT[t.lg]].name)}</small></span>${this.stakeCrest(t, 38)}</div>
+        <div class="eu-ln"><div><span>Campionato</span><b>${played ? `${r}ª su ${n} · ${t.w}-${t.l}` : 'sta per cominciare'}</b></div>${played ? bar(n, r, 1) : ''}</div>
+        ${cupOn() ? `<div class="eu-ln"><div><span>${EU_CUP}</span><b>${cup}</b></div>${k && cg ? bar(st.length, k, 4) : ''}</div>` : ''}</div>`; }).join('')}</div>`;
+  },
+  // la Final Four come sarebbe oggi, con chi insegue; a stagione finita quella vera
+  euCup() {
+    if (!cupOn()) return '';
+    const st = cupStandings(), ff = S.cup.ff, my = myTeamIds(), played = st.some(id => S.cup.rec[id][0] + S.cup.rec[id][1]);
+    if (!played || st.length < 4) return '';
+    const left = Math.max(0, REG_WEEKS - S.week + 1);
+    return `<h2>${ff ? `Final Four di ${esc(ff.host)}` : 'Se la Coppa finisse oggi'}</h2><div class="eu-night">${ff ? this.cupBoard(ff.semis, ff.fin, 3) : this.cupBoard([{ a: st[0], b: st[3] }, { a: st[1], b: st[2] }], null, 0)}
+      ${ff ? '' : `<div class="eu-chase"><small>Chi insegue, ${left > 1 ? `mancano ${left} partite` : left ? 'manca una partita' : 'è finita'}</small>${st.slice(4, 8).map((id, i) => `<div class="tap ${my.has(id) ? 'me' : ''}" role="button" onclick="UI.teamModal(${id})"><b>${i + 5}</b>${this.stakeCrest(S.teams[id], 20)}<span>${esc(S.teams[id].name)}</span><b>${S.cup.rec[id][0]}-${S.cup.rec[id][1]}</b></div>`).join('')}</div>`}</div>`;
+  },
   lgEu(myTeams) {
     const myE = clients().map(teamOf).find(t => t && isEuT(t));
     if (!this.euTab) this.euTab = myE ? myE.lg : 'CUP';
@@ -5728,7 +5751,7 @@ const UI = {
         ${last && last[tab] != null ? `<p class="small">Campione in carica: <b class="gold">${esc(S.teams[last[tab]].name)}</b></p>` : ''}
         <p class="small muted">${esc(lgName(tab))}: dodici squadre, chi chiude prima è campione. Righe evidenziate: squadre con tuoi clienti. Tocca una squadra per vedere la rosa.</p>`;
     }
-    return `<h2>Europa ${seasonLabel()}</h2>${chips}${body}`;
+    return `<h2>Europa ${seasonLabel()}</h2>${this.euMine()}${this.euCup()}${chips}${body}`;
   },
   lgSec: 'cls',
   lgCls(myTeams) { return `      <h2>Classifiche ${seasonLabel()}</h2>
@@ -5950,11 +5973,10 @@ const teamChip = (tid, big) => { const t = S.teams[tid]; return `<span class="po
 const PO_SPEED = [['Lenta', 1.6], ['Normale', 0.75], ['Veloce', 0.2]]; // secondi veri per ogni minuto di partita
 const SHOT_TXT = { 3: ['Tripla di {N}', 'Tripla di {N} dall\'angolo', 'Bomba di {N} da nove metri'], 2: ['Canestro di {N}', 'Entrata di {N}', 'Arresto e tiro di {N}', 'Schiacciata di {N}', 'Tiro dalla media di {N}'], 2.5: ['Gancio di {N}', 'Schiacciata di {N}', 'Canestro da sotto di {N}', 'Tap-in di {N}'], 1: ['Tiro libero di {N}'] };
 Object.assign(UI, {
-  poSide: null, poSpeed: 1, poLast: null,
+  poSpeed: 1, poLast: null,
   openPlayoffs() {
     if (S.phase === 'po' && (!S.po || S.po.season !== seasonLabel())) { poInit(); save(); }
     if (!S.po) return;
-    if (!this.poSide) { const my = myTeamIds(); this.poSide = [...my].some(id => confOf(S.teams[id]) === 'W') && ![...my].some(id => confOf(S.teams[id]) === 'E') ? 'W' : 'E'; }
     let box = document.getElementById('poview');
     if (!box) { box = document.createElement('div'); box.id = 'poview'; document.body.appendChild(box); }
     box.hidden = false; box.classList.remove('cup-mode'); document.body.classList.add('po-open');
@@ -5969,20 +5991,118 @@ Object.assign(UI, {
     this.render();
   },
   poSeed(tid, s) { const v = s && s.round < 2 && S.po.seed0 ? S.po.seed0[tid] : S.po.seeds[tid]; return v || ''; },
-  poSeries(s, ph) {
-    if (!s) return `<div class="po-s empty">${ph || '<div class="po-t"><b>da definire</b></div>'}</div>`;
-    const my = myTeamIds();
-    const row = (tid, wins) => `<div class="po-t tap ${s.w === tid ? 'w' : s.w != null ? 'l' : ''} ${my.has(tid) ? 'mine' : ''}" onclick="UI.teamModal(${tid})" role="button">
-      <span class="sd">${this.poSeed(tid, s)}</span><b>${S.teams[tid].abbr}</b>${my.has(tid) ? '<i class="po-dot"></i>' : ''}<span class="wn">${s.bo === 1 ? (s.g[0] ? (tid === s.g[0].h ? s.g[0].hs : s.g[0].as) : '') : wins}</span></div>`;
-    const g7 = s.g.length === 7 || isGame7(s);
-    return `<div class="po-s ${my.has(s.a) || my.has(s.b) ? 'mine' : ''}">${g7 ? '<span class="po-g7">Gara 7</span>' : ''}${row(s.a, s.wa)}${row(s.b, s.wb)}</div>`;
+  /* ---------- Tabellone intero (scelta dell'utente del 22/12/2026): Ovest in alto, Est in basso, Finali al centro ---------- */
+  // la squadra di un cliente in questi playoff: quella con cui li ha giocati, anche se poi ha cambiato maglia
+  poTeam(p) { const po = S.po, st = po.stats[p.id]; return st ? st.tid : po.season === seasonLabel() && S.phase === 'po' ? p.team : null; },
+  poClients(tid) { return clients().filter(p => this.poTeam(p) === tid); },
+  poMyIds() { return new Set(clients().map(p => this.poTeam(p)).filter(t => t != null)); },
+  poCur(tid) { return [...S.po.series].reverse().find(s => s.a === tid || s.b === tid); },
+  // ancora in corsa: chi perde la prima del play-in ha un'altra partita
+  poAlive(tid) { const s = this.poCur(tid); return !!s && (s.w == null || s.w === tid || (s.round === 0 && s.slot === 0 && S.po.round === 0)); },
+  poFind(c, r, slot) { return S.po.series.find(s => s.round === r && s.slot === slot && (r === 5 || s.conf === c)); },
+  tbFaces(list, out) { return list.map(p => `<span class="${out ? 'out' : ''}">${avatarSVG(p, 26)}</span>`).join(''); },
+  // chi può arrivare dall'altra parte del tabellone
+  poNextTxt(tid) {
+    const s = this.poCur(tid);
+    if (S.po.champ === tid) return 'Campioni!';
+    if (!this.poAlive(tid)) return 'Stagione finita';
+    if (s.round === 5) return 'Si gioca il titolo';
+    if (s.round === 0) return s.w === tid ? 'Entra nel tabellone' : s.slot === 0 ? 'Chi perde ha un\'altra partita' : 'Chi perde è fuori';
+    if (s.round === 1) return 'In palio l\'ottavo posto';
+    const o = s.round === 4 ? this.poFind(s.conf === 'E' ? 'W' : 'E', 4, 0) : this.poFind(s.conf, s.round, s.slot ^ 1);
+    const where = s.round === 4 ? 'alle Finali' : s.round === 3 ? `nella finale ${CONF_NAME[s.conf]}` : 'in semifinale';
+    if (!o) return '';
+    const verb = s.w === tid ? 'Trova' : 'Se passa trova';
+    return o.w != null ? `${verb} ${S.teams[o.w].abbr} ${where}` : `${verb} ${S.teams[o.a].abbr} o ${S.teams[o.b].abbr} ${where}`;
   },
-  poBracket(c) {
-    const po = S.po, by = (r, slot) => po.series.find(s => s.conf === c && s.round === r && s.slot === slot);
-    const col = (r, n, name) => `<div class="po-col"><div class="po-ch">${name}</div><div class="po-cb">${Array.from({ length: n }, (_, i) => this.poSeries(by(r, i))).join('')}</div></div>`;
-    const pin = po.series.filter(s => s.conf === c && s.round < 2);
-    return `<div class="po-pin"><div class="po-ch">Play-in</div><div class="po-pin-l">${pin.map(s => this.poSeries(s)).join('')}</div></div>
-      <div class="po-br">${col(2, 4, 'Primo turno')}${col(3, 2, 'Semifinali')}${col(4, 1, 'Finale ' + CONF_NAME[c])}</div>`;
+  // in cima: dove gioca ogni tuo cliente, a che punto è e com'è andata l'ultima partita
+  poMineCards() {
+    const L = clients().map(p => [p, this.poTeam(p)]).filter(([, t]) => t != null && this.poCur(t)).sort((a, b) => this.poAlive(b[1]) - this.poAlive(a[1]));
+    if (!L.length) return '';
+    const last = this.poLast && this.poLast.po === S.po ? this.poLast.games : [];
+    return `<div class="tb-mine ${L.length === 1 ? 'one' : ''}">${L.map(([p, t]) => {
+      const s = this.poCur(t), ok = this.poAlive(t), opp = s.a === t ? s.b : s.a, me = poWins(s, t), th = poWins(s, opp), A = S.teams[opp].abbr;
+      const R = s.round < 2 ? 'Play-in' : s.round === 2 ? 'Primo turno' : s.round === 5 ? 'Finali' : `${s.round === 3 ? 'Semifinale' : 'Finale'} ${CONF_NAME[s.conf]}`;
+      const st = s.bo === 1 ? (s.w == null ? `contro ${A}` : s.w === t ? `batte ${A}` : `perde con ${A}`)
+        : s.w != null ? (s.w === t ? `passa ${me}-${th} con ${A}` : `fuori ${me}-${th} con ${A}`)
+        : me > th ? `avanti ${me}-${th} con ${A}` : me < th ? `sotto ${me}-${th} con ${A}` : `${me}-${th} con ${A}`;
+      let l = null; for (const G of last) for (const sd of ['h', 'a']) l = G.box[sd].find(x => x.pid === p.id) || l;
+      return `<button class="tb-c ${ok ? '' : 'out'}" onclick="UI.poGoTo(${s.id})">${avatarSVG(p, 44)}<b>${esc(p.name)}</b><span>${R}<br><strong>${S.teams[t].abbr} ${st}</strong></span>
+        <small>${l ? `Ultima: ${l.pts} pt, ${l.reb} rb, ${l.ast} as<br>` : ''}${this.poNextTxt(t)}</small></button>`; }).join('')}</div>`;
+  },
+  // porta alla casella della serie e la fa lampeggiare
+  poGoTo(id) {
+    const el = document.getElementById('tbs-' + id); if (!el) return;
+    el.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+    el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash');
+  },
+  // due righe con stemma, sigla e vittorie (o punti, nella partita secca)
+  tbRows(s, ids, my, sz) {
+    return ids.map(t => `<span class="tb-t ${s.w != null && s.w !== t ? 'l' : ''} ${my.has(t) ? 'me' : ''}">${this.stakeCrest(S.teams[t], sz)}<b>${S.teams[t].abbr}</b><i>${s.bo === 1 ? (s.g[0] ? (t === s.g[0].h ? s.g[0].hs : s.g[0].as) : '') : poWins(s, t)}</i></span>`).join('');
+  },
+  tbCard(s, my, style, cls = '', ids = [s.a, s.b], sz = 17) {
+    const mine = ids.filter(t => my.has(t));
+    return `<button id="tbs-${s.id}" class="tb-s ${cls} ${s.w == null ? (mine.length ? 'mine' : 'live') : ''}" style="${style}" onclick="UI.poSheet(${s.id})" aria-label="${esc(S.teams[ids[0]].name)} contro ${esc(S.teams[ids[1]].name)}, ${this.poStatus(s)}">${isGame7(s) ? '<span class="po-g7">Gara 7</span>' : ''}${this.tbRows(s, ids, my, sz)}
+      ${mine.map(t => this.poCur(t) === s ? `<span class="tb-av ${t === ids[1] ? 'low' : ''}">${this.tbFaces(this.poClients(t), !this.poAlive(t))}</span>` : '').join('')}</button>`;
+  },
+  poBoard() {
+    const po = S.po, my = this.poMyIds(), H = 556, h = 50, Y5 = H / 2 - 38;
+    const ys = { W: { 2: 14, 3: 88, 4: 162 }, E: { 2: H - 14 - h, 3: H - 88 - h, 4: H - 162 - h } }, xs = { 2: [12.5, 37.5, 62.5, 87.5], 3: [25, 75], 4: [50] };
+    const lines = []; let cards = '';
+    for (const c of ['W', 'E']) for (const r of [2, 3, 4]) xs[r].forEach((x, i) => {
+      const s = this.poFind(c, r, i), nx = r === 4 ? 50 : xs[r + 1][i >> 1];
+      const y1 = c === 'W' ? ys.W[r] + h : ys.E[r], y2 = r === 4 ? (c === 'W' ? Y5 : Y5 + 76) : c === 'W' ? ys.W[r + 1] : ys.E[r + 1] + h;
+      // la strada dei tuoi: piena dove sono passati, a puntini dove possono arrivare
+      const won = !!s && s.w != null && my.has(s.w), can = !!s && s.w == null && (my.has(s.a) || my.has(s.b));
+      lines.push([won || can, `<path d="M${x} ${y1}V${(y1 + y2) / 2}H${nx}V${y2}" class="${won || can ? 'my' : ''}" ${can ? 'stroke-dasharray="3 6"' : ''}/>`]);
+      const st = `left:${x}%;top:${ys[c][r]}px;height:${h}px;width:${r === 2 ? 23 : r === 3 ? 27 : 32}%`;
+      if (s) cards += this.tbCard(s, my, st);
+      else if (r === 2) { // prima della fine del play-in: si sa già chi aspetta
+        const pair = [[1, 8], [4, 5], [3, 6], [2, 7]][i], id = sd => Object.keys(po.seeds).find(t => po.seeds[t] === sd && confOf(S.teams[t]) === c);
+        cards += `<div class="tb-s" style="${st}">${pair.map(sd => sd < 7 ? `<span class="tb-t ${my.has(+id(sd)) ? 'me' : ''}">${this.stakeCrest(S.teams[id(sd)], 17)}<b>${S.teams[id(sd)].abbr}</b></span>` : `<span class="tb-t q">${sd}ª: play-in</span>`).join('')}
+          ${pair.map((sd, k) => sd < 7 && my.has(+id(sd)) ? `<span class="tb-av ${k ? 'low' : ''}">${this.tbFaces(this.poClients(+id(sd)))}</span>` : '').join('')}</div>`;
+      } else cards += `<div class="tb-s no" style="${st}">da<br>definire</div>`;
+    });
+    const f = this.poFind(null, 5, 0), st = `left:50%;top:${Y5}px;height:76px;width:44%`;
+    cards += f ? this.tbCard(f, my, st, 'fin', confOf(S.teams[f.a]) === 'W' ? [f.a, f.b] : [f.b, f.a], 25) : `<div class="tb-s no fin" style="${st}"><span>${ic('trophy')}<br>Finali</span></div>`;
+    lines.sort((a, b) => a[0] - b[0]);
+    return `<div class="tb-board" style="height:${H}px"><svg viewBox="0 0 100 ${H}" preserveAspectRatio="none" aria-hidden="true">${lines.map(x => x[1]).join('')}</svg>
+      <div class="tb-l" style="top:187px">Ovest</div><div class="tb-l" style="top:${H - 187}px">Est</div>${cards}</div>`;
+  },
+  poPlayin() {
+    const my = this.poMyIds();
+    return `<div class="tb-pin">${['W', 'E'].map(c => `<div><div class="po-ch">Play-in ${CONF_NAME[c]}</div><div class="tb-pin-l">${S.po.series.filter(s => s.round < 2 && s.conf === c).map(s => this.tbCard(s, my, 'position:relative;transform:none;height:50px;width:100%')).join('')}</div></div>`).join('')}</div>`;
+  },
+  // il foglio di una serie: partite giocate, i tuoi clienti e il pulsante per guardare la prossima
+  poSheet(id) {
+    if (this.poAnim) return;
+    const s = S.po.series[id], my = this.poMyIds(), me = my.has(s.b) && !my.has(s.a) ? s.b : s.a, live = s.w == null && poOn() && S.po.champ == null;
+    const side = t => `<div class="tap" role="button" onclick="UI.teamModal(${t})">${this.stakeCrest(S.teams[t], 52)}<b>${esc(teamName(S.teams[t]))}</b><small>${this.poSeed(t, s) ? `${this.poSeed(t, s)}ª a ${CONF_NAME[confOf(S.teams[t])]}` : ''}</small></div>`;
+    const pts = s.bo === 1 ? (s.g[0] ? (s.g[0].h === s.a ? `${s.g[0].hs}-${s.g[0].as}` : `${s.g[0].as}-${s.g[0].hs}`) : 'vs') : `${s.wa}-${s.wb}`;
+    const gs = s.bo === 1 ? '' : `<div class="tb-gs">${Array.from({ length: 7 }, (_, i) => { const g = s.g[i]; if (!g) return `<div class="todo">G${i + 1}<b>-</b></div>`;
+      const hm = g.h === me, a = hm ? g.hs : g.as, b = hm ? g.as : g.hs; return `<div class="${a > b ? 'w' : 'x'}">G${i + 1}<b>${a}</b>${b}</div>`; }).join('')}</div>${s.g.length ? `<small class="tb-cap">Verde: vince ${S.teams[me].abbr}. In grande i suoi punti.</small>` : ''}`;
+    const n = v => v.toFixed(1).replace('.', ',');
+    const who = [...this.poClients(s.a), ...this.poClients(s.b)].map(p => { const st = S.po.stats[p.id];
+      return `<div class="tb-who tap" role="button" onclick="UI.player(${p.id})">${avatarSVG(p, 44)}<span><b>${esc(p.name)}</b>${st && st.gp ? `Nei playoff: ${n(st.pts / st.gp)} punti, ${n(st.reb / st.gp)} rimbalzi, ${n(st.ast / st.gp)} assist` : p.injury ? 'Infortunato' : 'Non ha ancora giocato'}</span></div>`; }).join('');
+    this.poSheetClose();
+    const el = document.createElement('div'); el.id = 'tb-sheet';
+    el.innerHTML = deEmo(`<div class="tb-dim" onclick="UI.poSheetClose()"></div><div class="tb-sheet" role="dialog" aria-label="Serie">
+      <button class="btn help" onclick="UI.poSheetClose()" aria-label="Chiudi">${ic('x')}</button>
+      <div class="tb-round">${PO_ROUNDS[s.round]} · ${this.poStatus(s)}</div>
+      <div class="tb-vs">${side(s.a)}<strong>${pts}</strong>${side(s.b)}</div>${gs}${who}
+      ${live ? `<button class="btn primary big" id="tb-watch" onclick="UI.poWatch(${s.id})">${ic('play')} Guarda ${s.bo === 1 ? 'la partita' : 'gara ' + (s.g.length + 1)} a ${esc(S.teams[poHome(s)].city)}</button>` : ''}</div>`);
+    document.getElementById('poview').appendChild(el);
+  },
+  poSheetClose() { const el = document.getElementById('tb-sheet'); if (el) el.remove(); },
+  // "Simula…": quanto andare avanti
+  poSimMenu() {
+    this.poSheetClose();
+    const el = document.createElement('div'); el.id = 'tb-sheet';
+    el.innerHTML = `<div class="tb-dim" onclick="UI.poSheetClose()"></div><div class="tb-sheet" role="dialog" aria-label="Simula">
+      <button class="btn help" onclick="UI.poSheetClose()" aria-label="Chiudi">${ic('x')}</button><div class="tb-round">Vai avanti senza guardare</div>
+      <button class="btn" id="sim-day" onclick="UI.poSim('day')">Simula la giornata</button><button class="btn" id="sim-round" onclick="UI.poSim('round')">Simula il turno</button>
+      <button class="btn" id="sim-all" onclick="UI.poSim('all')">Salta fino al campione</button></div>`;
+    document.getElementById('poview').appendChild(el);
   },
   poGameTxt(G) {
     const hw = G.hs > G.as;
@@ -6009,7 +6129,8 @@ Object.assign(UI, {
     const po = S.po, box = document.getElementById('poview'); if (!box) return;
     clearInterval(this.poTimer); this.poTimer = null;
     const live = S.phase === 'po' && po.season === seasonLabel() && po.champ == null;
-    let top = '';
+    const y = this.poAnim ? box.scrollTop : 0;
+    let top = '', bar = '';
     if (po.champ != null) {
       const fin = po.series.find(s => s.round === 5), ct = S.teams[po.champ], mvp = po.fmvp && S.players[po.fmvp.pid];
       const rings = clients().filter(p => p.team === po.champ);
@@ -6018,40 +6139,26 @@ Object.assign(UI, {
         <p>Finali vinte ${Math.max(fin.wa, fin.wb)}-${Math.min(fin.wa, fin.wb)} contro i ${esc(teamName(S.teams[poLoser(fin)]))}${fin.g.length === 7 ? ', a gara 7' : ''}.</p>
         ${mvp ? `<p class="small">MVP delle Finali: <b class="tap" onclick="UI.player(${mvp.id})">${esc(mvp.name)}</b>${isClient(mvp) ? ' <span class="tag fa">tuo</span>' : ''} · ${po.fmvp.line}</p>` : ''}
         ${rings.length ? `<p class="po-ring">${ic('ring')} ${rings.map(p => `<b class="tap" onclick="UI.player(${p.id})">${esc(p.name)}</b>`).join(', ')} ${rings.length > 1 ? 'vincono' : 'vince'} l'anello!</p>` : ''}
-        ${S.phase === 'po' ? `<button class="btn primary big" onclick="UI.poClose();advance()">Continua la stagione ▶</button>` : ''}</div>`;
+        </div>`;
+      if (S.phase === 'po') bar = `<div class="tb-bar one"><button class="btn primary" id="po-go" onclick="UI.poClose();advance()">Continua la stagione ▶</button></div>`;
     } else if (live) {
-      const act = poActive(), my = myTeamIds(), feat = poFeatured();
-      const games = act.map(s => {
-        const h = poHome(s), mine = my.has(s.a) || my.has(s.b);
-        return `<div class="po-game ${mine ? 'mine' : ''} ${isGame7(s) ? 'g7' : ''}">
-          <div class="po-gl">${teamChip(s.a)}<span class="sd">${this.poSeed(s.a)}</span>${s.bo === 1 ? '<span class="muted">contro</span>' : `<b>${poWins(s, s.a)}</b><span class="muted">-</span><b>${poWins(s, s.b)}</b>`}<span class="sd">${this.poSeed(s.b)}</span>${teamChip(s.b)}</div>
-          <div class="po-gm">${isGame7(s) ? '<span class="po-g7">Gara 7</span> ' : ''}${s.bo === 1 ? 'Partita secca' : 'Gara ' + (s.g.length + 1)} a ${esc(S.teams[h].city)}${s.bo === 1 ? (s.round === 0 ? (s.slot === 0 ? ' · chi vince è settimo' : ' · chi perde è fuori') : ' · in palio l\'ottavo posto') : ' · ' + this.poStatus(s)}</div>
-          ${this.poAnim ? '' : `<button class="btn sm ${mine ? 'primary' : ''}" onclick="UI.poWatch(${s.id})">${ic('play')} Guarda</button>`}</div>`;
-      }).join('');
-      top = this.poAnim ? `<div class="po-acts"><button class="btn primary big" onclick="UI.poFast()">Vai subito al campione</button></div>
-        <div class="po-today"><div class="po-ch">Le serie</div>${games}</div>` : `<div class="po-acts">
-          <button class="btn primary big" onclick="UI.poWatch(${feat.id})">${ic('play')} Guarda ${S.teams[feat.a].abbr}-${S.teams[feat.b].abbr}${isGame7(feat) ? ', gara 7' : ''}</button>
-          <div class="po-acts2"><button class="btn" onclick="UI.poSim('day')">Simula la giornata</button><button class="btn" onclick="UI.poSim('round')">Simula il turno</button></div>
-          <button class="btn sm po-skip" onclick="UI.poSim('all')">Salta fino al campione</button></div>
-        <div class="po-today"><div class="po-ch">Si gioca oggi</div>${games}</div>`;
+      const feat = poFeatured();
+      bar = this.poAnim ? `<div class="tb-bar one"><button class="btn primary" onclick="UI.poFast()">Vai subito al campione</button></div>`
+        : `<div class="tb-bar"><button class="btn primary" id="po-watch" onclick="UI.poWatch(${feat.id})">${ic('play')} Guarda ${S.teams[feat.a].abbr}-${S.teams[feat.b].abbr}${isGame7(feat) ? ', gara 7' : ''}</button><button class="btn" id="po-sim" onclick="UI.poSimMenu()">Simula…</button></div>`;
     }
     const last = this.poLast && this.poLast.po === po ? this.poLast : null;
     const lastHtml = last && last.games.length ? `<div class="po-last"><div class="po-ch">${last.title}</div>
       ${last.games.map(G => `<div class="po-res ${G.mine ? 'mine' : ''}"><div class="po-rl">${G.g7 ? '<span class="po-g7">Gara 7</span>' : ''}${this.poGameTxt(G)}</div>
         <small class="muted">${G.result ? `<b class="gold">${esc(G.result)}</b>` : `${po.series[G.sid].bo === 1 ? 'Play-in' : 'Gara ' + G.n} · ${G.st}`}</small>${this.poMine(G)}${this.poNotes(G)}</div>`).join('')}</div>` : '';
-    const side = this.poSide;
-    const fin = po.series.find(s => s.round === 5);
-    box.innerHTML = deEmo(`<div class="po-panel" role="dialog" aria-label="Playoff">
+    const pin = this.poPlayin();
+    box.innerHTML = deEmo(`<div class="po-panel tb ${bar ? 'has-bar' : ''}" role="dialog" aria-label="Playoff">
       <div class="po-head"><div><div class="po-title">Playoff ${esc(po.season)}</div>
         <small>${po.champ != null ? 'Si è chiusa la stagione' : PO_ROUNDS[po.round] + (po.round >= 2 ? ' · al meglio delle 7 partite' : ' · partita secca')}</small></div>
         <button class="btn help" onclick="UI.poClose()" aria-label="Chiudi">${ic('x')}</button></div>
-      ${top}${lastHtml}
-      <div class="po-ch">Tabellone</div>
-      <div class="seg po-seg">${['E', 'W'].map(c => `<button class="${side === c ? 'on' : ''}" onclick="UI.poSide='${c}';UI.poDraw()">${CONF_NAME[c]}</button>`).join('')}</div>
-      ${this.poBracket(side)}
-      <div class="po-fin"><div class="po-ch">Finali</div>${this.poSeries(fin, '<div class="po-t"><b>Est</b></div><div class="po-t"><b>Ovest</b></div>')}</div>
-      <p class="small muted po-legend"><i class="po-dot"></i> squadre con tuoi clienti</p></div>`);
-    box.scrollTop = 0;
+      ${top}${this.poMineCards()}${po.round < 2 ? pin : ''}${this.poBoard()}
+      <p class="small muted po-legend">Tocca una serie per vedere le partite${this.poMyIds().size ? '. In arancione la strada dei tuoi clienti' : ''}.</p>
+      ${lastHtml}${po.round < 2 ? '' : pin}</div>${bar}`);
+    box.scrollTop = y;
   },
   // durante lo scorrimento si può andare subito alla fine
   poFast() { const po = S.po; this.poAnim = false; while (po.champ == null) { for (const s of poActive()) poPlay(s); po.day++; if (!poActive().length) poNextRound(); } save(); this.poLast = { po, title: 'Com\'è andata', games: [] }; this.poDraw(); },
@@ -6119,29 +6226,45 @@ Object.assign(UI, {
   cupDraw() {
     const F = S.cup.ff, box = document.getElementById('poview'); if (!box) return;
     clearInterval(this.poTimer); this.poTimer = null;
-    const seen = this.cupSeen, my = myTeamIds();
+    const seen = this.cupSeen, my = myTeamIds(), end = seen >= 3;
     const card = ([g, lbl], i) => {
-      const mine = my.has(g.a) || my.has(g.b), done = i < seen, next = i === seen;
-      const sc = done ? `<b>${g.sa}</b><span class="muted">-</span><b>${g.sb}</b>` : '<span class="muted">contro</span>';
-      return `<div class="po-game cup-game ${mine ? 'mine' : ''} ${i === 2 ? 'g7' : ''}">
-        <div class="po-gl">${teamChip(g.a)}${sc}${teamChip(g.b)}</div>
-        <div class="po-gm">${i === 2 ? `<span class="po-g7">Finale</span> ` : lbl + ' · '}${esc(S.teams[g.a].name)} contro ${esc(S.teams[g.b].name)}${done ? ` · vince il <b>${esc(S.teams[g.w].name)}</b>` : ''}</div>
-        ${done ? (this.cupReview && this.cupOk(g.G) ? `<button class="btn sm" onclick="UI.cupWatch(${i})">${ic('play')} Rivedi</button>` : '') + this.poMine(g.G)
-          : next ? `<div class="po-acts2"><button class="btn sm primary" id="cup-w${i}" onclick="UI.cupWatch(${i})">${ic('play')} Guarda in diretta</button><button class="btn sm" onclick="UI.cupSeen++;UI.cupDraw()">Solo il risultato</button></div>`
-          : '<small class="muted">Si gioca dopo le semifinali.</small>'}</div>`;
+      const done = i < seen;
+      return `<div class="po-game cup-game ${my.has(g.a) || my.has(g.b) ? 'mine' : ''} ${i === 2 ? 'g7' : ''}">
+        <div class="po-gm">${i === 2 ? '<span class="po-g7">Finale</span>' : lbl}${done ? ` · vince il <b>${esc(S.teams[g.w].name)}</b>` : ''}</div>
+        <div class="cup-vs">${esc(S.teams[g.a].name)} <b>${done ? `${g.sa}-${g.sb}` : 'contro'}</b> ${esc(S.teams[g.b].name)}</div>
+        ${done ? this.poMine(g.G) + (this.cupReview && this.cupOk(g.G) ? `<button class="btn sm" onclick="UI.cupWatch(${i})">${ic('play')} Rivedi</button>` : '')
+          : clients().filter(p => p.team === g.a || p.team === g.b).map(p => `<div class="po-me tap" onclick="UI.player(${p.id})" role="button">${avatarSVG(p, 30)}<span><b>${esc(p.name)}</b><small>gioca nel ${esc(S.teams[p.team].name)}</small></span></div>`).join('')}</div>`;
     };
-    // in finale ci vanno le vincenti: finché le semifinali non sono finite non si sa chi gioca
-    const games = this.cupGames().map((x, i) => i === 2 && seen < 2 ? `<div class="po-game g7"><div class="po-gm"><span class="po-g7">Finale</span> tra le vincenti delle semifinali</div></div>` : card(x, i)).join('');
-    const end = seen >= 3;
-    box.innerHTML = deEmo(`<div class="po-panel" role="dialog" aria-label="Final Four">
+    // prima la partita da giocare, poi quelle già viste
+    const all = this.cupGames(), list = end ? [2, 1, 0] : [seen, ...[1, 0].filter(i => i < seen)];
+    const bar = end ? `<div class="tb-bar one"><button class="btn primary" id="cup-end" onclick="UI.cupEnd()">${this.cupReview ? 'Chiudi' : 'Il campione ▶'}</button></div>`
+      : `<div class="tb-bar"><button class="btn primary" id="cup-w${seen}" onclick="UI.cupWatch(${seen})">${ic('play')} Guarda in diretta</button><button class="btn" id="cup-res" onclick="UI.cupSeen++;UI.cupDraw()">Solo il risultato</button></div>`;
+    box.innerHTML = deEmo(`<div class="po-panel tb has-bar" role="dialog" aria-label="Final Four">
       <div class="po-head"><div><div class="po-title">Final Four</div><small>${EU_CUP} · ${esc(F.host)}</small></div>
         ${this.cupReview ? `<button class="btn help" onclick="UI.cupEnd()" aria-label="Chiudi">${ic('x')}</button>` : ''}</div>
-      <p class="small cup-intro">Le quattro migliori d'Europa, una sera sola: semifinali e finale. ${seen ? '' : 'Guarda le partite in diretta o vai dritto al risultato.'}</p>
-      <div class="po-today">${games}</div>
-      <div class="po-acts">${end ? `<button class="btn primary big" id="cup-end" onclick="UI.cupEnd()">${this.cupReview ? 'Chiudi' : 'Il campione ▶'}</button>`
-        : `<button class="btn sm po-skip" id="cup-skip" onclick="UI.cupEnd()">Salta al campione</button>`}</div>
-      <p class="small muted po-legend"><i class="po-dot"></i> squadre con tuoi clienti · Se non vuoi guardarla, puoi spegnere la Final Four nelle Impostazioni.</p></div>`);
+      ${this.cupBoard(F.semis, F.fin, seen)}
+      ${seen < 2 ? '<p class="small cup-intro">La finale si gioca tra le vincenti delle semifinali, la stessa sera.</p>' : ''}
+      <div class="po-today">${list.map(i => card(all[i], i)).join('')}</div>
+      ${end ? '' : `<div class="po-acts"><button class="btn sm po-skip" id="cup-skip" onclick="UI.cupEnd()">Salta al campione</button></div>
+      <p class="small muted po-legend">Se non vuoi guardarla, puoi spegnere la Final Four nelle Impostazioni.</p>`}</div>${bar}`);
     box.scrollTop = 0;
+  },
+  // il tabellone della Final Four: le quattro squadre sotto, la finale sopra. seen = partite già scoperte
+  cupBoard(semis, fin, seen) {
+    const my = myTeamIds(), H = 384, xs = [12.5, 37.5, 62.5, 87.5], ids = [semis[0].a, semis[0].b, semis[1].a, semis[1].b], lines = [];
+    const club = (id, st, sz, lost, score, extra) => { const mine = clients().filter(p => p.team === id);
+      return `<div class="ff-club tap ${lost ? 'l' : ''} ${mine.length ? 'me' : ''}" style="${st}" role="button" onclick="UI.teamModal(${id})"><div class="ff-ring">${this.stakeCrest(S.teams[id], sz)}${mine.length ? `<span class="tb-av">${this.tbFaces(mine, lost)}</span>` : ''}</div>${score != null ? `<span class="sc">${score}</span>` : ''}<b>${esc(S.teams[id].name)}</b>${extra ? `<small>${esc(NATIONS[EU_NAT[S.teams[id].lg]].name)}</small>${mine.length ? `<span class="ff-me">${mine.map(p => esc(p.name.split(' ').pop())).join(', ')}</span>` : ''}` : ''}</div>`; };
+    const low = ids.map((id, i) => {
+      const g = semis[i >> 1], done = (i >> 1) < seen, w = done && g.w === id, me = my.has(id) && (!done || w);
+      lines.push([me + w, `<path d="M${xs[i]} 214V186H${i < 2 ? 25 : 75}V136" class="${me ? 'my' : w ? 'won' : ''}" ${me && !w ? 'stroke-dasharray="3 6"' : ''}/>`]);
+      return club(id, `left:${xs[i]}%;top:218px`, 46, done && !w, done ? (id === g.a ? g.sa : g.sb) : null, true);
+    }).join('');
+    const top = [0, 1].map(k => { const st = `left:${k ? 75 : 25}%;top:34px;width:44%`;
+      if (k >= seen) return `<div class="ff-club" style="${st}"><svg width="58" height="67" viewBox="0 0 40 46" aria-hidden="true"><path d="M3 4h34v18c0 11-8 18-17 21C11 40 3 33 3 22z" fill="rgba(255,214,90,.12)" stroke="#ffd65a" stroke-width="2" stroke-dasharray="4 3"/><text x="20" y="30" text-anchor="middle" fill="#ffd65a" font-family="BarlowC, Arial Narrow, sans-serif" font-weight="800" font-size="20">?</text></svg></div>`;
+      const id = semis[k].w; return club(id, st, 58, seen >= 3 && fin.w !== id, null, false); }).join('');
+    lines.sort((a, b) => a[0] - b[0]);
+    return `<div class="tb-board ff" style="height:${H}px"><svg viewBox="0 0 100 ${H}" preserveAspectRatio="none" aria-hidden="true">${lines.map(x => x[1]).join('')}</svg>
+      <div class="ff-h">${ic('trophy')} Finale</div>${seen >= 3 ? `<div class="ff-sc">${semis[0].w === fin.a ? `${fin.sa}-${fin.sb}` : `${fin.sb}-${fin.sa}`}</div>` : ''}${top}${low}</div>`;
   },
   // si può rivedere solo se tutti i giocatori ci sono ancora (chi si ritira d'estate sparisce)
   cupOk(G) { return !!G && ['h', 'a'].every(sd => G.box[sd].every(l => S.players[l.pid])); },
