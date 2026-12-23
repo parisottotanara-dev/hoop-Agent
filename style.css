@@ -1688,3 +1688,17 @@ button.pk.on { background: var(--acqua); font-weight: 800; }
 .dd .dd-l button { display: flex; align-items: center; width: 100%; min-height: 44px; padding: 6px 12px; text-align: left; font: italic 800 18px/1.15 var(--disp); color: var(--ink); background: none; border: 0; border-top: 1.5px solid #1d153033; border-radius: 0; box-shadow: none; }
 .dd .dd-l button:first-child { border-top: 0; } .dd .dd-l button[aria-selected=true] { background: #ffd23f; }
 .cl-pos { margin: 16px 0 8px; color: var(--panel); }
+/* ---------- Procuratore o presidente (scelta dell'utente del 23/12/2026): l'interruttore in alto e i colori del club ---------- */
+.hat { display: grid; grid-template-columns: 1fr 1fr; max-width: 1076px; margin: 8px auto 0; border: 2px solid var(--ink); border-radius: 8px; overflow: hidden; background: rgba(0,0,0,.28); }
+.hat button { display: flex; align-items: center; justify-content: center; gap: 7px; min-height: 44px; padding: 0 6px; border: 0; border-radius: 0; background: none; color: rgba(255,255,255,.8); font: italic 800 19px/1 var(--disp); }
+.hat button .ic { width: 18px; height: 18px; } .hat button.on { background: var(--acqua); color: var(--ink); }
+.hat i { font: normal 800 13px/18px var(--disp); min-width: 22px; border-radius: 10px; background: var(--accent); color: #fff; border: 1.5px solid var(--ink); }
+html:has(body.pz) { background: #7c2a3a; } body.pz { background-color: #7c2a3a; } body.pz::before { background: #3b1220 !important; }
+body.pz header.top { background: #3b1220 !important; border-bottom-color: #f2b705 !important; } body.pz .pg-sub { color: #ffe9e2; }
+body.pz .hat button.on, body.pz .cash-pill:not(.bad), body.pz .pv-chips button.on, body.pz .pr-sg button.on { background: #f2b705 !important; color: var(--ink) !important; }
+body.pz nav.tabs button.on { border-bottom-color: #f2b705 !important; } body.pz nav.tabs button.on .ic { color: #f2b705 !important; }
+.say { background: #fff6df; color: var(--ink); border: 2px solid var(--ink); border-radius: 8px; padding: 9px 11px; } #pr-live { display: grid; gap: 12px; }
+.two2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; } .two2 > div { border: 2px solid var(--ink); border-radius: 8px; padding: 9px 10px; display: grid; gap: 3px; align-content: start; color: var(--ink); }
+.two2 .ag { background: #d9ccff; } .two2 .pz1 { background: #ffe28a; } .two2 small { font-weight: 700; font-size: 12px; } .two2 b { font: italic 800 23px/1.05 var(--disp); }
+.pr .pr-warn { background: #ffd0c4; } .pr-off { opacity: .6; } .sv-own { width: 100%; margin-bottom: 8px; background: #f2b705; }
+@media (max-width: 374px) { body.pz nav.tabs button { font-size: 11.5px !important; letter-spacing: -.02em; padding-left: 1px; padding-right: 1px; } .hat button { font-size: 18px; } }

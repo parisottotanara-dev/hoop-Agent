@@ -126,11 +126,11 @@ function play([PROF, SEASONS]) {
       const m = presMaxOut(tid); if (S.phase === 'draft' && m > 0) { presTake(tid, m); M.taken = (M.taken || 0) + m; }
     }
     if (PROF !== 'favori') return;
-    for (const p of clients().filter(p => svOpen(p))) {
-      const own = presTeams().filter(id => id !== p.team && !svDone(p, id)).slice(0, SV_MAX); if (!own.length) continue;
-      survey(p.id, own); act('sondaggio in casa');
-      for (const o of S.offers.filter(o => o.pid === p.id && presOn(o.teamId)).sort((a, b) => b.salary - a.salary).slice(0, 1))
-        if (p.ovr >= 60) { acceptOffer(o.id); if (p.team === o.teamId) { act('cliente in casa'); M.home = (M.home || 0) + 1; M.homeTop = Math.max(M.homeTop || 0, p.ovr); } }
+    for (const p of clients().filter(p => p.team == null && !p.school || euMktable(p) && !presOn(p.team))) {
+      const tid = presTeams().filter(id => id !== p.team && !presCliSwap(p, id) && !presCliWhy(p, id)).sort((a, b) => presRoom(b) - presRoom(a))[0];
+      if (tid == null || !presCanTry(p) || p.ovr < 60) continue;
+      const r = presCliOffer(tid, p.id, Math.min(presRoom(tid), presAsk(p, tid) * 1.5), 3); act('offerta in casa'); // li strapaga finché può
+      if (p.team === tid) { act('cliente in casa'); M.home = (M.home || 0) + 1; M.homeTop = Math.max(M.homeTop || 0, p.ovr); }
     }
   }
   // clienti che chiedono di essere ceduti: scambio

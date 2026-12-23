@@ -28,24 +28,22 @@ const DEV = process.argv[2] || 'iPhone SE', SHOTS = process.argv[3];
   });
   ok(await pg.evaluate(() => !presTeams().length && !S.pres), 'con il 95% non si è ancora presidenti');
   await pg.evaluate(() => UI.doStake(TID)); await pg.waitForTimeout(100);
-  ok(await pg.locator('.pg').first().textContent() === 'Ufficio del presidente', 'con il 100% deve aprirsi l\'ufficio');
+  ok(await pg.locator('.pg').first().textContent() === 'La squadra' && await pg.evaluate(() => document.body.classList.contains('pz')), 'con il 100% deve aprirsi il lato presidente');
   await see('p1-ufficio');
 
   // palazzetto: più è caro, meno gente
-  await pg.click('#pr-hall'); await see('p2-palazzetto');
+  await pg.click('#ptab-hall'); await see('p2-palazzetto');
   const q = await pg.evaluate(() => { const r = presRef(S.teams[TID]); return [0.5, 1, 1.8].map(k => presNext(TID, r * k)).map(n => (n.lo + n.hi) / 2); });
   ok(q[0] > q[1] && q[1] > q[2], 'il prezzo deve cambiare gli spettatori: ' + q);
   const p0 = await pg.textContent('#pr-p'); await pg.click('.pr-sl .btn >> nth=1'); ok(await pg.textContent('#pr-p') !== p0, 'il + deve alzare il prezzo di un dollaro');
-  await pg.click('.pv-back');
 
   // allenatore: esonero, vice, ingaggio
-  await pg.click('#pr-coach'); await see('p3-allenatore');
+  await pg.click('#ptab-coach'); await see('p3-allenatore');
   await pg.evaluate(() => { pres(TID).cash = 2e6; });
   await pg.click('#pr-fire'); await pg.click('#pr-ok');
   ok(await pg.evaluate(() => pres(TID).coach.k === 'vice' && pres(TID).cash < 2e6), 'l\'esonero costa la buonuscita e mette il vice');
   await pg.click('.pr-hire >> nth=0');
   ok(await pg.evaluate(() => pres(TID).coach.k !== 'vice'), 'l\'ingaggio deve cambiare allenatore');
-  await pg.click('.pv-back');
 
   // mercato con il direttore sportivo
   await pg.evaluate(() => { let g = 0; while (pres(TID).props.length < 1 && g++ < 60) presPropose(TID); });
@@ -63,13 +61,13 @@ const DEV = process.argv[2] || 'iPhone SE', SHOTS = process.argv[3];
   ok(nn, 'il progetto si cambia una volta a stagione');
 
   // faccio io
-  await pg.click('#pr-io'); await see('p5-faccio-io');
+  await pg.click('#pr-io'); await pg.click('#pl-buy'); await see('p5-faccio-io');
   ok(await pg.locator('.al-cards .fg').count() > 0, 'deve esserci qualcuno da prendere');
   await pg.click('.al-cards .fg >> nth=0'); await see('p6-proposta');
   const od = await pg.evaluate(() => { const T = presTargets(TID)[0], a = presAsk(T.p, TID), y = presYears(T.p); return [0.8, 1, 1.15].map(k => presOdds(T.p, TID, a * k, y)); });
   ok(od[0] < od[1] && od[1] <= od[2], 'più offri, più è probabile il sì: ' + od);
   await pg.click('#pr-offer'); await pg.waitForTimeout(50);
-  await pg.evaluate(() => { UI.closeModal(); UI.presL = 'ros'; UI.render(); }); await see('p7a-campo'); await pg.click('.tm-p >> nth=0'); await see('p7-rosa');
+  await pg.evaluate(() => { UI.presGo('ros'); }); await see('p7a-campo'); await pg.click('.tm-p >> nth=0'); await see('p7-rosa');
   const go = await pg.evaluate(() => { pres(TID).cash = 3e6; const p = rosterOf(TID).filter(x => !isClient(x)).sort((a, b) => a.ovr - b.ovr)[0]; let g = 0; while (rosterOf(TID).length < 13 && g++ < 5) { const x = presTargets(TID)[0]; if (x) presSign(TID, x.p, x.ask, 1); } const r = presLetGo(TID, p.id); return r.done && p.team !== TID; });
   ok(go, 'cedere un giocatore deve toglierlo dalla rosa');
   await pg.evaluate(() => UI.closeModal());
@@ -95,7 +93,7 @@ const DEV = process.argv[2] || 'iPhone SE', SHOTS = process.argv[3];
   });
   ok(!run.nan && run.att > 0 && !run.touched && run.size >= 11, 'stagione da presidente: ' + JSON.stringify(run));
   await pg.evaluate(() => { S.inbox = []; pres(TID).mode = 'ds'; UI.presGo(); }); await see('p10-dopo');
-  await pg.evaluate(() => { UI.sub.staff = null; UI.render(); }); await see('p11-staff');
+  await pg.evaluate(() => { UI.go('staff'); }); await see('p11-staff');
   await pg.evaluate(() => UI.open('staff', 'inv')); await see('p12-quote');
 
   // una squadra della lega americana e il salvataggio vecchio con il 100% ma senza ufficio
