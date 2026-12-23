@@ -59,7 +59,9 @@ const { chromium, devices } = require('playwright');
     // 5. rivali che puntano i campioni di chi è in cima
     S.rep = 85; S.unl.assalti = true; S.phase = 'reg'; S.week = 6; S.inbox = [];
     const star = clients().find(p => !p.school) ; star.ovr = 86; star.team = star.team ?? 0; star.years = 1; star.assault = null; star.morale = 70;
-    let k = 0; while (!S.inbox.some(e => e.ev === 'assalto') && k++ < 200) { star.assault = null; rivalAssaultWeek(); }
+    let k = 0; while (!S.inbox.some(e => e.ev === 'assalto') && k++ < 200) { star.assault = S.assaultS = S.poachT = null; rivalAssaultWeek(); }
+    // uno solo a stagione: con tanti campioni in scadenza non ne arrivano altri
+    { const n = S.inbox.length; for (let i = 0; i < 200; i++) rivalAssaultWeek(); out.assaltiInPiu = S.inbox.length - n; if (out.assaltiInPiu) throw new Error('troppi assalti dei rivali'); }
     const ev = S.inbox.find(e => e.ev === 'assalto');
     out.assalto = ev ? { titolo: ev.title, tentativi: k, scelte: EVENTS.find(e => e.id === 'assalto').choices.map(ch => ch.label + ': ' + choiceHint(ch, ev, star)) } : 'MAI';
     if (ev) { resolveEvent(ev.id, 0); out.dopoAssalto = { cliente: isClient(star), commissione: star.comm }; }
