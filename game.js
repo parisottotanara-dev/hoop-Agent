@@ -4258,6 +4258,35 @@ let stepTimer = null;
 // si scrive in milioni ("1,2 M" e non "1200 k"; richiesta dell'utente del 16/12/2026).
 const stepShow = (v, suf) => suf === 'k' && v >= 1000 ? [+(v / 1000).toFixed(4), 'M'] : [v, suf];
 const stepTxt = n => String(n).replace('.', ',');
+/* Menu a tendina in stile album (scelta dell'utente del 23/12/2026: niente <select>, che sul telefono apre il menu di iPhone o Android).
+   Il valore sta in un campo nascosto con l'id, come negli altri campi: onchange scatta quando si sceglie una voce diversa.
+   opts: coppie [valore, testo]; pre: parola fissa davanti nel pulsante ("Ordina: "). */
+function dropdown(id, opts, cur, { on = '', label = '', pre = '' } = {}) {
+  const c = opts.find(([k]) => String(k) === String(cur)) || opts[0], cap = x => x[0].toUpperCase() + x.slice(1);
+  return `<div class="dd" id="${id}-dd"><input type="hidden" id="${id}" value="${c[0]}"${on ? ` onchange="${on}"` : ''}>
+    <button type="button" class="dd-b" aria-haspopup="listbox" aria-expanded="false" aria-label="${label || pre || 'Scegli'} ${c[1]}" data-l="${label || pre || 'Scegli'}" onclick="ddOpen(this)"><span>${pre}<b>${pre ? c[1] : cap(c[1])}</b></span><i></i></button>
+    <div class="dd-l" role="listbox" hidden>${opts.map(([k, x]) => `<button type="button" role="option" data-v="${k}" aria-selected="${k === c[0]}" onclick="ddPick(this)">${cap(x)}</button>`).join('')}</div></div>`;
+}
+function ddClose() {
+  document.querySelectorAll('.dd.open').forEach(d => { d.classList.remove('open'); d.querySelector('.dd-l').hidden = true; d.querySelector('.dd-b').setAttribute('aria-expanded', 'false'); });
+}
+function ddOpen(b) {
+  const d = b.closest('.dd'), was = d.classList.contains('open'), l = d.querySelector('.dd-l');
+  ddClose(); if (was) return;
+  d.classList.add('open'); l.hidden = false; b.setAttribute('aria-expanded', 'true');
+  l.scrollIntoView({ block: 'nearest' });
+}
+function ddPick(o) {
+  const d = o.closest('.dd'), i = d.querySelector('input'), b = d.querySelector('.dd-b'); ddClose();
+  if (i.value === o.dataset.v) return b.focus();
+  i.value = o.dataset.v;
+  d.querySelectorAll('[role=option]').forEach(x => x.setAttribute('aria-selected', x === o));
+  const pre = b.querySelector('span').firstChild.nodeType === 3; // con la parola davanti la voce resta minuscola
+  b.querySelector('b').textContent = pre ? o.textContent[0].toLowerCase() + o.textContent.slice(1) : o.textContent;
+  b.setAttribute('aria-label', b.dataset.l + ' ' + o.textContent);
+  i.dispatchEvent(new Event('change', { bubbles: true }));
+}
+document.addEventListener('click', e => { if (!e.target.closest('.dd')) ddClose(); });
 function stepper(id, v, step, min, max, suf) {
   const [dv, ds] = stepShow(v, suf);
   return `<div class="stepper" data-id="${id}" data-step="${step}" data-min="${min}" data-max="${max}" data-suf="${suf}">
@@ -4825,7 +4854,7 @@ const UI = {
     const mode = v === 'offers' ? 'offers' : 'client', k = this.CL_SORT[S.clSort] ? S.clSort : 'ovr', none = 'Nessuno, per ora.';
     if (list.length < 2) return this.figure(list, 'clients', v, none, mode);
     const l = [...list].sort((a, b) => this.CL_SORT[k][1](a, b) || b.ovr - a.ovr);
-    return `<div class="cl-sort"><select id="cl-sort" onchange="UI.clSort(this.value)" aria-label="Ordina i clienti">${Object.entries(this.CL_SORT).map(([x, [t]]) => `<option value="${x}" ${x === k ? 'selected' : ''}>Ordina: ${t}</option>`).join('')}</select></div>
+    return `<div class="cl-sort">${dropdown('cl-sort', Object.entries(this.CL_SORT).map(([x, [t]]) => [x, t]), k, { on: 'UI.clSort(this.value)', label: 'Ordina i clienti:', pre: 'Ordina: ' })}</div>
       ${k === 'pos' ? POS_LIST.map(pos => [pos, l.filter(p => p.pos === pos)]).filter(([, ps]) => ps.length).map(([pos, ps]) => `<h3 class="tt cl-pos">${POS_NAME[pos][0].toUpperCase() + POS_NAME[pos].slice(1)}</h3>${this.figure(ps, 'clients', v + pos, none, mode)}`).join('')
         : this.figure(l, 'clients', v, none, mode)}`;
   },
@@ -5037,9 +5066,9 @@ const UI = {
         <div class="pv-chips">${['', ...POS].map(x => `<button class="${(this.pos || '') === x ? 'on' : ''}" onclick="UI.pos='${x}';UI.render()">${x || 'Tutti'}</button>`).join('')}</div>
         <div class="pv-chips seen-chips" id="f-seen"><button id="f-talk" class="${this.talkOnly ? 'on' : ''}" onclick="UI.talkOnly=!UI.talkOnly;UI.render()">${ic('chat')} Alla portata</button>${kids ? [['si', 'Osservati'], ['no', 'Da osservare']].map(([k, x]) => `<button class="${this.seen === k ? 'on' : ''}" onclick="UI.seen=UI.seen==='${k}'?'':'${k}';UI.render()">${ic(k === 'si' ? 'eye' : 'search')} ${x}</button>`).join('') : ''}</div>
         <div class="filters">
-          <select id="f-sort" onchange="UI.sort=this.value;UI.render()" aria-label="Ordina">${[['ovr', 'Ordina: valutazione'], ['pot', 'Ordina: potenziale'], ['age', 'Ordina: più giovani'], ['val', 'Ordina: valore']].map(([k, x]) => `<option value="${k}" ${this.sort === k ? 'selected' : ''}>${x}</option>`).join('')}</select>
+          ${dropdown('f-sort', [['ovr', 'valutazione'], ['pot', 'potenziale'], ['age', 'più giovani'], ['val', 'valore']], this.sort, { on: 'UI.sort=this.value;UI.render()', label: 'Ordina per', pre: 'Per ' })}
           <input id="f-q" placeholder="Cerca nome…" value="${esc(this.q)}" onchange="UI.q=this.value;UI.render()" aria-label="Cerca">
-          <select id="f-zone" onchange="UI.zone=this.value;UI.render()" aria-label="Dove">${[['', 'Ovunque'], ['E', 'Europa'], ...EU_LEAGUES.map(([lg]) => [lg, '· ' + NATIONS[EU_NAT[lg]].name]), ['L', 'Lega americana' + (lgOpen() ? '' : ' (chiusa)')]].map(([k, x]) => `<option value="${k}" ${(this.zone || '') === k ? 'selected' : ''}>${x}</option>`).join('')}</select>
+          ${dropdown('f-zone', [['', 'Ovunque'], ['E', 'Europa'], ...EU_LEAGUES.map(([lg]) => [lg, NATIONS[EU_NAT[lg]].name]), ['L', 'Lega americana' + (lgOpen() ? '' : ' (chiusa)')]], this.zone || '', { on: 'UI.zone=this.value;UI.render()', label: 'Dove:' })}
         </div>
         ${!lgOpen() ? `${qh(`I giocatori della lega americana e dei college per ora non ti rispondono: arriverà il momento quando avrai reputazione ${LEAGUE_REP}, o prima se un tuo cliente viene scelto al Draft quando hai già un po' di nome.`, 'Perché il lucchetto')}` : ''}
         ${this.figure(list, 'market', v, v === 'target' ? 'Nessun obiettivo ancora: apri un prospetto e premi <b>Coltiva</b> per creare un legame.' : 'Nessun giocatore con questi filtri.')}`;
@@ -5425,7 +5454,7 @@ const UI = {
       <p class="small">Lui: <span class="sv-j ${j.cls}">${j.word}</span> <span class="muted">(${esc(j.why)})</span>. Spazio nel loro monte ingaggi: <b>${fmtM(room)}</b>.</p>
       <div class="neg-form">
         <div class="lbl">Stipendio che proponi (all'anno)${salStepper('pu-s', v, tid, room)}</div>
-        <label>Anni<select id="pu-y" onchange="UI.pushCalc(${pid}, ${tid})">${[1, 2, 3, 4, 5].map(y => `<option ${y === preferredYears(p) ? 'selected' : ''}>${y}</option>`).join('')}</select></label>
+        <div class="lbl">Anni${dropdown('pu-y', [1, 2, 3, 4, 5].map(y => [y, y === 1 ? '1 anno' : y + ' anni']), preferredYears(p), { on: `UI.pushCalc(${pid}, ${tid})`, label: 'Anni:' })}</div>
       </div>
       <label class="pr-row"><input type="checkbox" id="pu-l" onchange="UI.pushCalc(${pid}, ${tid})"><span>Convincili: cena con il direttore sportivo e un video dei suoi canestri migliori (${fmt$(pushCost(p, tid))})</span></label>
       <div class="tk-odds"><span>Probabilità che dicano sì</span><b id="pu-c">-</b></div>
@@ -5532,7 +5561,7 @@ const UI = {
       ${sel.final ? '<p class="small warn">Dicono che è la loro ultima offerta. Se chiedi di più rischi che se ne vadano, ma a volte è un bluff.</p>' : ''}
       <div class="neg-form">
         <div class="lbl">Stipendio che chiedi (all'anno)${salStepper('ask', sel.salary * (sel.final ? 1.06 : 1.12), sel.teamId)}</div>
-        <label>Anni<select id="yrs">${[1, 2, 3, 4, 5].map(y => `<option ${y === sel.years ? 'selected' : ''}>${y}</option>`).join('')}</select></label>
+        <div class="lbl">Anni${dropdown('yrs', [1, 2, 3, 4, 5].map(y => [y, y === 1 ? '1 anno' : y + ' anni']), sel.years, { label: 'Anni:' })}</div>
       </div>
       ${qh(`Ogni squadra ha un limite che non dice. Più chiedi vicino a quel limite, più ci pensano: a volte accettano, a volte rilanciano a metà strada. Ogni rilancio consuma la loro pazienza, e chiedere troppo la fa finire prima. Quando dicono "ultima offerta" possono bluffare, ma se dicono sul serio e insisti, se ne vanno. <b>Contratto corto</b>: se migliora, il prossimo sarà più ricco (e anche la tua commissione), ma rischi se si infortuna o cala. <b>Contratto lungo</b>: soldi sicuri. ${p.age >= 30 ? 'A questa età preferisce la sicurezza.' : hasTrait(p, 'ambizioso') && p.age <= 25 ? 'Da ambizioso preferirebbe un contratto corto.' : ''}`)}
       <div class="actions">
@@ -5982,7 +6011,7 @@ const UI = {
       <p class="small">Con la tua reputazione la banca ti presta fino a <b>${fmt$(max)}</b> al <b>${rate}%</b> l'anno. Lo restituisci a rate ogni settimana e puoi chiuderlo prima quando vuoi.</p>
       <div class="neg-form">
         <div class="lbl">Quanto chiedi${stepper('loan-a', v, 50, 50, max / 1000, 'k')}</div>
-        <label>In quante stagioni lo restituisci<select id="loan-y" onchange="UI.loanCalc()">${[2, 3, 4, 5].map(y => `<option value="${y}" ${y === 3 ? 'selected' : ''}>${y} stagioni</option>`).join('')}</select></label>
+        <div class="lbl">In quante stagioni lo restituisci${dropdown('loan-y', [2, 3, 4, 5].map(y => [y, y + ' stagioni']), 3, { on: 'UI.loanCalc()', label: 'Stagioni:' })}</div>
       </div>
       <p class="loan-sum" id="loan-sum"></p>
       <div class="actions"><button class="btn primary" onclick="UI.doLoan()">Firma il prestito</button><button class="btn" onclick="UI.closeModal()">Lascia stare</button></div>`);
@@ -6013,7 +6042,7 @@ const UI = {
 };
 
 document.getElementById('modal').addEventListener('click', e => { if (e.target.id === 'modal') UI.closeModal(); });
-document.addEventListener('keydown', e => { if (e.key === 'Escape') UI.closeModal(); });
+document.addEventListener('keydown', e => { if (e.key !== 'Escape') return; if (document.querySelector('.dd.open')) ddClose(); else UI.closeModal(); });
 
 /* ================================================================== */
 /* Tutorial con Coach Gigi                                             */

@@ -40,12 +40,22 @@ const DEV = process.argv[2] || 'iPhone SE', SHOTS = process.argv[3];
   ok(n > 5, 'servono clienti per la prova: ' + n);
   const key = { ovr: 'p=>-p.ovr', pos: 'p=>POS_LIST.indexOf(p.pos)', pot: 'p=>-p.pot', age: 'p=>p.age', sal: 'p=>p.team!=null?-p.salary:0', end: 'p=>p.team!=null?p.years:99', rel: 'p=>p.morale' };
   for (const [k, f] of Object.entries(key)) {
-    await pg.selectOption('#cl-sort', k);
+    if (await pg.inputValue('#cl-sort') !== k) { await pg.click('#cl-sort-dd .dd-b'); if (k === 'pos') await see('r3-menu'); await pg.click(`#cl-sort-dd [data-v=${k}]`); }
     const v = await pg.evaluate(f => [...document.querySelectorAll('main .fg')].map(e => eval(f)(P(+e.getAttribute('onclick').match(/\d+/)[0]))), f);
     ok(v.length === Math.min(n, k === 'pos' ? n : 12) && v.every((x, i) => !i || v[i - 1] <= x), `ordine "${k}" sbagliato: ${v}`);
     if (k === 'pos' || k === 'pot') await see('r2-clienti-' + k);
   }
   ok(await pg.evaluate(() => JSON.parse(localStorage.getItem(SAVE_KEY)).clSort) === 'rel', 'l\'ordine scelto va ricordato');
+  // il menu: si chiude toccando fuori e con le altre schermate (Mercato, trattativa, prestito)
+  await pg.click('#cl-sort-dd .dd-b'); await pg.click('.pg'); ok(!(await pg.locator('.dd.open').count()), 'toccando fuori il menu si chiude');
+  await pg.evaluate(() => { UI.tab = 'market'; UI.sub.market = 'fa'; UI.render(); });
+  if (!(await pg.locator('#f-zone-dd').count())) bad.push('manca il menu del Mercato');
+  else { ok(await pg.evaluate(() => [...document.querySelectorAll('.dd-b span')].every(e => e.scrollWidth <= e.clientWidth + 1)), 'nel Mercato la scritta di un menu è tagliata');
+    await pg.click('#f-zone-dd .dd-b'); await see('r4-mercato'); await pg.click('#f-zone-dd [data-v=E]'); ok(await pg.evaluate(() => UI.zone) === 'E', 'la zona del Mercato deve cambiare'); }
+  await pg.evaluate(() => { S.rep = 40; UI.loanModal(); }); await pg.click('#loan-y-dd .dd-b'); await see('r5-prestito');
+  const s0 = await pg.textContent('#loan-sum'); await pg.click('#loan-y-dd [data-v="5"]');
+  ok(await pg.inputValue('#loan-y') === '5' && await pg.textContent('#loan-sum') !== s0, 'cambiando le stagioni deve cambiare la rata');
+  ok(!(await pg.locator('select').count()), 'nel gioco non devono restare menu del telefono');
   console.log(bad.length ? 'PROBLEMI:\n' + bad.join('\n') : `ROSA E CLIENTI OK (${DEV})`);
   await b.close(); process.exit(bad.length ? 1 : 0);
 })();
