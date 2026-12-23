@@ -1651,13 +1651,14 @@ function happiness(p) {
   ];
   const tot = rows.reduce((s, r) => s + r.v * (r.main ? 2 : 1), 0) / 4;
   const worst = [...rows].sort((a, b) => (a.v * (a.main ? 2 : 1)) - (b.v * (b.main ? 2 : 1)))[0];
+  const own = presOn(t.id); // nella tua squadra decidi tu, da presidente
   let wish;
-  if (free && worst.v >= -0.2) wish = `Il contratto scade ${endTxt(p)}: sarà il momento di farlo pagare quanto vale, e salirà anche la tua commissione.${eu ? ' Se non vuoi aspettare, mettilo sul mercato: chi lo prende lo paga di più.' : ''}`;
+  if (free && worst.v >= -0.2) wish = `Il contratto scade ${endTxt(p)}: sarà il momento di farlo pagare quanto vale, e salirà anche la tua commissione.${eu && !own ? ' Se non vuoi aspettare, mettilo sul mercato: chi lo prende lo paga di più.' : ''}`;
   else if (worst.v >= 0.2) wish = 'Sta bene dov\'è: non toccare niente.';
-  else if (worst.k === 'min') wish = `Vuole più spazio: una squadra che cerca ${POS_ART[p.pos]} potrebbe farlo giocare di più. Puoi proporgli uno scambio.`;
+  else if (worst.k === 'min') wish = `Vuole più spazio: una squadra che cerca ${POS_ART[p.pos]} potrebbe farlo giocare di più. ${own ? 'Da presidente puoi trovargliela tu.' : eu ? 'Puoi metterlo sul mercato.' : 'Puoi proporgli uno scambio.'}`;
   else if (worst.k === 'pay') wish = 'Per ora gli va bene così: al prossimo contratto punterà un po\' più in alto.';
   else {
-    const move = eu ? 'Mettilo sul mercato e cercagli un club che' : 'Proponi uno scambio verso una squadra che';
+    const move = own ? 'Da presidente puoi mandarlo in una squadra che' : eu ? 'Mettilo sul mercato e cercagli un club che' : 'Proponi uno scambio verso una squadra che';
     wish = pr === 'europa' ? 'Vuole giocare in Europa: può rescindere con "Torna in Europa" qui nella sua scheda, oppure aspetta la scadenza del contratto e cercagli un club europeo.'
       : pr === 'citta' ? `${move} gioca in una grande città.`
       : `${move} punta in alto.`;
