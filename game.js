@@ -1798,6 +1798,7 @@ function createEvent(e, p) {
   S.recentEv.push(e.id);
   if (S.recentEv.length > 45) S.recentEv.shift();
   if (p) p.lastEv = S.turn;
+  if (e.id === 'assalto' || e.id === 'rivale') S.poachT = S.turn;
 }
 // Il carattere pesa sulla scelta: imprevisti "suoi" molto più probabili, altri più o meno probabili
 function pickByTrait(pool, p) {
@@ -1835,8 +1836,8 @@ function genWeeklyEvents() {
     let p = null, pool = [];
     for (let tries = 0; tries < 6 && !pool.length; tries++) {
       p = free.length && !chance(0.1) ? pick(free) : null;
-      if (p && p.morale < 35 && p.giftLoyal !== S.season && chance(hasTrait(p, 'leale') ? 0.15 : 0.5)) pool = EVENTS.filter(e => e.id === 'rivale');
-      else pool = EVENTS.filter(e => !e.rare && !e.manual && (!e.trait || hasTrait(p, e.trait)) && condOk(e, p) && !S.recentEv.includes(e.id));
+      if (p && p.morale < 35 && p.giftLoyal !== S.season && poachOk() && chance(hasTrait(p, 'leale') ? 0.15 : 0.5)) pool = EVENTS.filter(e => e.id === 'rivale');
+      else pool = EVENTS.filter(e => !e.rare && !e.manual && (e.id !== 'rivale' || poachOk()) && (!e.trait || hasTrait(p, e.trait)) && condOk(e, p) && !S.recentEv.includes(e.id));
     }
     if (pool.length) createEvent(pickByTrait(pool, p), p);
   }
@@ -3382,18 +3383,20 @@ function advance() {
 }
 
 // In cima tira vento: chi guida la classifica delle agenzie si vede puntare i campioni con il contratto in scadenza
+const POACH_SAFE = 75, POACH_GAP = 10; // chi ha un ottimo rapporto non si fa tentare; settimane di pace tra un tentativo dei rivali e l'altro
+const poachOk = () => S.turn - (S.poachT ?? -99) >= POACH_GAP;
 function rivalAssaultWeek() {
   if (S.phase !== 'reg' || S.week < 3 || S.week > 19 || !unl('assalti')) return;
   const rank = UI.agencyRanking().findIndex(r => r.mine) + 1;
   const heat = rank === 1 ? 1 : rank === 2 ? 0.6 : S.rep >= 80 ? 0.5 : 0;
   const e = heat && EVENTS.find(x => x.id === 'assalto');
-  if (!e) return;
-  for (const p of shuffle(clients())) {
-    if (p.ovr < 80 || p.team == null || p.years !== 1 || p.assault === S.season || S.inbox.some(x => x.pid === p.id)) continue;
-    if (!chance(0.09 * heat)) continue;
-    p.assault = S.season; createEvent(e, p);
-    return;
-  }
+  // uno solo a stagione in tutta l'agenzia, quanti che siano i campioni in scadenza: prima il tiro era per ogni cliente
+  // e chi ne aveva tanti ne riceveva anche 8 l'anno (segnalato da un giocatore il 23/12/2026)
+  if (!e || S.assaultS === S.season || !poachOk() || !chance(0.07 * heat)) return;
+  const p = pick(clients().filter(p => p.ovr >= 80 && p.team != null && p.years === 1 && p.morale < POACH_SAFE
+    && S.season - (p.assault ?? -99) >= 3 && !S.inbox.some(x => x.pid === p.id)));
+  if (!p) return;
+  p.assault = S.assaultS = S.season; createEvent(e, p);
 }
 // prima stagione: il giovane con cui si comincia ha la sua esplosione a metà campionato
 function firstBoom() {
