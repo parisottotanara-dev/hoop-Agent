@@ -509,10 +509,10 @@ const PresUI = {
         ${this.caselle([{ wide: true, id: 'pr-rosa', ic: 'users', t: 'La rosa', s: `${ros.length} giocatori, ${exp.length} in scadenza`, c: '#4b2c83', on: "UI.presL='ros';UI.presRos()" }])}`;
     } else {
       const L = this.presL, tg = L === 'buy' ? (no ? [] : presTargets(tid)).filter(x => !this.presPos || x.p.pos === this.presPos) : [];
-      const list = L === 'buy' ? tg.map(x => [x.p, `Chiede ${fmtM(x.ask)}${x.p.team != null ? ` + ${fmt$(presFee(x.p))}` : ''}`]) : (L === 'exp' ? exp : ros).map(p => [p, `${fmtM(p.salary)}, ${p.years === 1 ? 'scade in estate' : `ancora ${p.years} anni`}`]);
+      const list = L === 'buy' ? tg.map(x => [x.p, `Chiede ${fmtM(x.ask)}${x.p.team != null ? ` + ${fmt$(presFee(x.p))}` : ''}`]) : exp.map(p => [p, `${fmtM(p.salary)}, ${p.years === 1 ? 'scade in estate' : `ancora ${p.years} anni`}`]);
       body = `${facts}<div class="pv-chips">${[['buy', 'Da prendere'], ['exp', 'In scadenza'], ['ros', 'La rosa']].map(([k, l]) => `<button class="${k === L ? 'on' : ''}" onclick="UI.presL='${k}';UI.mkMore['pres:l']=0;UI.render()">${l}</button>`).join('')}</div>
         ${L === 'buy' && !no ? `<div class="pv-chips seen-chips">${POS_LIST.map(k => `<button class="${this.presPos === k ? 'on' : ''}" onclick="UI.presPos=UI.presPos==='${k}'?null:'${k}';UI.render()">${POS_NAME[k][0].toUpperCase() + POS_NAME[k].slice(1)}</button>`).join('')}</div>` : ''}
-        ${L === 'buy' && no ? `<div class="bx mu">${no}</div>` : this.prCards(tid, list, L === 'buy' ? 'Nessuno che possiate permettervi.' : 'Nessuno.')}`;
+        ${L === 'buy' && no ? `<div class="bx mu">${no}</div>` : L === 'ros' ? `<div class="bx">${this.prRos(tid)}</div>` : this.prCards(tid, list, L === 'buy' ? 'Nessuno che possiate permettervi.' : 'Nessuno.')}`;
     }
     return `<h2 class="pg">Squadra e mercato</h2><p class="pg-sub">Decidi tu tutto, oppure solo i sì e i no.</p>
       <div class="pr-sg"><button class="${ds ? '' : 'on'}" id="pr-io" onclick="UI.presMode('io')">Faccio io</button><button class="${ds ? 'on' : ''}" id="pr-ds" onclick="UI.presMode('ds')">Direttore sportivo</button></div>${body}`;
@@ -525,7 +525,8 @@ const PresUI = {
     return `<div class="al-cards">${list.slice(0, n).map(([p, x]) => this.figura(p, 'award').replace(`UI.player(${p.id})`, `UI.presPlayer(${tid},${p.id})`).replace(/<span class="ag[^>]*>.*?<\/span>/, `<span class="ag">${isClient(p) ? 'Tuo cliente · ' : ''}${x}</span>`)).join('')}</div>
       ${list.length > n ? `<button class="btn" onclick="UI.mkMore['pres:l']=${n + 12};UI.render()">Mostra altri</button>` : ''}`;
   },
-  presRos() { const tid = this.presT; this.openModal(`<h3>La rosa</h3><p class="mu">Tocca un giocatore per rinnovarlo o lasciarlo andare.</p>${rosterOf(tid).sort(rotCmp).map(p => `<button class="tm-p ${isClient(p) ? 'mine' : ''}" onclick="UI.presPlayer(${tid},${p.id})">${avatarSVG(p, 34)}<span class="tm-i"><b>${esc(p.name)}${isClient(p) ? ' <span class="tag fa">tuo</span>' : ''}</b><small>${p.pos} · ${p.age} anni · ${fmtM(p.salary)}, ${p.years === 1 ? 'scade in estate' : `ancora ${p.years} anni`}</small></span><span class="tm-o"><small>VAL</small><b class="ovb t-${ovrTier(p)}">${p.ovr}</b></span></button>`).join('')}`); },
+  prRos(tid) { return this.rosterCourt(tid, p => `UI.presPlayer(${tid},${p.id})`, p => `${fmtM(p.salary)}, ${p.years === 1 ? 'scade in estate' : `ancora ${p.years} anni`}`); },
+  presRos() { this.openModal(`<h3>La rosa</h3><p class="mu">Tocca un giocatore per rinnovarlo o lasciarlo andare.</p>${this.prRos(this.presT)}`); },
   prProp(tid, x) {
     const p = P(x.pid), y = x.xid != null ? P(x.xid) : null, left = x.exp - S.turn;
     const [tag, cls, yes, nope] = { sign: ['Da prendere', 'g', 'Sì, prendilo', 'No'], renew: ['Da rinnovare', 'g', 'Sì, rinnova', 'No'], sell: ['Da lasciar andare', 'r', 'Va bene', 'Lui resta'], swap: ['Scambio', 'v', 'Sì, scambia', 'No'] }[x.k];

@@ -4814,6 +4814,21 @@ const UI = {
     else m = ['play', adv, 'Tutto in ordine: fai passare la settimana', 'advance()'];
     return `<button class="next-move" id="t-next" onclick="${m[3]}"><span class="nm-ic">${ic(m[0])}</span><span class="nm-t"><small>Cosa fare ora</small><b>${m[1]}</b><span>${m[2]}</span></span><span class="go">›</span></button>`;
   },
+  // ordine dei clienti, scelto da chi gioca e ricordato nella partita
+  CL_SORT: {
+    ovr: ['valutazione', () => 0], pos: ['ruolo', (a, b) => POS_LIST.indexOf(a.pos) - POS_LIST.indexOf(b.pos)], pot: ['potenziale', (a, b) => b.pot - a.pot],
+    age: ['più giovani', (a, b) => a.age - b.age], sal: ['stipendio', (a, b) => (b.team != null ? b.salary : 0) - (a.team != null ? a.salary : 0)],
+    end: ['contratto in scadenza', (a, b) => (a.team != null ? a.years : 99) - (b.team != null ? b.years : 99)], rel: ['rapporto più basso', (a, b) => a.morale - b.morale],
+  },
+  clSort(k) { S.clSort = k; save(); this.render(); },
+  clList(list, v) {
+    const mode = v === 'offers' ? 'offers' : 'client', k = this.CL_SORT[S.clSort] ? S.clSort : 'ovr', none = 'Nessuno, per ora.';
+    if (list.length < 2) return this.figure(list, 'clients', v, none, mode);
+    const l = [...list].sort((a, b) => this.CL_SORT[k][1](a, b) || b.ovr - a.ovr);
+    return `<div class="cl-sort"><select id="cl-sort" onchange="UI.clSort(this.value)" aria-label="Ordina i clienti">${Object.entries(this.CL_SORT).map(([x, [t]]) => `<option value="${x}" ${x === k ? 'selected' : ''}>Ordina: ${t}</option>`).join('')}</select></div>
+      ${k === 'pos' ? POS_LIST.map(pos => [pos, l.filter(p => p.pos === pos)]).filter(([, ps]) => ps.length).map(([pos, ps]) => `<h3 class="tt cl-pos">${POS_NAME[pos][0].toUpperCase() + POS_NAME[pos].slice(1)}</h3>${this.figure(ps, 'clients', v + pos, none, mode)}`).join('')
+        : this.figure(l, 'clients', v, none, mode)}`;
+  },
   v_clients() {
     const cl = clients().sort((a, b) => b.ovr - a.ovr);
     if (!cl.length) return `<h2 class="pg">I tuoi clienti</h2><div class="card">Non hai ancora clienti. Vai al <a href="#" onclick="UI.go('market');return false">Mercato</a> per trovarne uno.</div>`;
@@ -4835,7 +4850,7 @@ const UI = {
     if (v && T[v]) {
       const [, l, s] = T[v];
       return `${this.backBar('clients', 'Clienti')}<h2 class="pg">${l}</h2><p class="pg-sub">${s}${v === 'offers' ? ' · tocca per trattare' : ''}</p>
-        ${this.figure(G[v], 'clients', v, 'Nessuno, per ora.', v === 'offers' ? 'offers' : 'client')}`;
+        ${this.clList(G[v], v)}`;
     }
     const c = k => { const [i, l, s, col] = T[k]; return ({ id: 't-cl-' + k, ic: i, t: l, s, c: col, n: G[k].length, on: `UI.open('clients','${k}')`,
       pip: (k === 'offers' || k === 'unhappy') && G[k].length ? G[k].length : 0 }); };
@@ -5642,23 +5657,31 @@ const UI = {
   /* ---------- Lega ---------- */
   lgTab: null,
   // rosa di una squadra, ruolo per ruolo
-  teamModal(tid) {
-    const t = S.teams[tid], dc = depthChart(tid, false), now = depthChart(tid, true);
-    const roster = rosterOf(tid), pr = payroll(tid), stake = stakeOf(tid);
-    const eu = isEuT(t), pw = eu ? 0 : powerRanking().findIndex(x => x.id === tid) + 1;
-    const cupR = eu && cupOn() && S.cup.rec[tid];
+  // la rosa come in palestra: metà campo con i titolari di oggi al loro posto, sotto la panchina (scelta dell'utente del 23/12/2026)
+  rosterCourt(tid, tap = p => `UI.player(${p.id})`, note = null) {
+    const dc = depthChart(tid, false), now = depthChart(tid, true), roster = rosterOf(tid);
+    const five = POS_LIST.map(pos => [pos, roster.find(p => { const e = now.get(p.id); return e && e.slot === 'start' && e.pos === pos; })]);
+    const on = new Set(five.map(([, p]) => p && p.id)), min = p => (now.get(p.id) || {}).min || 0;
+    const spot = ([pos, p]) => !p ? `<div class="rc-p p-${pos} none"><span class="rc-av">?</span><b>Nessuno</b><small>${pos}</small></div>`
+      : `<button class="rc-p p-${pos} ${isClient(p) ? 'mine' : ''}" onclick="${tap(p)}" aria-label="${esc(p.name)}, ${POS_NAME[pos]}, valutazione ${p.ovr}">
+        <span class="rc-av">${avatarSVG(p, 52)}<i class="ovb t-${ovrTier(p)}">${p.ovr}</i></span><b>${esc(p.name.split(' ').slice(1).join(' ') || p.name)}</b><small>${p.pos} · ~${min(p)} min</small></button>`;
     const row = p => {
       const e = now.get(p.id) || dc.get(p.id);
-      return `<button class="tm-p ${isClient(p) ? 'mine' : ''}" onclick="UI.player(${p.id})">${avatarSVG(p, 34)}
+      return `<button class="tm-p ${isClient(p) ? 'mine' : ''}" onclick="${tap(p)}">${avatarSVG(p, 34)}
         <span class="tm-i"><b>${esc(p.name)}${isClient(p) ? ' <span class="tag fa">tuo</span>' : ''}${p.star || p.vip ? ' ' + ic('star', 'in star') : ''}</b>
-          <small>${p.injury ? `<span class="bad">infortunato ${p.injury} sett.</span> · ` : ''}${roleLabel(e, p)}${e && e.min ? ` · ~${e.min} min` : ''}</small>
-          <small>${p.age} anni · ${fmtM(p.salary)} per ${p.years} ann${p.years > 1 ? 'i' : 'o'}${p.gp ? ` · ${r1(avg(p, 'pts'))} pt` : ''}</small></span>
+          <small>${p.injury ? `<span class="bad">infortunato ${p.injury} sett.</span> · ` : ''}${roleLabel(e, p)}${e && e.min && !p.injury ? ` · ~${e.min} min` : ''}</small>
+          <small>${p.age} anni · ${note ? note(p) : `${fmtM(p.salary)} per ${p.years} ann${p.years > 1 ? 'i' : 'o'}${p.gp ? ` · ${r1(avg(p, 'pts'))} pt` : ''}`}</small></span>
         <span class="tm-o"><small>VAL</small><b class="ovb t-${ovrTier(p)}">${p.ovr}</b></span></button>`;
     };
-    const order = { start: 0, bench: 1, third: 2, deep: 3 };
-    const groups = POS_LIST.map(pos => [pos, roster.filter(p => (dc.get(p.id) || {}).pos === pos && (dc.get(p.id) || {}).slot !== 'deep')
-      .sort((a, b) => order[dc.get(a.id).slot] - order[dc.get(b.id).slot])]);
-    const deep = roster.filter(p => !dc.get(p.id) || dc.get(p.id).slot === 'deep').sort(rotCmp);
+    const bench = roster.filter(p => !on.has(p.id)).sort((a, b) => min(b) - min(a) || rotCmp(a, b)), ok = bench.filter(p => !p.injury), out = bench.filter(p => p.injury);
+    return `<div class="tm-pos">Quintetto titolare</div>
+      <div class="rc-court"><svg viewBox="0 0 100 86" preserveAspectRatio="none" aria-hidden="true"><path d="M1 1H99V85H1ZM34 85V52H66V85M34 52a16 13 0 0 1 32 0M8 85V66C8 30 92 30 92 66V85M42 80H58"/></svg>${five.map(spot).join('')}</div>
+      ${ok.length ? `<div class="tm-pos">Panchina</div>${ok.map(row).join('')}` : ''}${out.length ? `<div class="tm-pos">Infortunati</div>${out.map(row).join('')}` : ''}`;
+  },
+  teamModal(tid) {
+    const t = S.teams[tid], pr = payroll(tid), stake = stakeOf(tid);
+    const eu = isEuT(t), pw = eu ? 0 : powerRanking().findIndex(x => x.id === tid) + 1;
+    const cupR = eu && cupOn() && S.cup.rec[tid];
     this.openModal(`<div class="tm-head">${teamChip(tid, true)}<div><h3>${esc(teamName(t))}</h3>
         <p class="small muted">${eu ? `${euRank(tid)}ª nel ${lgName(t.lg).toLowerCase()} · ${t.w}-${t.l} · ultime 10: ${last10(t)}${cupR ? ` · ${EU_CUP} ${cupR[0]}-${cupR[1]}` : ''}`
           : `${confRank(tid)}ª a ${CONF_NAME[confOf(t)]} · ${t.w}-${t.l} · ultime 10: ${last10(t)} · ${pw}ª nel power ranking`}</p></div></div>
@@ -5667,8 +5690,7 @@ const UI = {
           : `<span>Spazio cap <b class="${CAP - pr > 0 ? 'good' : 'muted'}">${CAP - pr > 0 ? fmtM(CAP - pr) : 'nessuno'}</b></span>`}<span>Rapporto <b>${relLabel(teamRel(tid))}</b></span>${stake ? `<span>Tua quota <b class="gold">${stake}%</b></span>` : ''}</div>
       <p class="small"><b>${dirLabel(tid)}</b>: ${DIRS[teamDir(tid)][1]}. Direttore sportivo ${GM_STYLES[gmStyle(tid)]}.</p>
       <p class="small">Cercano: ${needChips(tid)}</p>
-      ${groups.map(([pos, ps]) => ps.length ? `<div class="tm-pos">${POS_NAME[pos][0].toUpperCase() + POS_NAME[pos].slice(1)}</div>${ps.map(row).join('')}` : '').join('')}
-      ${deep.length ? `<div class="tm-pos">Fondo panchina</div>${deep.map(row).join('')}` : ''}
+      ${this.rosterCourt(tid)}
       ${eu ? '' : `<div class="tm-pos">Scelte al Draft</div><div class="pks">${teamPicks(tid).map(k => `<span class="pk">${pickLabel(k)}</span>`).join('') || '<small class="muted">Le hanno cedute tutte.</small>'}</div>`}`);
   },
   // in Home durante i playoff: a che punto sono le squadre dei tuoi clienti

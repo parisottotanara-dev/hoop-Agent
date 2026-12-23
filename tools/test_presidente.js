@@ -69,7 +69,7 @@ const DEV = process.argv[2] || 'iPhone SE', SHOTS = process.argv[3];
   const od = await pg.evaluate(() => { const T = presTargets(TID)[0], a = presAsk(T.p, TID), y = presYears(T.p); return [0.8, 1, 1.15].map(k => presOdds(T.p, TID, a * k, y)); });
   ok(od[0] < od[1] && od[1] <= od[2], 'più offri, più è probabile il sì: ' + od);
   await pg.click('#pr-offer'); await pg.waitForTimeout(50);
-  await pg.evaluate(() => { UI.closeModal(); UI.presL = 'ros'; UI.render(); }); await pg.click('.al-cards .fg >> nth=5'); await see('p7-rosa');
+  await pg.evaluate(() => { UI.closeModal(); UI.presL = 'ros'; UI.render(); }); await see('p7a-campo'); await pg.click('.tm-p >> nth=0'); await see('p7-rosa');
   const go = await pg.evaluate(() => { pres(TID).cash = 3e6; const p = rosterOf(TID).filter(x => !isClient(x)).sort((a, b) => a.ovr - b.ovr)[0]; let g = 0; while (rosterOf(TID).length < 13 && g++ < 5) { const x = presTargets(TID)[0]; if (x) presSign(TID, x.p, x.ask, 1); } const r = presLetGo(TID, p.id); return r.done && p.team !== TID; });
   ok(go, 'cedere un giocatore deve toglierlo dalla rosa');
   await pg.evaluate(() => UI.closeModal());
