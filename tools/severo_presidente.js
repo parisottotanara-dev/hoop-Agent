@@ -1,0 +1,77 @@
+// Prove severe sull'ufficio del presidente: ogni strategia cerca un modo diverso di rompere i conti o il campionato.
+// Uso: node tools/severo_presidente.js <strategia[,strategia]|tutte> [stagioni=6] [club=NAP,GIR,CHA] [ripetizioni=1]
+// Ogni riga: utile medio l'anno in % del valore del club (compreso quello che il proprietario mette e toglie),
+// titoli, vittorie, tifosi, stipendi rispetto alla norma, cassa più bassa, valore di vendita alla fine.
+const { chromium } = require('playwright');
+const ALL = ['normale', 'assente', 'altalena', 'furbo', 'commerciante', 'scadenze', 'debito', 'fuga', 'risparmio', 'paperone', 'giostra', 'caro', 'contropiede'];
+const STR = !process.argv[2] || process.argv[2] === 'tutte' ? ALL : process.argv[2].split(',');
+const YEARS = +process.argv[3] || 6, CLUBS = (process.argv[4] || 'NAP,GIR,CHA').split(','), REP = +process.argv[5] || 1;
+
+function run([STRA, A, YEARS]) {
+  Tutorial.end(); S.missionsDone = true; UI.autoPo = true; UI.render = () => {}; UI.gameOver = () => {};
+  for (const k of ['showWeek', 'showCup', 'openCup', 'showDraft', 'showAwards']) UI[k] = f => f && f();
+  window.toast = window.hideToast = window.save = () => {};
+  S.lgOpen = true;
+  const t = S.teams.find(x => x.abbr === A), id = t.id, eu = isEuT(t);
+  S.stakes = { [id]: 100 }; const V = presVal(t), r = pres(id), val0 = t.val || 1;
+  let out = 0, low = 0, cash0 = r.cash, wins = 0, games = 0, fans = 0, pay = 0, fuga = 0, rosMin = 99, rosMax = 0; const years = [];
+  const best = () => { let b = 0, bp = r.price; for (let k = 0.5; k < 1.7; k += 0.05) { const p = Math.round(presRef(t) * k), n = presNext(id, p), v = p * (n.lo + n.hi); if (v > b) { b = v; bp = p; } } return bp; };
+  // chi si gestisce da solo la rosa: rinnova i migliori in scadenza e prende i più forti che può permettersi
+  const manage = (yrs, cap) => {
+    if (presRenewOpen()) for (const p of presExpiring(id).slice(0, 8)) if (presCanTry(p) && !isClient(p)) presOffer(id, p.id, presAsk(p, id), yrs || presYears(p));
+    for (let k = 0; k < 3; k++) {
+      const ros = rosterOf(id).sort(rotCmp), low = ros[Math.min(ros.length - 1, 8)];
+      const c = presTargets(id).find(x => presCanTry(x.p) && x.p.ovr > (low ? low.ovr : 0) && (cap == null || payroll(id) + x.ask <= cap)); if (!c) break;
+      if (presWhyNot(id)) { const w = ros.reverse().find(x => !isClient(x) && x.ovr < c.p.ovr - 2); if (!w || !presLetGo(id, w.id).done) break; }
+      presOffer(id, c.p.id, c.ask, yrs || presYears(c.p));
+    }
+  };
+  for (let y = 0; y < YEARS; y++) {
+    const s0 = r.cash, o0 = out; let w = 0;
+    for (let i = 0; i < TURNS_PER_YEAR; i++) {
+      S.inbox = []; S.cash = 1e9; S.over = false;
+      const io = ['commerciante', 'debito', 'fuga', 'paperone', 'scadenze'].includes(STRA);
+      if (presOn(id)) {
+        r.mode = io ? 'io' : 'ds';
+        if (STRA !== 'assente' && STRA !== 'risparmio') for (const x of [...r.props]) presAnswer(id, x.id, true);
+        if (STRA === 'risparmio') for (const x of [...r.props]) presAnswer(id, x.id, x.k === 'sell');
+        if (STRA !== 'assente') r.price = best();
+        if (STRA === 'altalena') { const g = S.nextRound && S.nextRound[id]; const cup = 0; r.price = S.phase === 'reg' && g && g.home ? best() : Math.round(presRef(t) * 0.4); }
+        if (STRA === 'caro') r.price = Math.round(presRef(t) * 1.6);
+        if (STRA === 'furbo') presDirSet(id, 'ricostruisce');
+        if (STRA === 'giostra') { presDirSet(id, teamDir(id) === 'titolo' ? 'alto' : 'titolo'); const c = r.cands[0]; if (c && r.cash > coachSev(r) * 1.5 && i % 4 === 0) presHire(id, c); }
+        if (STRA === 'contropiede' && r.cands.includes('urlovic') && r.coach.k !== 'urlovic') presHire(id, 'urlovic');
+        if (STRA === 'commerciante') { for (const p of rosterOf(id)) if (p.presIn !== S.season && rosterOf(id).length > presMin(id) && presBuyers(p, id).length) presLetGo(id, p.id); manage(3); }
+        if (STRA === 'debito' || STRA === 'fuga') manage(3);
+        if (STRA === 'paperone') { const m = Math.round(V * 0.004); if (r.cash < V * 0.3) { presPut(id, m); out -= m; } manage(2); }
+        if (STRA === 'risparmio') for (const p of rosterOf(id).sort((a, b) => b.salary - a.salary)) { if (rosterOf(id).length > presMin(id) && presBuyers(p, id).length) presLetGo(id, p.id); }
+        if (STRA === 'fuga' && r.cash < 0) { sellStake(id); if (!presOn(id)) fuga++; } // vende un pezzo per scappare dai debiti
+        const m = presMaxOut(id); if (m > 0 && S.phase === 'draft' && STRA !== 'paperone') { presTake(id, m); out += m; }
+      } else if (STRA === 'fuga' && S.phase === 'fa') { S.stakes[id] = 100; }
+      low = Math.min(low, r.cash); const n = rosterOf(id).length; if (S.phase === 'reg') { rosMin = Math.min(rosMin, n); } rosMax = Math.max(rosMax, n);
+      if (S.phase === 'po') { w = t.w; wins += t.w; games += t.w + t.l; fans += r.fans; pay += payroll(id) / r.payRef; }
+      advance();
+    }
+    years.push(+(((r.cash - s0) + (out - o0)) / V * 100).toFixed(1));
+  }
+  const last = eu ? euTeams(t.lg).filter(x => !presOn(x.id)) : LT().filter(x => !presOn(x.id));
+  return { STRA, A, years, util: +((r.cash - cash0 + out) / V / YEARS * 100).toFixed(1), presi: +(out / V * 100).toFixed(0), titoli: (r.titles || []).length, vit: Math.round(wins / games * 100), fans: Math.round(fans / YEARS), pay: +(pay / YEARS).toFixed(2), low: +(low / V * 100).toFixed(0), val: +(t.val / val0).toFixed(2), rosa: rosMin + '-' + rosMax, forz: r.forced || 0, fuga, altre: Math.min(...last.map(x => rosterOf(x.id).length)) };
+}
+
+(async () => {
+  const b = await chromium.launch(), jobs = [];
+  for (const s of STR) for (const a of CLUBS) for (let i = 0; i < REP; i++) jobs.push([s, a, YEARS]);
+  const res = [];
+  await Promise.all([0, 1, 2, 3].map(async () => {
+    for (let j; (j = jobs.shift());) {
+      const ctx = await b.newContext(), pg = await ctx.newPage(); const errs = []; pg.on('pageerror', e => errs.push(e.message));
+      await pg.goto('file://' + require('path').resolve(__dirname, '..', 'index.html'));
+      await pg.fill('#f-agent', 'T'); await pg.fill('#f-agency', 'Sim'); await pg.click('form button'); await pg.waitForTimeout(200);
+      let r; try { r = await pg.evaluate(run, j); } catch (e) { r = { STRA: j[0], A: j[1], crash: String(e.message).slice(0, 200) }; }
+      if (errs.length) r.errs = errs.slice(0, 2); res.push(r); await ctx.close();
+    }
+  }));
+  await b.close();
+  res.sort((x, y) => STR.indexOf(x.STRA) - STR.indexOf(y.STRA) || x.A.localeCompare(y.A));
+  for (const r of res) console.log(r.crash ? `${r.STRA} ${r.A} ERRORE ${r.crash}` : `${r.STRA.padEnd(12)} ${r.A} utile ${String(r.util).padStart(5)}%/anno [${r.years.join(' ')}] titoli ${r.titoli} · vince ${r.vit}% · tifosi ${r.fans} · stipendi ×${r.pay} · cassa minima ${r.low}% · valore ×${r.val} · rosa ${r.rosa} (altre min ${r.altre}) · cessioni forzate ${r.forz}${r.fuga ? ' · fughe ' + r.fuga : ''}${r.errs ? ' · ERR ' + r.errs : ''}`);
+})();

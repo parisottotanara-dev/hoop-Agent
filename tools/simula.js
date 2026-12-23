@@ -7,7 +7,8 @@
 //   e i cercatori di trucchi, che partono dall'esperto e spingono una cosa sola fino in fondo:
 //   affondo (affonda sempre a prezzo alto), sondaggio (sente tutte le squadre ogni settimana e fa l'asta),
 //   scambi (scambia ogni cliente ogni stagione per incassare i premi), camp, accademia, prestiti, avido,
-//   bonus, bluff, consigli, quote, imprevisti, lusso
+//   bonus, bluff, consigli, quote, imprevisti, lusso,
+//   presidente (compra squadre intere e le gestisce, prelevando a fine stagione), favori (come presidente, ma mette i suoi clienti nelle sue squadre)
 // Senza file stampa un riassunto; con il file salva tutti i numeri per il rapporto.
 const { chromium } = require('playwright');
 const PROF = process.argv[2] || 'principiante';
@@ -21,7 +22,7 @@ function play([PROF, SEASONS]) {
   UI.render = () => {}; UI.showWeek = a => a && a(); UI.showDraft = a => a && a(); UI.showCup = a => a && a(); UI.autoPo = true; UI.gameOver = () => {};
   UI.focusEvents = () => {}; window.save = () => {}; window.toast = () => {}; window.hideToast = () => {};
 
-  const EXP = PROF !== 'principiante';
+  const EXP = PROF !== 'principiante', OWNER = PROF === 'presidente' || PROF === 'favori';
   const M = { // tutto quello che misuriamo
     prof: PROF, over: null, seasons: [], weeks: 0, empty: 0, nm: {}, acts: {}, inc: {}, out: {}, rep: {},
     first80: null, first85: null, first90: null, lgOpen: null, firstLg: null, signs: [], survey: { n: 0, offers: 0, push: 0, pushOk: 0, overVal: [] },
@@ -114,6 +115,22 @@ function play([PROF, SEASONS]) {
           if (r.ok) { M.survey.pushOk++; M.survey.overVal.push(+(sal / marketValue(p, +tid)).toFixed(2)); }
         }
       }
+    }
+  }
+  // da presidente: ascolta il direttore sportivo, sistema il prezzo, preleva a fine stagione
+  function presidency() {
+    for (const tid of presTeams()) {
+      const r = pres(tid), t = S.teams[tid];
+      for (const x of [...r.props]) { presAnswer(tid, x.id, true); act('proposta del direttore sportivo'); }
+      if (S.turn % 3 === 0) { let b = 0, bp = r.price; for (let k = 0.6; k < 1.5; k += 0.1) { const p = Math.round(presRef(t) * k), n = presNext(tid, p), v = p * (n.lo + n.hi); if (v > b) { b = v; bp = p; } } r.price = bp; }
+      const m = presMaxOut(tid); if (S.phase === 'draft' && m > 0) { presTake(tid, m); M.taken = (M.taken || 0) + m; }
+    }
+    if (PROF !== 'favori') return;
+    for (const p of clients().filter(p => svOpen(p))) {
+      const own = presTeams().filter(id => id !== p.team && !svDone(p, id)).slice(0, SV_MAX); if (!own.length) continue;
+      survey(p.id, own); act('sondaggio in casa');
+      for (const o of S.offers.filter(o => o.pid === p.id && presOn(o.teamId)).sort((a, b) => b.salary - a.salary).slice(0, 1))
+        if (p.ovr >= 60) { acceptOffer(o.id); if (p.team === o.teamId) { act('cliente in casa'); M.home = (M.home || 0) + 1; M.homeTop = Math.max(M.homeTop || 0, p.ovr); } }
     }
   }
   // clienti che chiedono di essere ceduti: scambio
@@ -216,7 +233,7 @@ function play([PROF, SEASONS]) {
     }
     if (PROF === 'prestiti' && !S.loan) { const { max } = loanOffer(); if (max > 0) { takeLoan(max, 5); act('prestito'); } }
     if (PROF === 'prestiti') for (const k of ['academy', 'hq', 'marketing', 'legal']) up(k);
-    if (PROF === 'quote') { const t = S.teams.filter(x => stakeOpen(x) && stakeOf(x.id) < 100).sort((a, b) => stakeOf(b.id) - stakeOf(a.id) || stakePrice(a) - stakePrice(b))[0]; while (t && S.cash > stakePrice(t) + 300000 && stakeOf(t.id) < 100) { buyStake(t.id); act('quota'); } }
+    if (PROF === 'quote' || OWNER) { const t = S.teams.filter(x => stakeOpen(x) && stakeOf(x.id) < 100).sort((a, b) => stakeOf(b.id) - stakeOf(a.id) || stakePrice(a) - stakePrice(b))[0]; while (t && S.cash > stakePrice(t) + 300000 && stakeOf(t.id) < 100) { buyStake(t.id); act('quota'); } }
     if (PROF === 'lusso') {
       for (const p of clients()) { if (!p.pstaff && p.salary >= 15 && S.cash > 3e6) { togglePstaff(p.id); act('staff personale'); } if (p.ovr >= 80 && p.campaignSeason !== S.season && S.cash > 3e6) { imageCampaign(p.id); act('campagna'); } }
       if (S.cash > 40e6) { const t = [...LT()].sort((a, b) => stakeOf(b.id) - stakeOf(a.id) || stakePrice(a) - stakePrice(b))[0]; if (stakeOf(t.id) < 100) { buyStake(t.id); act('quota'); } }
@@ -244,6 +261,7 @@ function play([PROF, SEASONS]) {
       const before = Object.values(M.acts).reduce((a, b) => a + b, 0);
       sn.ev += doEvents();
       if (PROF === 'affondo' || PROF === 'sondaggio') doFree(); // prima cercano di più, poi accettano
+      if (OWNER) presidency();
       doOffers(); doFree(); doOffers(); doTrades(); recruit(); prospects(); spending(); doOffers();
       for (const p of clients().filter(p => p.team != null && !p.school)) { M.moodWeeks.tot++; if (moodOf(happiness(p).tot)[2] === 'bad') M.moodWeeks.bad++; if (p.tradeReq) M.tradeReqWeeks++; }
       if (S.cash < 50000) M.lowCash++;
@@ -274,12 +292,15 @@ function play([PROF, SEASONS]) {
     sn.acts = Object.values(M.acts).reduce((a, b) => a + b, 0) - acts0;
     Object.assign(sn, { cash: Math.round(S.cash / 1e3), rep: Math.round(S.rep), cl: cl.length, lgCl: cl.filter(p => p.team != null && !isEuT(teamOf(p))).length, open: lgOpen(), cap: capacity(), top, n85: cl.filter(p => p.ovr >= 85).length,
       inc: Math.round((S.history.at(-1) || {}).income / 1e3 || 0), exp: Math.round((S.history.at(-1) || {}).expense / 1e3 || 0), weekly: Math.round(weeklyCost() / 1e3),
-      staff: Object.values(S.staff).reduce((a, b) => a + (b || 0), 0) });
+      staff: Object.values(S.staff).reduce((a, b) => a + (b || 0), 0),
+      own: Object.values(S.stakes || {}).filter(x => x >= 100).length, titles: Object.values(S.pres || {}).reduce((a, r) => a + (r.titles || []).length, 0), debt: Object.values(S.pres || {}).filter(r => r.cash < 0).length });
     M.seasons.push(sn);
   }
   M.inc.commissioni = commWeek; M.inc.sponsor = sponWeek;
   // salute della lega: squadre senza più prime scelte, squadre che ne accumulano tante
   const firsts = S.teams.map(t => teamPicks(t.id).filter(k => pickParse(k).round === 1).length);
+  const med = a => a.sort((x, y) => x - y)[Math.floor(a.length / 2)] || 0, reg = ts => med(ts.flatMap(t => rosterOf(t.id).map(p => p.ovr)));
+  M.health = { lega: reg(LT()), europa: reg(euTeams()), stipLega: Math.round(LT().reduce((s, t) => s + payroll(t.id), 0) / LT().length), stipEu: r2(euTeams().reduce((s, t) => s + payroll(t.id), 0) / euTeams().length), kb: Math.round(JSON.stringify(S).length / 1024) };
   M.pickHoard = { zero: firsts.filter(n => n === 0).length, max: Math.max(...firsts) };
   return M;
 }
