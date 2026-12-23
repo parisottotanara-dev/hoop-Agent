@@ -13,6 +13,7 @@ const PRES_RESERVE = 0.06;   // parte del valore che deve restare nella cassa de
 const PRES_FILL = 0.68;      // quanto si riempie il palazzetto in una partita normale
 const PRES_COACH = 0.022, PRES_RUN = 0.03, PRES_GAIN = 0.05; // allenatore, spese e guadagno di un anno normale
 const presOn = tid => stakeOf(tid) >= 100;
+const presBroke = tid => presOn(tid) && !!S.pres && !!S.pres[tid] && S.pres[tid].cash < 0;
 const presTeams = () => Object.keys((S && S.stakes) || {}).map(Number).filter(presOn);
 const presVal = t => stakeBase(t) * 20;
 const presCap = t => isEuT(t) ? Math.round((2800 + t.market * 5200) / 100) * 100 : Math.round((16500 + t.market * 3500) / 100) * 100;
@@ -108,6 +109,8 @@ function fanWhy(tid) {
   if (st) out.push([st > 1 ? 'Ci sono campioni da applaudire' : 'C\'è un campione da applaudire', Math.min(6, st * 3)]);
   const dc = depthChart(tid, false), kids = ros.filter(p => p.age <= 21 && ['start', 'bench'].includes((dc.get(p.id) || {}).slot)).length;
   if (kids) out.push([kids > 1 ? 'Ragazzi giovani in campo' : 'Un ragazzo giovane in campo', Math.min(4, kids * 2)]);
+  const over = ros.reduce((s, p) => s + (p.over && p.over.tid === tid ? p.over.v : 0), 0);
+  if (over) out.push(['Stipendi gonfiati ai tuoi clienti', -Math.min(30, over)]);
   const c = coachDef(r.coach.k).fans;
   if (c) out.push([c > 0 ? 'Gli piace l\'allenatore' : 'L\'allenatore non li scalda', c]);
   return out;
@@ -190,8 +193,10 @@ function presRed(tid) {
   r.red++;
   if (r.red === 1) addNews(`🏦 La cassa dei ${esc(teamName(t))} è in rosso. Mettici soldi tuoi o taglia le spese: tra un mese la squadra dovrà cedere qualcuno.`, 'bad');
   if (r.red < 5) return;
-  const p = rosterOf(tid).filter(x => !isClient(x)).sort((a, b) => b.salary - a.salary)[0]; if (!p) return;
-  r.cash += Math.round(p.salary * 5e5); r.red = 1; r.forced = (r.forced || 0) + 1; toFA(p); fillRosters(tid); fanAct(tid, `Ceduto ${p.name} per far quadrare i conti`, -8);
+  const p = rosterOf(tid).sort((a, b) => b.salary - a.salary)[0]; if (!p) return; // anche se è un tuo cliente: i debiti non guardano in faccia nessuno
+  r.cash += Math.round(Math.min(p.salary, marketValue(p, tid)) * 5e5); r.red = 1; r.forced = (r.forced || 0) + 1; toFA(p); p.presOut = S.season;
+  if (isClient(p)) p.morale = clamp(p.morale - 25, 0, 100);
+  fillRosters(tid); fanAct(tid, `Ceduto ${p.name} per far quadrare i conti`, -8);
   addNews(`🏦 Per pagare i debiti i ${esc(teamName(t))} hanno dovuto cedere <b>${esc(p.name)}</b>. I tifosi l'hanno saputo dal giornale.`, 'bad');
 }
 // fine stagione: i titoli vinti portano soldi e fanno innamorare la città (chiamata dopo teamValues)
@@ -302,13 +307,14 @@ function presSign(tid, p, sal, yrs) {
     if (sal > Math.max(presRoom(tid), salMin(tid)) + 0.001) return { msg: 'Non c\'è abbastanza spazio per il suo stipendio.', type: 'bad' };
   } else if (isEuT(S.teams[tid]) && sal - p.salary > presRoom(tid) + 0.001) return { msg: 'L\'aumento non sta nei conti del club.', type: 'bad' };
   r.cash -= fee;
+  const cli = isClient(p); // per i clienti la notizia della firma la dà già signContract
   signContract(p, tid, sal, yrs);
   if (!renew) {
     p.presIn = S.season;
     const nice = p.ovr >= (isEuT(S.teams[tid]) ? 67 : 80);
     if (nice) fanAct(tid, `È arrivato ${p.name}`, 4);
-    addNews(`✍️ I tuoi ${esc(teamName(S.teams[tid]))} prendono <b>${esc(p.name)}</b>${from != null ? ` dal ${esc(teamName(S.teams[from]))} pagando ${fmt$(fee)} di clausola` : ''}: ${fmtM(p.salary)} × ${yrs} ann${yrs > 1 ? 'i' : 'o'}.`, 'good');
-  } else addNews(`✍️ <b>${esc(p.name)}</b> rinnova con i tuoi ${esc(teamName(S.teams[tid]))}: ${fmtM(p.salary)} per altri ${yrs === 1 ? '12 mesi' : yrs + ' anni'}.`, 'good');
+    if (!cli) addNews(`✍️ I tuoi ${esc(teamName(S.teams[tid]))} prendono <b>${esc(p.name)}</b>${from != null ? ` dal ${esc(teamName(S.teams[from]))} pagando ${fmt$(fee)} di clausola` : ''}: ${fmtM(p.salary)} × ${yrs} ann${yrs > 1 ? 'i' : 'o'}.`, 'good');
+  } else if (!cli) addNews(`✍️ <b>${esc(p.name)}</b> rinnova con i tuoi ${esc(teamName(S.teams[tid]))}: ${fmtM(p.salary)} per altri ${yrs === 1 ? '12 mesi' : yrs + ' anni'}.`, 'good');
   r.props = r.props.filter(x => x.pid !== p.id);
   return { msg: renew ? `${p.name} resta con voi.` : `${p.name} è dei vostri!`, type: 'good', done: true };
 }
@@ -322,6 +328,101 @@ function presOffer(tid, pid, sal, yrs) {
   p.presT = S.turn; save();
   return { msg: pick([`${p.name} ha detto no. Per iscritto, con la faccina triste.`, `${p.name} vuole di più. Il suo agente ha riso.`, `${p.name} ringrazia e prende tempo.`]), type: 'bad', done: true };
 }
+/* ---------- I tuoi clienti nella tua squadra (scelte dell'utente del 23/12/2026) ----------
+   Da presidente offri tu stipendio e anni a un tuo cliente. Lui può dire no, se è poco o se la squadra non gli piace.
+   Se lo strapaghi la commissione è piena, ma paga la cassa del club e i tifosi se ne accorgono. */
+// in America chi è sotto contratto con un'altra squadra arriva solo con uno scambio
+const presCliSwap = (p, tid) => p.team != null && p.team !== tid && !isEuT(S.teams[p.team]) && !isEuT(S.teams[tid]);
+const PRES_TRUST = 20;
+// due no, o uno solo a un'offerta offensiva, e per quell'anno il discorso è chiuso: a forza di provare al ribasso firmavano tutti
+const presNoMore = p => p.presNoS === S.season && p.presNoN >= 2 ? 'Ti ha già detto no: per quest\'anno il discorso è chiuso.' : '';
+// perché non gli si può fare un'offerta adesso (vuoto se si può)
+function presCliWhy(p, tid) {
+  const eu = isEuT(S.teams[tid]), r = pres(tid);
+  if (p.team === tid) return p.years > 1 ? `Ha ancora ${p.years} anni di contratto.` : !presRenewOpen() ? 'Il rinnovo si tratta durante la stagione.' : p.morale < PRES_TRUST ? 'Il vostro rapporto è ai minimi: con te non rinnova.' : presNoMore(p);
+  if (p.presOut === S.season) return 'Quest\'anno l\'hai mandato via: fino alla prossima estate non torna.';
+  if (eu && !euReach(p)) return 'Un campione così in Europa ci viene solo se lo desidera lui.';
+  if (eu && p.team != null && !isEuT(S.teams[p.team])) return 'È sotto contratto in America: può arrivare quando il contratto scade, o se rescinde dalla sua scheda.';
+  if (!eu && p.euOnly === S.season) return 'Ha appena rescisso per tornare in Europa.';
+  if (!eu && p.ovr < LG_FLOOR - 2 && !(p.age <= 22 && p.ovr >= ROOKIE_FLOOR)) return 'Per la lega americana non è ancora pronto.';
+  if (presCliSwap(p, tid)) return tradeWhyNot(p);
+  if (presNoMore(p)) return presNoMore(p);
+  const no = presWhyNot(tid); if (no) return no;
+  if (p.morale < PRES_TRUST) return 'Il vostro rapporto è ai minimi: da te, adesso, non firmerebbe nemmeno un autografo.';
+  if (presFee(p) > r.cash) return `Il suo club vuole ${fmt$(presFee(p))} e nella cassa del club ce ne sono ${fmt$(r.cash)}.`;
+  return '';
+}
+// quanto è probabile che un tuo cliente dica sì: è la percentuale vera
+function presCliOdds(p, tid, sal, yrs) {
+  const fit = prefOf(p) === 'soldi' ? 0 : teamFit(p, tid, sal)[0];
+  const v = 1 / (1 + Math.exp(-((sal / presAsk(p, tid) - 1) * 14 + 1.5 - Math.abs(yrs - presYears(p)) * 0.5 + fit * 1.2 + (p.morale - 60) / 60)));
+  return clamp(sal >= salMax(tid) - 0.001 && fit > -0.3 ? Math.max(0.8, v) : v, 0.01, fit <= -0.7 ? 0.75 : 0.97);
+}
+// quanto si arrabbiano i tifosi se lo paghi molto più di quello che vale
+function presOver(p, tid, sal) {
+  const q = sal / marketValue(p, tid);
+  return q <= 1.2 ? 0 : clamp(Math.round((q - 1) * 10 * clamp(sal / (presPayRef(S.teams[tid]) / 11), 0.5, 1.3)), 1, 20);
+}
+function presCliOffer(tid, pid, sal, yrs) {
+  const p = P(pid), no = presCliWhy(p, tid);
+  if (!isClient(p) || presCliSwap(p, tid)) return { msg: 'Per lui serve un\'altra strada.', type: 'warn' };
+  if (no) return { msg: no, type: 'warn' };
+  if (!presCanTry(p)) return { msg: `${p.name} ci sta ancora pensando: riprova tra una settimana o due.`, type: 'warn' };
+  if (chance(presCliOdds(p, tid, sal, yrs))) {
+    const v = presOver(p, tid, sal), res = presSign(tid, p, sal, yrs);
+    if (!res.done) return res;
+    p.over = v ? { tid, v } : null;
+    if (v) fanAct(tid, `Hai strapagato ${p.name}`, -v);
+    return res;
+  }
+  p.presT = S.turn; const cheap = sal < presAsk(p, tid) * 0.75, hit = cheap ? 8 : 4;
+  p.presNoN = (p.presNoS === S.season ? p.presNoN : 0) + (cheap ? 2 : 1); p.presNoS = S.season;
+  p.morale = clamp(p.morale - hit, 0, 100);
+  return { msg: cheap ? `${p.name} ha letto la cifra due volte, poi ha chiesto se era lo stipendio o il rimborso benzina. Per quest'anno il discorso è chiuso.` : `${p.name} dice no, e ci è rimasto un po' male: il rapporto cala.`, type: 'bad', done: true };
+}
+/* Mandarlo via: si offende sempre, ma se la squadra nuova gli piace il danno è piccolo. */
+const SEND_HIT = [[0.6, 6], [0.2, 12], [-0.3, 21], [-9, 38]], SEND_FREE = 42;
+// chi era già scontento da voi se la prende meno
+const presSendHit = (p, f) => { const h = p.team != null && happiness(p), k = h && h.tot < -0.35 ? 0.6 : 1; return Math.round((f == null ? SEND_FREE : SEND_HIT.find(x => f >= x[0])[1]) * k); };
+const presLeave = m => m >= 40 ? 0 : clamp(0.15 + (40 - m) / 60, 0, 0.85); // con un rapporto così può cambiare agenzia
+// le squadre che lo prenderebbero con il contratto che ha, quanto pagano al club e cosa ne pensa lui
+function presSendTeams(p, tid) {
+  const eu = isEuT(S.teams[tid]);
+  const pool = eu ? presBuyers(p, tid) : tradeOpen() && p.presIn !== S.season ? LT().filter(t => t.id !== tid && !presOn(t.id) && rosterOf(t.id).length < 15 && CAP - payroll(t.id) >= p.salary) : [];
+  const all = pool.map(t => ({ t, mv: marketValue(p, t.id), d: dirFit(p, t.id)[0] })).filter(x => p.salary <= x.mv * 1.25 && x.d > -0.35).map(({ t, mv, d }) => {
+    const [f, why] = teamFit(p, t.id, p.salary), j = JUDGE.find(x => f >= x[0]), after = clamp(p.morale - presSendHit(p, f), 0, 100);
+    return { t, f, why, word: j[1], cls: j[2], after, leave: presLeave(after), fee: Math.round(Math.min(eu ? 1e9 : 5e6, Math.min(p.salary, mv) * p.years * 1.2e5 * (1 + d * 0.3)) / 1000) * 1000 };
+  });
+  const a = [...all].sort((x, y) => y.f - x.f || y.fee - x.fee).slice(0, 3), b = all.filter(x => !a.includes(x)).sort((x, y) => y.fee - x.fee).slice(0, 3);
+  return [...a, ...b].sort((x, y) => y.f - x.f || y.fee - x.fee);
+}
+function presSend(tid, pid, to) {
+  const r = pres(tid), p = P(pid), t = S.teams[tid], ros = rosterOf(tid).sort(rotCmp), rank = ros.findIndex(x => x.id === pid);
+  if (rank < 0 || !isClient(p)) return { msg: 'Non è più nella tua squadra.', type: 'warn' };
+  if (ros.length <= presMin(tid)) return { msg: 'Siete già in pochi: prima prendi qualcuno.', type: 'warn' };
+  if (to != null) {
+    const o = presSendTeams(p, tid).find(x => x.t.id === to); if (!o) return { msg: 'Ci hanno ripensato.', type: 'warn' };
+    p.morale = o.after; r.cash += o.fee; p.team = to; p.presIn = null; xferBonus(p, tid, to);
+    addNews(`🔁 Da presidente mandi <b>${esc(p.name)}</b> ai ${esc(teamName(o.t))} per ${fmt$(o.fee)}. ${o.f >= 0.2 ? 'Lui ci è rimasto male, ma la squadra gli piace.' : 'Lui non te lo perdona.'}`, o.f >= 0.2 ? 'info' : 'bad');
+  } else {
+    const c = Math.max(0, presCutCost(p));
+    if (r.cash < c) return { msg: `Lasciarlo libero costa ${fmt$(c)}, e in cassa non ci sono.`, type: 'bad' };
+    r.cash -= c; p.morale = clamp(p.morale - presSendHit(p, null), 0, 100); toFA(p);
+    addNews(`✂️ Da presidente lasci libero <b>${esc(p.name)}</b>${c ? ` pagando ${fmt$(c)}` : ''}. Adesso, da procuratore, devi trovargli una squadra.`, 'bad');
+  }
+  p.presOut = S.season; p.over = null; p.mkt = null; S.offers = S.offers.filter(o => o.pid !== pid);
+  fanAct(tid, `Se n'è andato ${p.name}`, rank < 2 ? -9 : rank < 5 ? -4 : 0);
+  if (chance(presLeave(p.morale))) { lose(p); return { msg: `${p.name} ha cambiato squadra e agenzia, tutto in un pomeriggio.`, type: 'bad', done: true, lost: true }; }
+  return { msg: `${p.name} ha svuotato l'armadietto senza salutarti.`, type: 'info', done: true };
+}
+// cosa aspetta il presidente: la prima cosa da fare in una squadra
+function presTodo(tid) {
+  const r = pres(tid), n = r.props.length, nm = esc(S.teams[tid].name);
+  if (r.cash < 0) return { v: 'fans', n: 1, t: `La cassa dei ${nm} è in rosso`, s: 'Mettici soldi tuoi o taglia le spese' };
+  if (r.coach.k === 'vice') return { v: 'coach', n: 1 + n, t: `Ai ${nm} serve un allenatore`, s: 'Per ora in panchina c\'è il vice' };
+  if (n) return { v: 'mkt', n, t: 'Il tuo direttore sportivo ti cerca', s: n > 1 ? `Ha ${n} proposte per la squadra` : 'Ha una proposta per la squadra' };
+  return null;
+}
 // lasciar andare un giocatore: in Europa un altro club paga qualcosa, altrimenti si paga metà di quello che gli resta
 const presBuyers = (p, tid) => isEuT(S.teams[tid]) && tMktOpen(tid) && p.presIn !== S.season ? euTeams().filter(t => t.id !== tid && !presOn(t.id) && rosterOf(t.id).length < EU_ROSTER && r2((t.budget || 4) - payroll(t.id)) >= p.salary * 0.9) : [];
 const presSellFee = p => Math.round(p.salary * p.years * 120) * 1000;
@@ -329,7 +430,7 @@ const presCutCost = p => Math.round(p.salary * (p.years - yearWeek() / TURNS_PER
 const presMin = tid => isEuT(S.teams[tid]) ? EU_ROSTER_MIN : 13;
 function presLetGo(tid, pid) {
   const r = pres(tid), p = P(pid), t = S.teams[tid], b = presBuyers(p, tid), ros = rosterOf(tid).sort(rotCmp), rank = ros.findIndex(x => x.id === pid);
-  if (isClient(p)) return { msg: 'È un tuo cliente: da agente puoi cercargli un\'altra squadra dalla sua scheda.', type: 'warn' };
+  if (isClient(p)) return { msg: 'È un tuo cliente: apri la sua pagina per decidere dove mandarlo.', type: 'warn' };
   if (ros.length <= presMin(tid)) return { msg: 'Siete già in pochi: prima prendi qualcuno.', type: 'warn' };
   if (b.length) {
     const to = pick(b), fee = presSellFee(p);
@@ -442,38 +543,38 @@ const coachAv = c => {
   return `<div class="pr-av">${avatarSVG({ id: 9100 + i * 7, num: 0, pos: 'SF', age: 55, ovr: 70, team: null, look: { skin, hair, beard, hairColor } }, 62)}<svg class="suit" viewBox="0 0 62 22"><path d="M0 22V15Q10 7 22 5L31 14 40 5Q52 7 62 15V22z" fill="${suit}"/><path d="M22 5L31 20 40 5 36 3 26 3z" fill="#fff"/><path d="M29 9h4l1.6 10L31 22l-3.6-3z" fill="#b3261e"/></svg></div>`;
 };
 const PresUI = {
-  presT: null, presV: null, presL: 'buy', presPos: null,
+  presT: null, presV: null, presL: 'cli', presPos: null, presP: null,
   presGo(v, tid) {
     if (tid != null) this.presT = tid;
     if (!presTeams().length) return;
     if (!presTeams().includes(this.presT)) this.presT = presTeams()[0];
-    this.tab = 'staff'; this.sub.staff = 'pres'; this.presV = v || null; hideToast(); this.closeModal(); this.render(); window.scrollTo(0, 0);
+    if (this.tab !== 'pres') this.agTab = this.tab;
+    this.tab = 'pres'; this.presV = v || 'ros'; hideToast(); this.closeModal(); this.render(); window.scrollTo(0, 0);
   },
   presDo(r, title) { save(); this.render(); toast(r.msg, r.type, title); },
-  presPip: () => S && S.pres ? presTeams().reduce((s, tid) => s + (S.pres[tid] ? S.pres[tid].props.length : 0), 0) : 0,
+  presTid() { const own = presTeams(); if (!own.includes(this.presT)) this.presT = own[0]; return this.presT; },
+  presPip: () => S && S.pres ? presTeams().reduce((s, tid) => s + ((presTodo(tid) || {}).n || 0), 0) : 0,
+  presTabs() {
+    const tid = this.presTid(), r = pres(tid), v = { cli: 'mkt', out: 'ros' }[this.presV] || this.presV;
+    return [['ros', 'Squadra', 0, 'users'], ['mkt', 'Mercato', r.props.length, 'deal'], ['coach', 'Allenatore', r.coach.k === 'vice' ? 1 : 0, 'megaphone'], ['hall', 'Palazzetto', 0, 'building'], ['fans', 'Tifosi', r.cash < 0 ? 1 : 0, 'chat']]
+      .map(([k, l, b, i]) => `<button id="ptab-${k}" class="${v === k ? 'on' : ''}" onclick="UI.presGo('${k}')">${ic(i)}<span>${l}</span>${b ? `<span class="badge">${b}</span>` : ''}</button>`).join('');
+  },
+  // il lato presidente: una scheda in basso per ogni parte del club
   v_pres() {
-    const own = presTeams();
-    if (!own.length) { this.sub.staff = 'inv'; return this.v_staff(); }
-    if (!own.includes(this.presT)) this.presT = own[0];
-    const v = this.presV, tid = this.presT; pres(tid);
-    const back = v ? `<button class="pv-back" onclick="UI.presGo()">‹ Ufficio</button>` : this.backBar('staff', 'Staff');
-    return `${back}<div class="pr">${v === 'coach' ? this.prCoach(tid) : v === 'mkt' ? this.prMkt(tid) : v === 'hall' ? this.prHall(tid) : v === 'fans' ? this.prFans(tid) : this.prHome(tid, own)}</div>`;
+    const own = presTeams(), tid = this.presTid(), v = this.presV, p = this.presP != null ? P(this.presP) : null; pres(tid);
+    if (v === 'cli' && p && isClient(p)) return `<button class="pv-back" onclick="UI.presGo('${p.team === tid ? 'ros' : 'mkt'}')">‹ ${p.team === tid ? 'La squadra' : 'Mercato'}</button><div class="pr">${this.prCli(tid, p)}</div>`;
+    if (v === 'out' && p && isClient(p) && p.team === tid) return `<button class="pv-back" onclick="UI.presCli(${p.id},${tid})">‹ ${esc(p.name)}</button><div class="pr">${this.prOut(tid, p)}</div>`;
+    const chips = own.length > 1 ? `<div class="pv-chips pr-own">${own.map(id => `<button class="${id === tid ? 'on' : ''}" onclick="UI.presGo('${v}',${id})">${esc(S.teams[id].name)}</button>`).join('')}</div>` : '';
+    return `<div class="pr">${chips}${v === 'coach' ? this.prCoach(tid) : v === 'mkt' || v === 'cli' ? this.prMkt(tid) : v === 'hall' ? this.prHall(tid) : v === 'fans' ? this.prFans(tid) : this.prTeam(tid)}</div>`;
   },
   prBar: (v, c) => `<div class="pr-bar"><i style="width:${clamp(v, 0, 100)}%;background:${c}"></i></div>`,
-  prHome(tid, own) {
-    const t = S.teams[tid], r = pres(tid), l5 = (t.last || []).slice(-5).map(x => x ? 'V' : 'P').join(' '), c = coachDef(r.coach.k);
-    const lastA = (r.att || []).slice(-1)[0], c2 = t.color || '#4b2c83', w = fanWhy(tid).sort((a, b) => Math.abs(b[1]) - Math.abs(a[1]))[0];
-    return `<h2 class="pg">Ufficio del presidente</h2><p class="pg-sub">La squadra è tua. Anche i problemi.</p>
-      ${own.length > 1 ? `<div class="pv-chips">${own.map(id => `<button class="${id === tid ? 'on' : ''}" onclick="UI.presGo(null,${id})">${esc(S.teams[id].name)}</button>`).join('')}</div>` : ''}
-      <div class="bx club"><button class="hd" onclick="UI.teamModal(${tid})" style="background-color:${c2};color:${txtOn(c2)}">${this.stakeCrest(t, 54)}<span><b>${esc(teamName(t))}</b><small>${teamPosTxt(t)} · ${dirLabel(tid).toLowerCase()}</small></span></button>
-        <div class="nums"><div><small>Cassa club</small><b class="${r.cash < 0 ? 'bad' : ''}">${fmt$(r.cash)}</b></div><div><small>Stipendi</small><b>${fmtM(payroll(tid))}</b></div><div><small>Ultime 5</small><b>${l5 || 'si riparte'}</b></div></div></div>
-      <button class="bx tap" onclick="UI.presGo('fans')"><span class="ln"><h3>Tifosi: ${fanWord(r.fans).charAt(0).toLowerCase() + fanWord(r.fans).slice(1)}</h3><b class="d">${Math.round(r.fans)}</b></span>${this.prBar(r.fans, fanColor(r.fans))}<span class="mu">${w ? `${w[0]}.` : 'I tifosi ti stanno studiando.'}</span></button>
-      ${this.caselle([
-        { id: 'pr-mkt', ic: 'users', t: 'Squadra e mercato', s: r.props.length ? `Il direttore sportivo ha ${r.props.length === 1 ? 'una proposta' : r.props.length + ' proposte'}` : r.mode === 'ds' ? 'Ci pensa il direttore sportivo' : 'Decidi tutto tu', c: '#ff5a36', pip: r.props.length, on: "UI.presGo('mkt')" },
-        { id: 'pr-coach', ic: 'megaphone', t: 'Allenatore', s: r.coach.k === 'vice' ? 'Serve qualcuno in panchina' : `${esc(c.n)}${r.coach.w + r.coach.l ? `, ${r.coach.w} vinte e ${r.coach.l} perse` : ''}`, c: '#4b2c83', pip: r.coach.k === 'vice' ? 1 : 0, on: "UI.presGo('coach')" },
-        { id: 'pr-hall', ic: 'building', t: 'Palazzetto', s: `Biglietti a $${r.price}${lastA ? `, ultima volta ${Math.round(lastA.n / presCap(t) * 100)}% dei posti` : ''}`, c: '#19a39b', on: "UI.presGo('hall')" },
-        { id: 'pr-fans', ic: 'coin', t: 'Tifosi e cassa', s: r.cash < 0 ? 'I conti sono in rosso' : 'Umore della curva e soldi del club', c: '#f2b705', pip: r.cash < 0 ? 1 : 0, on: "UI.presGo('fans')" }])}
-      ${qh('La cassa del club è separata da quella dell\'agenzia: i guadagni della squadra restano lì, al posto dei dividendi, e puoi prelevarli quando avanza qualcosa. Con quei soldi si pagano stipendi, allenatore e giocatori nuovi. I tifosi contenti riempiono il palazzetto, quelli arrabbiati restano a casa.')}`;
+  prTeam(tid) {
+    const t = S.teams[tid], r = pres(tid), d = teamDir(tid), l5 = (t.last || []).slice(-5).map(x => x ? 'V' : 'P').join(' ');
+    return `<h2 class="pg">La squadra</h2><p class="pg-sub">${teamPosTxt(t)}. Tocca un giocatore per rinnovarlo o lasciarlo andare.</p>
+      <div class="bx club"><div class="nums"><div><small>Stipendi</small><b>${fmtM(payroll(tid))}</b></div><div><small>In rosa</small><b>${rosterOf(tid).length} su ${presMax(tid)}</b></div><div><small>Ultime 5</small><b>${l5 || 'si riparte'}</b></div></div></div>
+      <div class="bx">${this.prRos(tid)}</div>
+      <div class="bx"><h3>Progetto della squadra</h3><div class="pv-chips pr-dir">${[['titolo', 'Titolo'], ['alto', 'Stare in alto'], ['giovani', 'Giovani'], ['ricostruisce', 'Ricostruire']].map(([k, l]) => `<button class="${k === d ? 'on' : ''}" onclick="UI.presDo(presDirSet(${tid},'${k}'),'Progetto')">${l}</button>`).join('')}</div><p class="mu">${r.dirS === S.season ? 'Per questa stagione hai già deciso.' : 'Si cambia una volta a stagione.'}</p></div>
+      ${qh('Da questa parte sei il presidente: i soldi in alto sono quelli del club, non i tuoi. I guadagni della squadra restano lì, al posto dei dividendi, e puoi prelevarli da Tifosi quando avanza qualcosa. Con quei soldi si pagano stipendi, allenatore e giocatori nuovi. Per tornare ai tuoi clienti tocca Procuratore in alto.')}`;
   },
   prCoach(tid) {
     const r = pres(tid), t = S.teams[tid], c = coachDef(r.coach.k), sev = coachSev(r), vice = r.coach.k === 'vice', tg = l => l.map(([k, x]) => `<span class="ptag ${k}">${x}</span>`).join('');
@@ -499,22 +600,24 @@ const PresUI = {
   },
   prMkt(tid) {
     const t = S.teams[tid], r = pres(tid), ds = r.mode === 'ds', no = presWhyNot(tid), ros = rosterOf(tid).sort(rotCmp), exp = presExpiring(tid);
-    const need = teamNeeds(tid).filter(n => n.lvl > 0)[0], d = teamDir(tid), room = presRoom(tid);
+    const need = teamNeeds(tid).filter(n => n.lvl > 0)[0], room = presRoom(tid);
     const facts = `<div class="bx"><div class="ln"><span>Puoi spendere in stipendi</span><b class="${room > salMin(tid) ? 'good' : 'bad'}">${room > 0 ? fmtM(room) : 'niente'}</b></div><div class="ln"><span>Giocatori in rosa</span><b>${ros.length} su ${presMax(tid)}</b></div>${need ? `<div class="ln"><span>Vi manca</span><b>${POS_ART[need.pos]}</b></div>` : ''}</div>`;
     let body;
+    const L = ['cli', 'buy', 'exp'].includes(this.presL) ? this.presL : 'cli';
+    const cl = clients().filter(p => !p.school && !p.retired && p.team !== tid).map(p => [p, presCliWhy(p, tid)]).sort((a, b) => !!a[1] - !!b[1] || b[0].ovr - a[0].ovr);
+    const mine = () => cl.length ? this.prCards(tid, cl.map(([p, w]) => [p, w ? 'Per ora no' : presCliSwap(p, tid) ? 'Serve uno scambio' : p.team == null ? 'Svincolato: firma subito' : `Al suo club ${fmt$(presFee(p))}`, !!w]), '') : '<div class="bx mu">I tuoi clienti giocano già tutti qui, o vanno ancora a scuola.</div>';
     if (ds) {
-      body = `<div class="bx"><h3>Progetto della squadra</h3><div class="pv-chips pr-dir">${[['titolo', 'Titolo'], ['alto', 'Stare in alto'], ['giovani', 'Giovani'], ['ricostruisce', 'Ricostruire']].map(([k, l]) => `<button class="${k === d ? 'on' : ''}" onclick="UI.presDo(presDirSet(${tid},'${k}'),'Progetto')">${l}</button>`).join('')}</div><p class="mu">${r.dirS === S.season ? 'Per questa stagione hai già deciso.' : 'Si cambia una volta a stagione.'}</p></div>
-        ${facts}<h3 class="tt">Ti propone</h3>
+      body = `${facts}<h3 class="tt">Ti propone</h3>
         ${r.props.length ? r.props.map(x => this.prProp(tid, x)).join('') : `<div class="bx mu">${no && S.phase !== 'reg' ? no : 'Niente, per ora. È al telefono: di solito richiama entro una settimana.'}</div>`}
-        ${this.caselle([{ wide: true, id: 'pr-rosa', ic: 'users', t: 'La rosa', s: `${ros.length} giocatori, ${exp.length} in scadenza`, c: '#4b2c83', on: "UI.presL='ros';UI.presRos()" }])}`;
+        <h3 class="tt">I tuoi clienti</h3>${mine()}`;
     } else {
-      const L = this.presL, tg = L === 'buy' ? (no ? [] : presTargets(tid)).filter(x => !this.presPos || x.p.pos === this.presPos) : [];
-      const list = L === 'buy' ? tg.map(x => [x.p, `Chiede ${fmtM(x.ask)}${x.p.team != null ? ` + ${fmt$(presFee(x.p))}` : ''}`]) : (L === 'exp' ? exp : ros).map(p => [p, `${fmtM(p.salary)}, ${p.years === 1 ? 'scade in estate' : `ancora ${p.years} anni`}`]);
-      body = `${facts}<div class="pv-chips">${[['buy', 'Da prendere'], ['exp', 'In scadenza'], ['ros', 'La rosa']].map(([k, l]) => `<button class="${k === L ? 'on' : ''}" onclick="UI.presL='${k}';UI.mkMore['pres:l']=0;UI.render()">${l}</button>`).join('')}</div>
+      const tg = L === 'buy' ? (no ? [] : presTargets(tid)).filter(x => !this.presPos || x.p.pos === this.presPos) : [];
+      const list = L === 'buy' ? tg.map(x => [x.p, `Chiede ${fmtM(x.ask)}${x.p.team != null ? ` + ${fmt$(presFee(x.p))}` : ''}`]) : exp.map(p => [p, `${fmtM(p.salary)}, ${p.years === 1 ? 'scade in estate' : `ancora ${p.years} anni`}`]);
+      body = `${facts}<div class="pv-chips">${[['cli', 'I tuoi clienti'], ['buy', 'Da prendere'], ['exp', 'In scadenza']].map(([k, l]) => `<button id="pl-${k}" class="${k === L ? 'on' : ''}" onclick="UI.presL='${k}';UI.mkMore['pres:l']=0;UI.render()">${l}</button>`).join('')}</div>
         ${L === 'buy' && !no ? `<div class="pv-chips seen-chips">${POS_LIST.map(k => `<button class="${this.presPos === k ? 'on' : ''}" onclick="UI.presPos=UI.presPos==='${k}'?null:'${k}';UI.render()">${POS_NAME[k][0].toUpperCase() + POS_NAME[k].slice(1)}</button>`).join('')}</div>` : ''}
-        ${L === 'buy' && no ? `<div class="bx mu">${no}</div>` : this.prCards(tid, list, L === 'buy' ? 'Nessuno che possiate permettervi.' : 'Nessuno.')}`;
+        ${L === 'cli' ? mine() : L === 'buy' && no ? `<div class="bx mu">${no}</div>` : this.prCards(tid, list, L === 'buy' ? 'Nessuno che possiate permettervi.' : 'Nessuno.')}`;
     }
-    return `<h2 class="pg">Squadra e mercato</h2><p class="pg-sub">Decidi tu tutto, oppure solo i sì e i no.</p>
+    return `<h2 class="pg">Mercato della squadra</h2><p class="pg-sub">Compri con i soldi del club, non con i tuoi.</p>
       <div class="pr-sg"><button class="${ds ? '' : 'on'}" id="pr-io" onclick="UI.presMode('io')">Faccio io</button><button class="${ds ? 'on' : ''}" id="pr-ds" onclick="UI.presMode('ds')">Direttore sportivo</button></div>${body}`;
   },
   presMode(m) { const r = pres(this.presT); if (r.mode === m) return; r.mode = m; r.props = []; if (m === 'ds') presPropose(this.presT); save(); this.render(); },
@@ -522,10 +625,62 @@ const PresUI = {
   prCards(tid, list, empty) {
     if (!list.length) return `<div class="bx mu">${empty}</div>`;
     const n = this.mkMore['pres:l'] || 12;
-    return `<div class="al-cards">${list.slice(0, n).map(([p, x]) => this.figura(p, 'award').replace(`UI.player(${p.id})`, `UI.presPlayer(${tid},${p.id})`).replace(/<span class="ag[^>]*>.*?<\/span>/, `<span class="ag">${isClient(p) ? 'Tuo cliente · ' : ''}${x}</span>`)).join('')}</div>
+    return `<div class="al-cards">${list.slice(0, n).map(([p, x, off]) => this.figura(p, 'award').replace('class="fg', off ? 'class="fg pr-off' : 'class="fg').replace(`UI.player(${p.id})`, `UI.presPlayer(${tid},${p.id})`).replace(/<span class="ag[^>]*>.*?<\/span>/, `<span class="ag">${isClient(p) ? 'Tuo cliente · ' : ''}${x}</span>`)).join('')}</div>
       ${list.length > n ? `<button class="btn" onclick="UI.mkMore['pres:l']=${n + 12};UI.render()">Mostra altri</button>` : ''}`;
   },
-  presRos() { const tid = this.presT; this.openModal(`<h3>La rosa</h3><p class="mu">Tocca un giocatore per rinnovarlo o lasciarlo andare.</p>${rosterOf(tid).sort(rotCmp).map(p => `<button class="tm-p ${isClient(p) ? 'mine' : ''}" onclick="UI.presPlayer(${tid},${p.id})">${avatarSVG(p, 34)}<span class="tm-i"><b>${esc(p.name)}${isClient(p) ? ' <span class="tag fa">tuo</span>' : ''}</b><small>${p.pos} · ${p.age} anni · ${fmtM(p.salary)}, ${p.years === 1 ? 'scade in estate' : `ancora ${p.years} anni`}</small></span><span class="tm-o"><small>VAL</small><b class="ovb t-${ovrTier(p)}">${p.ovr}</b></span></button>`).join('')}`); },
+  prRos(tid) { return this.rosterCourt(tid, p => `UI.presPlayer(${tid},${p.id})`, p => `${fmtM(p.salary)}, ${p.years === 1 ? 'scade in estate' : `ancora ${p.years} anni`}`); },
+// la pagina di un tuo cliente vista da presidente
+  presCli(pid, tid) { this.presP = pid; this.presY = null; this.presS = null; this.presGo('cli', tid); },
+  presOut(pid) { this.presP = pid; this.presGo('out'); },
+  prCliHead: p => `<div class="rowp"><div class="pr-av">${avatarSVG(p, 62)}</div><div><h3>${esc(p.name)}</h3><p class="mu">${p.pos} · ${p.age} anni · valutazione ${p.ovr}<br>${p.team == null ? 'Svincolato' : esc(teamName(teamOf(p)))} · tuo cliente, rapporto ${Math.round(p.morale)}</p></div></div>`,
+  prCli(tid, p) {
+    const mine = p.team === tid, t = S.teams[tid], no = presCliWhy(p, tid), swap = !no && presCliSwap(p, tid), fee = mine ? 0 : presFee(p), [fit, why] = teamFit(p, tid, marketValue(p, tid));
+    const head = `<div class="bx">${this.prCliHead(p)}<p class="mu">${mine ? `${fmtM(p.salary)} l'anno, ${p.years === 1 ? 'scade in estate' : `ancora ${p.years} anni`} · ${roleTxt(p, tid)}` : `Ruolo da voi: ${roleTxt(p, tid)}`}</p><p class="mu">Per lui conta <b>${PREFS[prefOf(p)][1]}</b>. ${fitIcon(fit)} Da voi: ${esc(why)}</p></div>`;
+    const bye = `<div class="two">${mine ? `<button class="btn bad" id="pr-send" onclick="UI.presOut(${p.id})">Mandalo via</button>` : ''}<button class="btn" onclick="UI.player(${p.id})">Apri la scheda</button></div>`;
+    if (no) return `${head}<div class="bx mu">${esc(no)}</div>${bye}`;
+    if (swap) return `${head}<div class="bx"><h3>Serve uno scambio</h3><p>È sotto contratto con i ${esc(teamName(teamOf(p)))}: per portarlo da voi bisogna dargli qualcuno in cambio. Lo stipendio resta quello che ha, ${fmtM(p.salary)} l'anno.</p><button class="btn primary" id="pr-swap" onclick="UI.tradeModal(${p.id},${tid})">Prepara lo scambio</button></div>${bye}`;
+    if (!presCanTry(p)) return `${head}<div class="bx mu">Ha appena detto no: ci sta ripensando. Riprova tra una settimana o due.</div>${bye}`;
+    const ask = presAsk(p, tid), maxS = mine ? Math.max(ask, p.salary + presRoom(tid)) : Math.max(presRoom(tid), salMin(tid));
+    if (this.presY == null) this.presY = presYears(p);
+    setTimeout(() => { const el = document.getElementById('pr-sal'); if (el) { el.addEventListener('input', () => this.prCliShow(tid, p.id)); this.prCliShow(tid, p.id); } });
+    return `${head}
+      <div class="bx"><h3>${mine ? 'Quanto gli dai per restare' : 'Quanto gli dai all\'anno'}</h3>${salStepper('pr-sal', Math.min(this.presS != null ? this.presS : ask, maxS), tid, maxS)}
+        <div class="pv-chips" id="pr-yrs">${[1, 2, 3].map(n => `<button class="${n === this.presY ? 'on' : ''}" onclick="UI.presY=${n};UI.prCliShow(${tid},${p.id})">${n} ann${n > 1 ? 'i' : 'o'}</button>`).join('')}</div>
+        ${fee ? `<p class="mu">Ai ${esc(teamName(teamOf(p)))} il club paga <b>${fmt$(fee)}</b> di clausola.</p>` : ''}</div>
+      <div id="pr-live">${this.prCliLive(tid, p, Math.min(this.presS != null ? this.presS : ask, maxS))}</div>
+      <button class="btn primary" id="pr-offer" onclick="UI.presCliMake(${tid},${p.id})">${mine ? 'Proponi il rinnovo' : 'Fagli firmare'}</button>${bye}`;
+  },
+  // la parte che cambia mentre scegli la cifra
+  prCliLive(tid, p, sal) {
+    const v = presCliOdds(p, tid, sal, this.presY), mv = marketValue(p, tid), over = presOver(p, tid, sal), r = pres(tid), q = sal / mv, n = esc(p.name.split(' ')[0]), [fit] = teamFit(p, tid, sal), pc = Math.round(v * 100);
+    const say = q >= 1.5 ? 'Presidente, dove firmo? Offro io la cena.' : v >= 0.8 ? 'Per me va bene. Dov\'è la penna?' : fit <= -0.3 && v < 0.6 ? 'Con tutto il rispetto, non è la squadra che sognavo.' : v >= 0.55 ? 'Si può fare. Ne parlo a casa e ti dico.' : v >= 0.25 ? 'Pensavo che tra noi ci fosse più confidenza.' : 'Scusa, ma da che parte stai?';
+    return `<div class="say"><b>${n}:</b> "${say}"</div>
+      <div class="bx"><div class="ln"><span>Probabilità che dica sì</span><b class="d big ${v >= 0.6 ? 'good' : v < 0.35 ? 'bad' : ''}" id="pr-odds">${pc}%</b></div>${this.prBar(pc, v >= 0.6 ? '#2e9e57' : v >= 0.35 ? '#e0962a' : '#d2553f')}<p class="mu">${sal < presAsk(p, tid) * 0.75 ? 'È un\'offerta offensiva: se dice no, per quest\'anno il discorso è chiuso.' : 'Se dice no, il rapporto con te cala.'}</p></div>
+      <div class="two2"><div class="ag"><small>Da procuratore incassi</small><b>${fmt$(sal * 1e6 * p.comm / 100)}</b><small>l'anno</small></div><div class="pz1"><small>Il club paga</small><b>${fmtM(sal)}</b><small>l'anno, vale circa ${fmtM(mv)}</small></div></div>
+      ${over ? `<div class="bx pr-warn"><h3>La curva mormora</h3><p>È molto più di quello che vale, ed è un tuo cliente. I tifosi se ne accorgeranno: umore da ${Math.round(r.fans)} a circa ${Math.max(0, Math.round(r.fans - over))}.</p></div>` : ''}`;
+  },
+  prCliShow(tid, pid) {
+    const o = document.getElementById('pr-live'); if (!o) return;
+    this.presS = salRead('pr-sal', tid); o.innerHTML = this.prCliLive(tid, P(pid), this.presS);
+    document.querySelectorAll('#pr-yrs button').forEach((b, i) => b.classList.toggle('on', i + 1 === this.presY));
+  },
+  presCliMake(tid, pid) { const r = presCliOffer(tid, pid, salRead('pr-sal', tid), this.presY); if (r.done) { this.presS = this.presY = null; if (r.type === 'good') { this.presV = 'ros'; window.scrollTo(0, 0); } } this.presDo(r); },
+  // mandarlo via: le squadre che lo vogliono, cosa incassa il club e cosa ne pensa lui
+  prOut(tid, p) {
+    const L = presSendTeams(p, tid), few = rosterOf(tid).length <= presMin(tid), now = Math.round(p.morale), c = Math.max(0, presCutCost(p)), free = clamp(p.morale - presSendHit(p, null), 0, 100);
+    const rel = (a, l) => `Rapporto ${now} → ${Math.round(a)}${l ? `, ${Math.round(l * 100)}% che cambi agenzia` : ''}.`;
+    const none = p.presIn === S.season ? 'È arrivato quest\'anno: fino alla prossima estate nessuno ve lo compra.' : p.salary > marketValue(p, tid) * 1.25 ? 'Con lo stipendio che prende non lo vuole nessuno.' : 'In questo momento nessuna squadra può prenderlo.';
+    return `<h2 class="pg">Mandarlo via</h2><p class="pg-sub">Si offende comunque. Quanto, dipende da dove lo mandi.</p><div class="bx">${this.prCliHead(p)}</div>
+      ${few ? '<div class="bx mu">Siete già in pochi: prima prendi qualcuno.</div>' : `${L.map(o => `<div class="bx pr-to"><div class="ln"><h3>${esc(teamName(o.t))}</h3><b class="good">${fmt$(o.fee)} al club</b></div><div><span class="ptag ${o.cls === 'good' ? 'g' : o.cls === 'bad' ? 'r' : ''}">${o.word}</span></div><p class="mu">${esc(o.why[0].toUpperCase() + o.why.slice(1))}. ${rel(o.after, o.leave)}</p><button class="btn" onclick="UI.presSendGo(${tid},${p.id},${o.t.id})">Mandalo qui</button></div>`).join('') || `<div class="bx mu">${none}</div>`}
+      ${!isEuT(S.teams[tid]) && !tradeWhyNot(p) ? `<div class="bx"><h3>Oppure uno scambio</h3><p class="mu">In cambio arriva un altro giocatore. Anche qui conta quanto gli piace la squadra nuova.</p><button class="btn" onclick="UI.tradeModal(${p.id})">Cerca uno scambio</button></div>` : ''}
+      <div class="bx"><div class="ln"><h3>Lascialo libero</h3><b class="${c ? 'bad' : ''}">${c ? `−${fmt$(c)} dalla cassa` : 'gratis'}</b></div><p class="mu">Resta senza squadra. ${rel(free, presLeave(free))}</p><button class="btn bad" id="pr-free" onclick="UI.presSendGo(${tid},${p.id},null)">Lascialo libero</button></div>`}`;
+  },
+  presSendGo(tid, pid, to) {
+    const p = P(pid), o = to != null ? S.teams[to] : null;
+    this.openModal(`<h3>${o ? `${esc(p.name)} ai ${esc(teamName(o))}?` : `Lasciare libero ${esc(p.name)}?`}</h3><p>Non si torna indietro: fino alla prossima estate non potrà tornare da voi.</p>
+      <div class="actions"><button class="btn primary" id="pr-ok" onclick="UI.closeModal();UI.presSendOk(${tid},${pid},${to})">${o ? 'Sì, mandalo' : 'Sì, lascialo libero'}</button><button class="btn" onclick="UI.closeModal()">Ci ripenso</button></div>`);
+  },
+  presSendOk(tid, pid, to) { const r = presSend(tid, pid, to); if (r.done) { this.presV = 'ros'; window.scrollTo(0, 0); } this.presDo(r); },
   prProp(tid, x) {
     const p = P(x.pid), y = x.xid != null ? P(x.xid) : null, left = x.exp - S.turn;
     const [tag, cls, yes, nope] = { sign: ['Da prendere', 'g', 'Sì, prendilo', 'No'], renew: ['Da rinnovare', 'g', 'Sì, rinnova', 'No'], sell: ['Da lasciar andare', 'r', 'Va bene', 'Lui resta'], swap: ['Scambio', 'v', 'Sì, scambia', 'No'] }[x.k];
@@ -536,10 +691,11 @@ const PresUI = {
   },
   // la scheda per trattare da presidente: comprare, rinnovare, lasciar andare
   presPlayer(tid, pid) {
-    const p = P(pid), mine = p.team === tid, cli = isClient(p), no = mine ? '' : presWhyNot(tid), canR = mine && !cli && p.years === 1 && presRenewOpen();
-    const ask = presAsk(p, tid), yrs = presYears(p), fee = mine ? 0 : presFee(p), buyers = mine && !cli ? presBuyers(p, tid) : [];
+    if (isClient(P(pid))) return this.presCli(pid, tid);
+    const p = P(pid), mine = p.team === tid, no = mine ? '' : presWhyNot(tid), canR = mine && p.years === 1 && presRenewOpen();
+    const ask = presAsk(p, tid), yrs = presYears(p), fee = mine ? 0 : presFee(p), buyers = mine ? presBuyers(p, tid) : [];
     this.presY = yrs;
-    const deal = !cli && (canR || !mine) && !no;
+    const deal = (canR || !mine) && !no;
     const maxS = mine ? Math.max(ask, p.salary + presRoom(tid)) : Math.max(presRoom(tid), salMin(tid));
     this.openModal(`<div class="pr"><div class="rowp"><div class="pr-av">${avatarSVG(p, 62)}</div><div><h3>${esc(p.name)}</h3><p class="mu">${p.pos} · ${p.age} anni · valutazione ${p.ovr}, potenziale ${exact(p) ? p.pot : '~' + shownPot(p)}<br>${mine ? `${fmtM(p.salary)} l'anno, ${p.years === 1 ? 'scade in estate' : `ancora ${p.years} anni`}` : p.team != null ? esc(teamName(S.teams[p.team])) : 'Svincolato'}</p></div></div>
       <p class="mu">${mine ? roleTxt(p, tid) : `Da voi: ${roleTxt(p, tid)}`}</p>
@@ -548,8 +704,8 @@ const PresUI = {
         <div class="pv-chips" id="pr-yrs">${[1, 2, 3].map(n => `<button class="${n === yrs ? 'on' : ''}" onclick="UI.presY=${n};UI.presOddsShow(${tid},${pid})">${n} ann${n > 1 ? 'i' : 'o'}</button>`).join('')}</div>
         <p>Probabilità che dica sì: <b id="pr-odds"></b></p>
         <button class="btn primary" id="pr-offer" onclick="UI.presMake(${tid},${pid})">${mine ? 'Proponi il rinnovo' : 'Fai la proposta'}</button>` : '<p class="mu">Ha appena detto no: ci sta ripensando. Riprova tra una settimana o due.</p>')
-      : !mine && no ? `<p class="mu">${no}</p>` : cli ? '<p class="mu">È un tuo cliente: contratti e nuove squadre si decidono dalla sua scheda.</p>' : mine && p.years === 1 ? '<p class="mu">Il rinnovo si tratta durante la stagione.</p>' : ''}
-      <div class="actions">${mine && !cli ? `<button class="btn bad" id="pr-go" onclick="UI.closeModal();UI.presDo(presLetGo(${tid},${pid}))">${buyers.length ? `Cedilo · +${fmt$(presSellFee(p))}` : `Lascialo libero · −${fmt$(Math.max(0, presCutCost(p)))}`}</button>` : ''}<button class="btn" onclick="UI.player(${pid})">Apri la scheda</button></div></div>`);
+      : !mine && no ? `<p class="mu">${no}</p>` : mine && p.years === 1 ? '<p class="mu">Il rinnovo si tratta durante la stagione.</p>' : ''}
+      <div class="actions">${mine ? `<button class="btn bad" id="pr-go" onclick="UI.closeModal();UI.presDo(presLetGo(${tid},${pid}))">${buyers.length ? `Cedilo · +${fmt$(presSellFee(p))}` : `Lascialo libero · −${fmt$(Math.max(0, presCutCost(p)))}`}</button>` : ''}<button class="btn" onclick="UI.player(${pid})">Apri la scheda</button></div></div>`);
     const el = document.getElementById('pr-sal'); if (el) { el.addEventListener('input', () => this.presOddsShow(tid, pid)); this.presOddsShow(tid, pid); }
   },
   presOddsShow(tid, pid) {
