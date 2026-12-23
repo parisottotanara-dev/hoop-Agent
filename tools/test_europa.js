@@ -22,14 +22,15 @@ const DEV = process.argv[2] || 'iPhone SE';
     const lgPlayer = Object.values(S.players).find(p => p.team != null && !isEuT(teamOf(p)) && p.ovr < 70);
     const euFa = Object.values(S.players).find(p => p.team == null && !p.school && inEu(p) && p.ovr <= 62 && openChance(p) > 0);
     return { open: lgOpen(), eu: eu.length, byLg, vet: clients().some(p => teamOf(p) && isEuT(teamOf(p))), kid: clients().some(p => p.school && isEuYouth(p)),
-      lockedChance: openChance(lgPlayer), lockMsg: startTalk(lgPlayer.id).msg, euOk: !!euFa, euSal: Math.max(...eu.flatMap(t => rosterOf(t.id).map(p => p.salary))) };
+      lockedChance: openChance(lgPlayer), lockMsg: startTalk(lgPlayer.id).msg, euOk: !!euFa, euSal: Math.max(...eu.flatMap(t => rosterOf(t.id).map(p => p.salary))), euLow: (a => a.filter(p => p.salary < MIN_SAL).length / a.length)(eu.flatMap(t => rosterOf(t.id))) };
   });
   ok(!a.open, 'la lega americana dovrebbe essere chiusa all\'inizio');
   ok(a.eu === 60 && a.byLg.every(n => n === 12), 'servono 5 campionati da 12 squadre: ' + a.byLg);
   ok(a.vet && a.kid, 'i due clienti iniziali devono essere in Europa');
   ok(a.lockedChance === 0 && /Europa/.test(a.lockMsg), 'un giocatore della lega non deve rispondere: ' + a.lockMsg);
   ok(a.euOk, 'serve almeno uno svincolato europeo disponibile');
-  ok(a.euSal < 1.2, 'gli stipendi europei devono restare sotto il minimo della lega: ' + a.euSal);
+  // dal 22/12/2026 i campioni in Europa possono arrivare a 5 milioni, tutti gli altri restano sotto il minimo della lega
+  ok(a.euSal <= 5 && a.euLow >= 0.95, 'in Europa massimo 5 milioni, e quasi tutti sotto il minimo della lega: ' + a.euSal + ' ' + a.euLow);
 
   // 2. Mercato con il filtro dei paesi e la nota sulla lega chiusa
   await pg.evaluate(() => { UI.go('market'); UI.open('market', 'fa'); });

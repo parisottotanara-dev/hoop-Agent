@@ -111,7 +111,7 @@ const DEV = process.argv[2] || 'iPhone SE', SHOTS = process.argv[3];
     const eu = presTeams().find(id => isEuT(S.teams[id])), r = pres(eu), o = {};
     r.cash = -1e5; sellStake(eu); o.debiti = presOn(eu); r.cash = 5e6;
     const ros = rosterOf(eu); if (ros.length >= 13) toFA(ros.sort((a, b) => a.ovr - b.ovr)[0]);
-    const star = Object.values(S.players).find(p => p.team != null && !isEuT(teamOf(p)) && p.ovr >= 82), t0 = star.team; star.team = null; S.phase = 'fa'; S.week = 1; o.stella = svInterest(star, eu); star.team = t0;
+    const star = Object.values(S.players).find(p => p.team != null && !isEuT(teamOf(p)) && p.ovr >= 82 && !euReach(p)), t0 = star.team; star.team = null; S.phase = 'fa'; S.week = 1; o.stella = svInterest(star, eu); star.team = t0;
     r.fans = 50; const t = S.teams[eu]; t.w = 10; t.l = 10; r.price = presRef(t) * 0.5; r.paid = presRef(t); o.biglietti = !fanWhy(eu).some(x => /portata di tutti/.test(x[0]));
     r.red = 4; r.cash = -1e6; for (const p of rosterOf(eu).filter(p => !isClient(p)).slice(EU_ROSTER_MIN)) toFA(p); presRed(eu); o.rosa = rosterOf(eu).length; r.cash = 5e5;
     return o;

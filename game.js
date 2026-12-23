@@ -39,8 +39,9 @@ const REG_WEEKS = 24, FA_WEEKS = 4;
 const TURNS_PER_YEAR = FA_WEEKS + REG_WEEKS + 2;
 // partite della lega nella settimana w: tre o quattro, 82 in tutto
 const lgGamesIn = w => Math.floor(w * 82 / REG_WEEKS) - Math.floor((w - 1) * 82 / REG_WEEKS);
-// Europa: stipendi sempre sotto il minimo della lega, e intorno ai giocatori europei girano meno soldi
-const EU_MIN = 0.05, EU_MAX = 1.15, EU_ROSTER = 13, EU_ROSTER_MIN = 11;
+// Europa: stipendi bassi per quasi tutti (fino a EU_STD), e intorno ai giocatori europei girano meno soldi.
+// Solo i campioni salgono oltre, fino a EU_MAX (scelta dell'utente del 22/12/2026: massimo 5 milioni)
+const EU_MIN = 0.05, EU_STD = 1.15, EU_MAX = 5, EU_ROSTER = 13, EU_ROSTER_MIN = 11;
 const EU_MONEY = 0.25;
 const LEAGUE_REP = 34; // reputazione con cui la lega americana comincia a risponderti
 const LEAGUE_DRAFT_REP = 30; // con un tuo cliente scelto al Draft basta un po' meno
@@ -181,14 +182,15 @@ function growPot(p) {
 function marketValue(p, tid) {
   return (tid != null ? isEuT(S.teams[tid]) : inEu(p)) ? euValue(p) : lgValue(p);
 }
-// in Europa i soldi sono pochi: anche una stella europea guadagna meno del minimo della lega
+// in Europa i soldi sono pochi: una stella europea arriva a EU_STD, solo chi vale circa 80 o più va oltre
 function euValue(p) {
   let o = p.ovr;
   if (p.age < 25) o += (p.pot - p.ovr) * 0.15;
   if (p.age > 31) o -= (p.age - 31) * 1.3;
   const x = clamp((o - 40) / 35, 0, 1.1);
   const fame = clamp(((p.hype || 0) - 25) / 500, -0.04, 0.12);
-  return clamp(r2((0.05 + Math.pow(x, 2.2)) * (1 + (p.appeal || 0) + fame)), EU_MIN, EU_MAX);
+  const k = 1 + (p.appeal || 0) + fame, star = clamp((o - 78) / 14, 0, 1) * (EU_MAX - EU_STD);
+  return clamp(r2(Math.min((0.05 + Math.pow(x, 2.2)) * k, EU_STD) + star * k), EU_MIN, EU_MAX);
 }
 function lgValue(p) {
   let o = p.ovr;
@@ -1090,10 +1092,12 @@ const playerScore = p => p.ovr + avg(p, 'pts') * 0.45 + (teamOf(p) ? winPct(team
 /* ================================================================== */
 /* Free agency e offerte                                               */
 /* ================================================================== */
-function affordable(tid) {
+// per un campione un club europeo trova soldi fuori budget, ma per uno solo alla volta: quanti dipende dalla città
+const euStarRoom = (t, p) => p && euValue(p) > EU_STD && !rosterOf(t.id).some(x => x.id !== p.id && x.salary > EU_STD) ? 1 + 4 * t.market : 0;
+function affordable(tid, p) {
   const t = S.teams[tid];
   if (presOn(tid)) return Math.max(presRoom(tid), isEuT(t) ? 0.1 : MIN_SAL); // la squadra è tua: contano i soldi del club
-  if (isEuT(t)) { const room = r2((t.budget || 4) - payroll(tid)); return room >= EU_MIN ? room : 0.1; }
+  if (isEuT(t)) { const room = r2(Math.max(0, (t.budget || 4) - payroll(tid)) + euStarRoom(t, p)); return room >= EU_MIN ? room : 0.1; }
   const pr = payroll(tid), room = CAP - pr;
   if (room >= MIN_SAL) return room;
   return pr < CAP + 25 ? MID_LEVEL : MIN_SAL;
@@ -1108,7 +1112,7 @@ function makeOffersFor(p, n, fromTeam = null, ext = fromTeam != null) {
   const sz = rosterSizes(), free = t => sz[t.id] < (t.lg ? EU_ROSTER : 15) && !existing.has(t.id);
   let teams = fromTeam != null ? [S.teams[fromTeam]] : [
     ...(lgWants(p) ? shuffle(LT().filter(free)).sort((a, b) => stakeOf(b.id) - stakeOf(a.id)) : []),
-    ...(p.ovr < 80 || p.euOnly === S.season ? shuffle(euTeams().filter(free)) : [])];
+    ...(euReach(p) ? shuffle(euTeams().filter(free)) : [])];
   let made = 0;
   for (const t of teams) {
     if (made >= n) break;
@@ -1117,8 +1121,8 @@ function makeOffersFor(p, n, fromTeam = null, ext = fromTeam != null) {
     // soglia massima: per rinnovare si può superare il tetto salariale, ma non oltre $180M di monte ingaggi
     const APRON = CAP + 40;
     const room = fromTeam != null && ext
-      ? Math.max(affordable(t.id), eu ? Math.min(p.salary * 1.3 + 0.1, EU_MAX) : Math.min(p.salary * 1.3, APRON - (payroll(t.id) - (p.team === t.id ? p.salary : 0))))
-      : affordable(t.id) - pendingOffers(t.id); // conta anche i soldi già promessi in altre offerte
+      ? Math.max(affordable(t.id, p), eu ? Math.min(p.salary * 1.3 + 0.1, EU_MAX) : Math.min(p.salary * 1.3, APRON - (payroll(t.id) - (p.team === t.id ? p.salary : 0))))
+      : affordable(t.id, p) - pendingOffers(t.id); // conta anche i soldi già promessi in altre offerte
     const rel = teamRel(t.id);
     if (fromTeam == null && rel < 25 && chance(0.6)) continue; // con te non vogliono trattare
     // il progetto della squadra: chi non c'entra con quello che cercano spesso non riceve offerte, e comunque paga meno
@@ -1254,7 +1258,7 @@ const pendingOffers = (tid, except = null) => S.offers.filter(o => o.teamId === 
 // Al momento della firma la squadra ricontrolla di avere ancora spazio salariale
 function offerAffordable(o, salary) {
   if (o.ext) return true;
-  return salary <= Math.max(affordable(o.teamId), salMin(o.teamId)) + (isEuT(S.teams[o.teamId]) ? 0.01 : 0.05);
+  return salary <= Math.max(affordable(o.teamId, P(o.pid)), salMin(o.teamId)) + (isEuT(S.teams[o.teamId]) ? 0.01 : 0.05);
 }
 function budgetGone(o) {
   S.offers = S.offers.filter(x => x.id !== o.id);
@@ -1643,7 +1647,7 @@ function happiness(p) {
   else if (worst.k === 'pay') wish = p.years <= 1 ? 'Vuole un aumento: il contratto scade a fine stagione, al rinnovo chiedi di più. Intanto un regalo o uno sponsor lo tengono tranquillo.' : `Vuole guadagnare di più: tra ${p.years} anni, al rinnovo, punterà in alto. Intanto cercagli uno sponsor o fagli un regalo.${eu ? ' Oppure mettilo sul mercato: chi lo prende lo paga di più.' : ''}`;
   else {
     const move = eu ? 'Mettilo sul mercato e cercagli un club che' : 'Proponi uno scambio verso una squadra che';
-    wish = pr === 'europa' ? 'Vuole tornare a giocare in Europa: alla scadenza del contratto cercagli un club europeo.'
+    wish = pr === 'europa' ? 'Vuole giocare in Europa: può rescindere con "Torna in Europa" qui nella sua scheda, oppure aspetta la scadenza del contratto e cercagli un club europeo.'
       : pr === 'citta' ? `${move} gioca in una grande città.`
       : `${move} punta in alto.`;
   }
@@ -1672,7 +1676,7 @@ function tradeRequests() {
     if (!p.tradeReq && h.tot < -0.5 && S.phase === 'reg') {
       const why = moodReason(p, h);
       p.tradeReq = { season: S.season, why };
-      addNews(`📣 <b>${esc(p.name)}</b> ti chiede di essere ceduto: ${why}. Trovagli una squadra con uno scambio, o il rapporto con te ne risentirà.`, 'bad');
+      addNews(`📣 <b>${esc(p.name)}</b> ti chiede di essere ceduto: ${why}. ${h.pref === 'europa' ? 'Dalla sua scheda può rescindere e tornarci: accontentalo' : 'Trovagli una squadra con uno scambio'}, o il rapporto con te ne risentirà.`, 'bad');
       UI.pendingToast = UI.pendingToast || [`${p.name} chiede di essere ceduto: ${why}.`, 'warn', 'Vuole andarsene'];
     }
     if (p.tradeReq) p.morale = clamp(p.morale - 1, 0, 100);
@@ -2637,18 +2641,21 @@ const MKT_LIST_HIT = 3;
 // Da svincolato cerca solo club europei per il resto della stagione (p.euOnly); la squadra che lascia se la lega al dito.
 const BUYOUT_RATE = 0.2, BUYOUT_HIT = 8;
 const EU_NATS = new Set(['FRA', 'SRB', 'ESP', 'DEU', 'ITA', 'GRC', 'LTU', 'TUR', 'SVN', 'GBR', 'LVA', 'MNE', 'FIN']);
-const wantsEu = p => !!p.euLoyal || EU_NATS.has(p.nat) || p.fz === 'E';
+// "restare in Europa" può contare anche per chi europeo non è (prefOf): se lo desidera, deve poterci andare
+const wantsEu = p => prefOf(p) === 'europa' || EU_NATS.has(p.nat) || p.fz === 'E';
+// un campione costa troppo per l'Europa, a meno che sia lui a volerci andare
+const euReach = p => p.ovr < 80 || p.euOnly === S.season || prefOf(p) === 'europa';
 const buyoutable = p => isClient(p) && p.team != null && !p.school && !p.retired && !isEuT(S.teams[p.team]) && wantsEu(p);
 const buyoutCost = p => Math.round(p.salary * 1e6 * Math.max(1, p.years || 1) * BUYOUT_RATE / 1000) * 1000;
 const buyoutWhyNot = p => mktWindow() ? '' : `Il mercato europeo ha chiuso dopo la ${EU_REG_WEEKS}ª settimana: potrà rescindere e tornare in Europa in estate.`;
 function buyout(pid) {
   const p = P(pid);
-  if (!buyoutable(p)) return { msg: 'Può tornare in Europa solo un tuo cliente della lega americana che viene da lì.', type: 'warn' };
+  if (!buyoutable(p)) return { msg: 'Può andare in Europa solo un tuo cliente della lega americana che viene da lì o che ci vuole giocare.', type: 'warn' };
   const why = buyoutWhyNot(p); if (why) return { msg: why, type: 'warn' };
   const t = S.teams[p.team], cost = buyoutCost(p);
   changeTeamRel(t.id, -BUYOUT_HIT);
   S.offers = S.offers.filter(o => o.pid !== pid);
-  toFA(p); p.fz = 'E'; p.euOnly = S.season; p.mkt = null;
+  toFA(p); p.fz = 'E'; p.euOnly = S.season; p.mkt = null; p.tradeReq = null;
   p.morale = clamp(p.morale + 5, 0, 100);
   addNews(`✈️ <b>${esc(p.name)}</b> rescinde con i ${esc(teamName(t))}: paga ${fmt$(cost)} di penale e torna sul mercato europeo.`, 'info');
   return { msg: `${p.name} è libero: ora cercagli un club europeo.`, type: 'good' };
@@ -2665,15 +2672,15 @@ function putOnMkt(pid, on) {
   return { msg: `${p.name} è sul mercato. Ora cerca le squadre per lui.`, type: 'good' };
 }
 function svInterest(p, tid) {
-  const room = affordable(tid) - pendingOffers(tid), val = marketValue(p, tid) * fsMarketMult(tid), eu = isEuT(S.teams[tid]);
+  const room = affordable(tid, p) - pendingOffers(tid), val = marketValue(p, tid) * fsMarketMult(tid), eu = isEuT(S.teams[tid]);
   if (!eu && p.euOnly === S.season) return 0; // ha rescisso per tornare in Europa
   if (rosterOf(tid).length >= (eu ? EU_ROSTER : 15) || room < salMin(tid)) return 0.03;
   // la lega guarda gli europei solo se sono forti; in Europa un campione della lega costa troppo
   // dall'Europa alla lega americana il salto è difficile: lì non lo conoscono, lo vogliono solo se migliora davvero la squadra
   const jump = !eu && inEu(p);
   if (jump && p.ovr < JUMP_MIN) return 0.03;
-  if (eu && p.ovr >= 80) return 0.03;
-  if (stakeOf(tid) >= 100 && tMktOpen(tid) && p.team !== tid) return 0.95; // è la tua squadra: basta che ci sia posto, e in Europa i campioni della lega non vengono
+  if (eu && !euReach(p)) return 0.03;
+  if (stakeOf(tid) >= 100 && tMktOpen(tid) && p.team !== tid) return 0.95; // è la tua squadra: basta che ci sia posto, e in Europa i campioni non vengono se non lo desiderano
   if (!eu && !lgOpen()) return 0; // la lega americana ancora non ti conosce
   if (!tMktOpen(tid)) return 0; // la lega americana a stagione inoltrata non cerca più nessuno
   if (p.team === tid) return 0.03;
@@ -2729,7 +2736,7 @@ function survey(pid, tids) {
 const pushCost = (p, tid) => Math.max(10000 * (tid != null && isEuT(S.teams[tid]) ? EU_MONEY : zm(p)), Math.round(marketValue(p, tid) * 1e6 * 0.01 / 1000) * 1000);
 function pushChance(p, tid, salary, years, lavish) {
   const r = svRes(p)[tid]; if (!r) return 0;
-  const val = marketValue(p, tid) * fsMarketMult(tid), room = affordable(tid) - pendingOffers(tid, r.oid);
+  const val = marketValue(p, tid) * fsMarketMult(tid), room = affordable(tid, p) - pendingOffers(tid, r.oid);
   if (!(salary >= salMin(tid)) || salary > room + 0.001 || salary > salMax(tid) || rosterOf(tid).length >= (isEuT(S.teams[tid]) ? EU_ROSTER : 15)) return 0;
   const c = r.c / 100 * 0.6 + (1 - salary / val) * 1.1 + (lavish ? 0.2 : 0) + (years === preferredYears(p) ? 0.03 : 0);
   // a un europeo la lega americana non apre la porta solo perché costa poco
@@ -4795,7 +4802,7 @@ const UI = {
     else if (S.cash < 0) m = ['coin', 'Sei in rosso', 'Chiedi un prestito o trova clienti più ricchi', 'UI.loanModal()'];
     else if (offer) m = ['deal', `Leggi l'offerta per ${esc(offer.name)}`, 'Una squadra lo vuole: tratta stipendio e anni', `UI.negotiation(${offer.id})`];
     else if (cl.find(p => svOpen(p) && p.twin == null && !S.offers.some(o => o.pid === p.id))) { const f = cl.find(p => svOpen(p) && p.twin == null && !S.offers.some(o => o.pid === p.id)); m = ['search', `Cerca una squadra per ${esc(f.name)}`, 'Senti fino a 5 squadre e guarda chi è interessato', `UI.player(${f.id})`]; }
-    else if (unhappy) m = ['alert', `${esc(unhappy.name)} vuole essere ceduto`, tradeWhyNot(unhappy) ? 'Per ora non si può scambiare: rendilo più contento' : 'Proponi uno scambio o rendilo più contento', `UI.player(${unhappy.id})`];
+    else if (unhappy) m = ['alert', `${esc(unhappy.name)} vuole essere ceduto`, prefOf(unhappy) === 'europa' && buyoutable(unhappy) ? (buyoutWhyNot(unhappy) ? 'Vuole l\'Europa: potrà tornarci in estate' : 'Vuole l\'Europa: può rescindere e tornarci') : tradeWhyNot(unhappy) ? 'Per ora non si può scambiare: rendilo più contento' : 'Proponi uno scambio o rendilo più contento', `UI.player(${unhappy.id})`];
     else if (star) m = ['star', star.school ? `Incontra ${esc(star.name)}` : `${esc(star.name)} vuole lavorare con te`, star.school ? 'Il ragazzo scoperto dal tuo scout ti aspetta' : 'Una stella europea ti ha cercato: incontralo', `UI.player(${star.id})`];
     else if (chased) m = ['target', `Un rivale vuole ${esc(chased.name)}`, 'Coltiva il legame prima che firmi con loro', `UI.player(${chased.id})`];
     else if (this.presPip()) m = ['crown', 'Il tuo direttore sportivo ti cerca', this.presPip() > 1 ? `Ha ${this.presPip()} proposte per la squadra` : 'Ha una proposta per la squadra', "UI.presGo('mkt'," + presTeams().find(id => pres(id).props.length) + ')'];
@@ -5300,12 +5307,12 @@ const UI = {
     const zones = [...(lgOpen() && lgMktOpen() && p.euOnly !== S.season ? [['L', 'Lega americana']] : []), ['E', 'Europa']];
     if (this.svFor !== pid || !zones.some(z => z[0] === this.svZone)) {
       this.svFor = pid; this.svSel = null;
-      this.svZone = zones.length > 1 && (!inEu(p) || p.ovr >= 68) ? 'L' : 'E';
+      this.svZone = zones.length > 1 && prefOf(p) !== 'europa' && (!inEu(p) || p.ovr >= 68) ? 'L' : 'E';
     }
     const inZone = t => this.svZone === 'L' ? !t.lg : !!t.lg;
     // filtro: quanto gli piace la squadra (0 tutte, 1 gli piace, 2 ci andrebbe di corsa)
     const like = this.svLike || 0, likeMin = [-99, JUDGE[1][0], JUDGE[0][0]][like];
-    const all = S.teams.filter(t => inZone(t) && t.id !== p.team && !svDone(p, t.id)).map(t => ({ t, need: needOf(t.id, p.pos).lvl, room: affordable(t.id) - pendingOffers(t.id), j: playerJudge(p, t.id) }));
+    const all = S.teams.filter(t => inZone(t) && t.id !== p.team && !svDone(p, t.id)).map(t => ({ t, need: needOf(t.id, p.pos).lvl, room: affordable(t.id, p) - pendingOffers(t.id), j: playerJudge(p, t.id) }));
     // filtro: spazio salariale (0 tutte, 1 ha spazio, 2 può pagarlo quanto vale)
     const room = this.svRoom || 0;
     const roomOk = x => room === 0 || (x.room >= salMin(x.t.id) && (room === 1 || x.room >= Math.min(marketValue(p, x.t.id) * 0.95, salMax(x.t.id))));
@@ -5396,7 +5403,7 @@ const UI = {
   },
   pushModal(pid, tid) {
     const p = P(pid), t = S.teams[tid], r = svRes(p)[tid], j = playerJudge(p, tid);
-    const val = marketValue(p, tid) * fsMarketMult(tid), room = affordable(tid) - pendingOffers(tid, r && r.oid);
+    const val = marketValue(p, tid) * fsMarketMult(tid), room = affordable(tid, p) - pendingOffers(tid, r && r.oid);
     const v = rs(Math.max(salMin(tid), Math.min(room, val * 0.92)), tid);
     this.openModal(`<h3>Proponi un contratto ai ${esc(t.name)}</h3>
       <p class="small">Sono ${SV_LV[r.lvl][0].toLowerCase()}. Proponi tu il contratto: più chiedi poco rispetto al suo valore (<b>${valRange(p, tid)}</b>), più è facile che dicano sì. Se dicono no, il rapporto con loro cala un po'.</p>
@@ -5555,7 +5562,7 @@ const UI = {
     const cls = v => v >= 0.3 ? 'good' : v >= -0.3 ? 'warn' : 'bad';
     const m = moodOf(h.tot);
     return `<div class="happy"><div class="happy-h"><span class="mood ${m[2]}">${m[1]}</span><small>Per lui conta: <b>${PREFS[h.pref][1]}</b></small></div>
-      ${p.tradeReq ? `<div class="treq">${ic('alert')}<span><b>Chiede di essere ceduto:</b> ${esc(p.tradeReq.why)}.</span>${tradeWhyNot(p) ? `<span class="small treq-no">Per ora non si può scambiare. ${esc(tradeWhyNot(p))} Intanto prova a renderlo più contento.</span>` : `<button class="btn sm primary" onclick="UI.tradeModal(${p.id})">Proponi uno scambio</button>`}</div>` : ''}
+      ${p.tradeReq ? `<div class="treq">${ic('alert')}<span><b>Chiede di essere ceduto:</b> ${esc(p.tradeReq.why)}.</span>${h.pref === 'europa' && buyoutable(p) ? (buyoutWhyNot(p) ? `<span class="small treq-no">${esc(buyoutWhyNot(p))} Intanto prova a renderlo più contento.</span>` : `<button class="btn sm primary" id="t-eu" onclick="UI.buyoutModal(${p.id})">Torna in Europa</button>`) : tradeWhyNot(p) ? `<span class="small treq-no">Per ora non si può scambiare. ${esc(tradeWhyNot(p))} Intanto prova a renderlo più contento.</span>` : `<button class="btn sm primary" onclick="UI.tradeModal(${p.id})">Proponi uno scambio</button>`}</div>` : ''}
       ${h.rows.map(r => `<div class="happy-r"><span class="happy-l"><i class="dot ${cls(r.v)}"></i>${r.label}</span><small>${esc(r.txt)}</small></div>`).join('')}
       ${p.tradeReq ? '' : `<div class="happy-w">${ic('chat')}<span>${h.tot < -0.2 ? '<b>Consiglio:</b> ' : ''}${esc(h.wish)}</span></div>`}</div>`;
   },
