@@ -40,6 +40,26 @@ const [, , phone = 'iPhone 15', dir] = process.argv;
   ok(await pg.evaluate(id => { const p = P(id), s = p.salary; p.salary = marketValue(p, p.team); const w = wantsMarket(p); p.salary = s; return !w; }, id), 'chi è pagato il giusto non lo dice');
   // minuti e squadra contano ancora
   ok(await pg.evaluate(id => { const p = P(id), o = p.ovr, t = p.team; const w = LT().slice().sort((a, b) => teamStrength(a.id) - teamStrength(b.id))[0]; p.pref = 'vincere'; p.team = w.id; w.w = 0; w.l = 30; const v = happiness(p).rows.find(x => x.k === 'place').v; p.team = t; p.pref = 'soldi'; return v < 0; }, id), 'una squadra che perde lo scontenta ancora');
+  // vale anche per un veterano: stesso rapporto, che sia pagato poco o il giusto
+  const vet = await pg.evaluate(id => {
+    const p = P(id), c = { ...p }; p.age = 30; p.pot = p.ovr; p.rookieSeason = null; p.years = 4;
+    const giro = sal => { p.salary = sal; p.morale = 60; for (let i = 0; i < 10; i++) { tradeRequests(); moraleDrift(); } return p.morale; };
+    const mv = marketValue(p, p.team), o = { poco: giro(mv * 0.3), giusto: giro(mv), treq: p.tradeReq };
+    Object.assign(p, c); return o;
+  }, id);
+  console.log('    ', JSON.stringify(vet));
+  ok(vet.poco === vet.giusto && !vet.treq, 'un veterano pagato poco non perde rapporto');
+  // l'imprevisto dell'aumento: nessuna scelta toglie rapporto, nemmeno se la squadra dice no
+  const ev = await pg.evaluate(id => {
+    const e = EVENTS.find(x => x.id === 'rinegozia'), out = [];
+    for (let n = 0; n < 30; n++) for (let i = 0; i < e.choices.length; i++) {
+      const p = P(id), c = { ...p }; p.morale = 60;
+      S.inbox = [{ id: 99999, ev: e.id, pid: id, ico: e.ico, title: e.title, text: e.text, data: { mult: 1, P: p.name, T: 'x', tid: p.team, team: p.team } }];
+      resolveEvent(99999, i); out.push(p.morale - 60); Object.assign(p, c);
+    }
+    S.evDone = []; return Math.min(...out);
+  }, id);
+  ok(ev >= 0, 'chiedere un aumento impossibile non peggiora il rapporto');
   // salvataggio vecchio con la richiesta per i soldi
   await pg.evaluate(id => { const p = P(id); p.tradeReq = { season: S.season, why: 'vuole i soldi che pensa di meritare' }; delete p.mktSay; p.years = 1; save(); }, id);
   await pg.reload(); await pg.waitForTimeout(500);
