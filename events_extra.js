@@ -29,7 +29,8 @@ EVENTS.push(
     choices: [
       { label: 'Ricorso con i migliori avvocati ($80k)', fx: { cash: -80, odds: [0.5, { rep: 1, mor: 8 }, { inj: 10, rep: -3, dropSponsor: true }] },
         ok: 'Il laboratorio ha trovato l\'integratore contaminato: squalifica cancellata e scuse ufficiali.',
-        ko: 'Ricorso respinto. Squalifica confermata, e uno sponsor ha già tolto le foto di {P} dal sito.' },
+        ko: 'Ricorso respinto. Squalifica confermata, e uno sponsor ha già tolto le foto di {P} dal sito.',
+        koNo: 'Ricorso respinto. Squalifica confermata: {P} guarda le partite dalla tribuna, con il cappellino calato.' },
       { label: 'Accetta la squalifica e chiedi scusa', fx: { inj: 10, rep: -1, hype: -12, mor: -5 } },
     ] },
   { id: 'truffa', rare: true, ico: '💸', title: 'Il consulente finanziario di {P} è sparito',

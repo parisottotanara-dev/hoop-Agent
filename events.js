@@ -11,6 +11,7 @@
    lowMor (morale < 40), sponsor (ha almeno uno sponsor).
    ok / ko: per le scelte incerte (odds o ask), la frase che racconta com'è andata, bene o male. Si legge al posto
    dell'imprevisto finché non tocchi "Ho capito" (S.evDone, UI.evResCard). Ogni scelta incerta deve averle.
+   koNo: come ko, per chi non ha nessuno sponsor.
    Bilanciamento: nessuna scelta deve essere migliore delle altre in tutto. Chi rifiuta guadagna qualcosa
    (reputazione, rapporto col giocatore o con la squadra), chi accetta paga qualcosa (rapporto, rischio). */
 'use strict';
@@ -512,7 +513,7 @@ const EVENTS = [
       { label: 'Basta un post sui social', fx: { hype: 6, mor: 4 } },
     ] },
   { id: 'clausola', ico: '📜', title: 'Bonus da sbloccare',
-    text: 'Nel contratto di {P} c\'è un bonus se chiude a 20 punti di media. È a 19,4, e ha iniziato a guardare il canestro anche quando la palla ce l\'ha un compagno.', cond: { team: true, ovr: 72 },
+    text: 'Nel contratto di {P} c\'è un bonus se chiude a 20 punti di media. È a {avg}, e ha iniziato a guardare il canestro anche quando la palla ce l\'ha un compagno.', cond: { team: true, ovr: 72 },
     choices: [
       { label: 'Spingi perché tiri di più', fx: { odds: [0.5, { cash: 40, mor: 6 }, { mor: -3, rep: -0.5 }] },
         ok: 'Venti punti di media, bonus sbloccato. I compagni hanno avuto pochi palloni, ma lui li ha ringraziati tutti.',

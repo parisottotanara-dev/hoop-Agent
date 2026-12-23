@@ -134,7 +134,39 @@ function pickNat() {
   return 'USA';
 }
 const natName = p => (NATIONS[p.nat] || NATIONS.USA).name;
-const nameFor = nat => { const n = NATIONS[nat] && NATIONS[nat].first.length ? NATIONS[nat] : NATIONS.USA; return `${pick(n.first)} ${pick(n.last)}`; };
+// un nome non si ripete mai: né tra chi gioca adesso né tra i ritirati nei record (richiesta dell'utente del 23/12/2026)
+const nameUsed = name => !!S && (Object.values(S.players).some(p => p.name === name) || !!(S.records && S.records.retired || []).some(r => r.name === name));
+function nameFor(nat) {
+  const n = NATIONS[nat] && NATIONS[nat].first.length ? NATIONS[nat] : NATIONS.USA;
+  for (let i = 0; i < 60; i++) { const x = `${pick(n.first)} ${pick(n.last)}`; if (!nameUsed(x)) return x; }
+  for (let i = 0; i < 200; i++) { const x = `${pick(n.first)} ${pick('ABCDEFGHJKLMNPRSTVZ'.split(''))}. ${pick(n.last)}`; if (!nameUsed(x)) return x; }
+  return `${pick(n.first)} ${pick(n.last)}`;
+}
+// partite iniziate prima della v118: tra due omonimi il più conosciuto tiene il nome, l'altro ne prende uno nuovo (mai i tuoi clienti)
+function fixTwinNames() {
+  const by = {};
+  for (const p of Object.values(S.players)) if (!p.retired) (by[p.name] = by[p.name] || []).push(p);
+  const w = p => (isClient(p) ? 1e4 : 0) + (p.star || p.vip ? 5e3 : 0) + (p.bond || 0) * 10 + (S.talks && S.talks[p.id] ? 2e3 : 0) + p.ovr;
+  for (const l of Object.values(by)) if (l.length > 1)
+    for (const p of l.sort((a, b) => w(b) - w(a)).slice(1)) if (!isClient(p) && !p.star && !p.vip) p.name = nameFor(p.nat);
+}
+// due compagni non hanno lo stesso numero di maglia: lo tiene chi era già in squadra, chi arriva ne sceglie uno libero
+function fixNums(news = true) {
+  const by = {};
+  for (const p of Object.values(S.players)) { if (p.team != null && !p.retired) (by[p.team] = by[p.team] || []).push(p); else p.numT = null; }
+  const w = p => (p.numT === p.team ? 1e4 : 0) + (isClient(p) ? 1e3 : 0) + (p.star ? 500 : 0) + p.ovr;
+  for (const l of Object.values(by)) {
+    const used = new Set();
+    for (const p of l.sort((a, b) => w(b) - w(a))) {
+      if (used.has(p.num) || p.num == null) {
+        const old = p.num, free = NUMBERS.filter(n => !used.has(n) && !l.some(x => x.num === n));
+        p.num = pick(free.length ? free : NUMBERS.filter(n => !used.has(n)));
+        if (news && isClient(p) && old != null) addNews(`👕 Il numero ${old} ai ${esc(teamName(teamOf(p)))} è già preso: <b>${esc(p.name)}</b> sceglie il ${p.num}.`);
+      }
+      used.add(p.num); p.numT = p.team;
+    }
+  }
+}
 function setNat(p, nat, rename = true) { p.nat = nat; if (rename && !p.star && !p.vip) p.name = nameFor(nat); }
 const US_SCHOOLS = COLLEGES.filter(c => !CLUB_NAT[c]);
 // dove gioca prima del Draft, coerente con il paese: gli europei spesso restano nei club di casa
@@ -308,6 +340,7 @@ function newGame(agencyName, agentName) {
   addNews(`🏢 Nasce <b>${esc(S.agency)}</b>! Primi clienti: ${esc(vet.name)} (${esc(teamName(vt))}) e il giovane ${esc(kid.name)}.`, 'gold');
   addNews('🌍 Si comincia dall\'<b>Europa</b>: i giocatori della lega americana ti risponderanno quando avrai un nome, o quando un tuo cliente arriverà al Draft.');
   addNews('📋 È iniziato il mercato estivo: guarda nel <b>Mercato</b> e firma nuovi clienti.');
+  fixNums(false);
   makeOffersForClientFAs();
   newChallenges();
   recInit();
@@ -1114,12 +1147,13 @@ function makeOffersFor(p, n, fromTeam = null, ext = fromTeam != null) {
   const existing = new Set(S.offers.filter(o => o.pid === p.id).map(o => o.teamId));
   const sz = rosterSizes(), free = t => sz[t.id] < (t.lg ? EU_ROSTER : 15) && !existing.has(t.id);
   // le squadre di cui sei presidente non fanno offerte da sole: decidi tu dal loro mercato
-  let teams = fromTeam != null ? [S.teams[fromTeam]] : [
+  let teams = fromTeam != null ? [S.teams[fromTeam]].filter(t => ext || tMktOpen(t.id)) : [
     ...(lgWants(p) ? shuffle(LT().filter(t => free(t) && !presOn(t.id))).sort((a, b) => stakeOf(b.id) - stakeOf(a.id)) : []),
     ...(euReach(p) ? shuffle(euTeams().filter(t => free(t) && !presOn(t.id))) : [])];
   let made = 0;
   for (const t of teams) {
     if (made >= n) break;
+    if (!ext && !tMktOpen(t.id)) continue; // a mercato chiuso nessuno offre un contratto
     const eu = isEuT(t), val = marketValue(p, t.id);
     // solo i rinnovi possono superare il tetto salariale (come i "diritti Bird"); le altre offerte lo rispettano
     // soglia massima: per rinnovare si può superare il tetto salariale, ma non oltre $180M di monte ingaggi
@@ -1138,7 +1172,7 @@ function makeOffersFor(p, n, fromTeam = null, ext = fromTeam != null) {
     const salary = rs(Math.max(salMin(t.id), max * (gm === 'duro' ? rand(0.8, 0.92) : rand(0.68, 0.9))), t.id);
     const patience = clamp(3 + (rel >= 70 ? 1 : 0) - (rel < 30 ? 1 : 0) + (gm === 'generoso' ? 1 : gm === 'duro' ? -1 : 0), 2, 5);
     S.offers.push({ id: S.nextEv++, pid: p.id, teamId: t.id, salary, years: preferredYears(p),
-      max, patience, pmax: patience, ext, expires: ext ? S.turn + 4 : offerUntil(randi(1, 3)) });
+      max, patience, pmax: patience, ext, expires: ext ? S.turn + 4 : offerUntil(randi(1, 3), t.id) });
     made++;
   }
   return made;
@@ -1206,6 +1240,7 @@ function signContract(p, teamId, salary, years) {
       `Commissione: ${fmt$(salary * 1e6 * p.comm / 100)}/anno. ${esc(p.signMood)}`, 'good');
     checkGoal('bigdeal', seen >= 30);
     xferBonus(p, from, teamId);
+    fixNums();
   }
 }
 
@@ -1269,7 +1304,8 @@ const roomFor = (p, tid) => r2(affordable(tid, p) - pendingOffers(tid, p.id));
 // spazio sotto il tetto della lega per scambi e altri movimenti
 const capFree = tid => CAP - payroll(tid) - pendingOffers(tid);
 // un'offerta estiva non può durare più del mercato estivo, che alla fine cancella tutto
-const offerUntil = n => S.turn + (S.phase === 'fa' ? Math.min(n, Math.max(0, FA_WEEKS - S.week)) : n);
+// e in stagione non dura più del mercato di quella squadra: così non si firma mai a mercato chiuso
+const offerUntil = (n, tid) => S.turn + Math.min(n, Math.max(0, (S.phase === 'fa' ? FA_WEEKS : isEuT(S.teams[tid]) ? EU_REG_WEEKS : SV_REG_WEEKS) - S.week));
 function acceptOffer(offerId) {
   const o = S.offers.find(x => x.id === offerId); if (!o) return;
   signContract(P(o.pid), o.teamId, o.salary, o.years);
@@ -1287,7 +1323,7 @@ function aiFreeAgency(prob) {
   // senza eccezioni al tetto (i posti vuoti li riempie comunque fillRosters)
   const prom = {}; for (const o of S.offers) if (!o.ext) prom[o.teamId] = (prom[o.teamId] || 0) + Math.max(o.salary, o.max || 0);
   const freeOf = t => (isEuT(t) ? t.budget || 4 : CAP) - pay[t.id] - prom[t.id];
-  const buys = t => !presOn(t.id) && (!prom[t.id] || freeOf(t) >= salMin(t.id));
+  const buys = t => !presOn(t.id) && (S.phase !== 'reg' || tMktOpen(t.id)) && (!prom[t.id] || freeOf(t) >= salMin(t.id));
   const roomOf = t => prom[t.id] ? freeOf(t) : isEuT(t) ? Math.max(r2((t.budget || 4) - pay[t.id]), 0.1) : (CAP - pay[t.id] >= MIN_SAL ? CAP - pay[t.id] : pay[t.id] < CAP + 25 ? MID_LEVEL : MIN_SAL);
   for (const p of fas) {
     if (!chance(prob)) continue;
@@ -1393,6 +1429,9 @@ const PROMISES = {
 };
 // Si può davvero mantenere? Un ragazzo del college non può giocare in una squadra da playoff prima del Draft,
 // e nessun marchio sponsorizza un giocatore troppo debole o ancora al college.
+// i campionati europei non hanno i playoff: lì la promessa è un club tra i primi quattro
+const promLabel = (p, k) => k === 'contender' && inEu(p) ? 'Lo porto in un club tra i primi quattro del campionato' : PROMISES[k].label;
+const contenderOk = t => !!t && (isEuT(t) ? euRank(t.id) <= 4 : confRank(t.id) <= 8);
 const promiseFeasible = (p, k) => k === 'camp' || (!p.school && (k === 'contender' || p.ovr >= 62));
 const promiseValue = (p, keys) => keys.reduce((s, k) => s + PROMISES[k].value * (PROMISES[k].likes.some(t => hasTrait(p, t)) ? 1.6 : 1), 0);
 const luxCost = p => Math.round(Math.max(80000 * zm(p), pitchCost(p) * 12) / 1000) * 1000;
@@ -1433,7 +1472,7 @@ function talkOffer(pid, comm, bonus, promises = []) {
   promises = promises.filter(k => promiseFeasible(p, k));
   comm = clamp(roundHalf(comm), 1, 4); bonus = Math.max(0, Math.round(bonus));
   if (bonus * 1000 > S.cash) return { msg: `Non hai ${fmt$(bonus * 1000)} da dare alla firma.`, type: 'bad' };
-  t.log.push(`➡️ Offri ${talkTxt({ comm, bonus })}${promises.length ? ` e prometti: ${promises.map(k => PROMISES[k].label.toLowerCase()).join(', ')}` : ''}.`);
+  t.log.push(`➡️ Offri ${talkTxt({ comm, bonus })}${promises.length ? ` e prometti: ${promises.map(k => promLabel(p, k).toLowerCase()).join(', ')}` : ''}.`);
   // quanto è lontana l'offerta da ciò che vuole davvero (le promesse accorciano la distanza)
   // un bonus sopra il suo minimo compensa un po' la commissione alta: al massimo mezzo punto (15)
   const commGap = Math.max(0, comm - t.want.comm) * 30;
@@ -1496,6 +1535,7 @@ function talkSign(pid, comm, bonus, promises = []) {
   delete S.talks[pid];
   if (clients().length >= capacity()) return { msg: 'Non hai più posti in agenzia.', type: 'bad', done: true };
   if (bonus) spend(bonus * 1000);
+  if (p.agency && p.agency !== S.agency) p.exAg = p.agency; // il vecchio agente se lo ricorda
   p.comm = comm; p.agency = S.agency; p.morale = clamp(60 + Math.round((p.bond || 0) / 4) + (bonus ? 8 : 0), 0, 100); p.scouted = true;
   p.rivalDeadline = null; p.bondTip = false;
   S.clients.push(p.id); pruneIntel();
@@ -1505,7 +1545,7 @@ function talkSign(pid, comm, bonus, promises = []) {
   const pSeason = S.phase === 'po' || S.phase === 'draft' || (S.phase === 'reg' && S.week > REG_WEEKS / 2) ? S.season + 1 : S.season;
   p.promises = promises.map(k => ({ k, season: pSeason, base: p.sponsorCount || 0 }));
   chalUpdate('sign', p.ovr, 'max');
-  addNews(`🤝 <b>${esc(p.name)}</b> (${p.pos}, ${p.ovr}) è il tuo nuovo assistito! Commissione ${comm}%${bonus ? `, bonus alla firma ${fmt$(bonus * 1000)}` : ''}${promises.length ? `. Gli hai promesso: ${promises.map(k => PROMISES[k].label.toLowerCase()).join(', ')}` : ''}.`, 'good');
+  addNews(`🤝 <b>${esc(p.name)}</b> (${p.pos}, ${p.ovr}) è il tuo nuovo assistito! Commissione ${comm}%${bonus ? `, bonus alla firma ${fmt$(bonus * 1000)}` : ''}${promises.length ? `. Gli hai promesso: ${promises.map(k => promLabel(p, k).toLowerCase()).join(', ')}` : ''}.`, 'good');
   if (p.team == null && !p.school && S.phase === 'fa') {
     const n = makeOffersFor(p, offersCountFor(p));
     if (n) addNews(`📨 Già ${n} offert${n > 1 ? 'e' : 'a'} per ${esc(p.name)}!`);
@@ -1669,6 +1709,8 @@ function happiness(p) {
       : pr === 'citta' ? `${move} gioca in una grande città.`
       : `${move} punta in alto.`;
   }
+  // a mercato chiuso il consiglio dice anche quando si potrà fare
+  if (!own && pr !== 'europa' && worst.v < 0.2 && worst.k !== 'pay' && !(free && worst.v >= -0.2) && S.phase === 'reg' && !(eu ? mktWindow() : tradeOpen())) wish += ' Il mercato è chiuso: se ne riparla in estate.';
   return { rows, tot, wish, pref: pr };
 }
 const MOODS = [[0.55, 'Felicissimo', 'good'], [0.2, 'Felice', 'good'], [-0.2, 'Neutro', 'warn'], [-0.5, 'Scontento', 'bad'], [-9, 'Molto scontento', 'bad']];
@@ -1685,7 +1727,9 @@ function moodTip(p) {
   const worst = [...h.rows].sort((a, b) => (a.v * (a.main ? 2 : 1)) - (b.v * (b.main ? 2 : 1)))[0];
   return { mood: moodOf(h.tot), why: MOOD_WHY[worst.k], txt: worst.txt, tip: h.wish };
 }
-// chi è molto scontento chiede di essere ceduto; la richiesta resta finché non lo scambi o non torna sereno
+// chi è molto scontento chiede di essere ceduto; la richiesta resta finché non lo scambi o non torna sereno.
+// Lo chiede (e se la prende con te) solo quando si può fare qualcosa: a mercato chiuso aspetta l'estate
+const canMove = p => presOn(p.team) || (buyoutable(p) && prefOf(p) === 'europa' && mktWindow()) || (tradeOpen() && p.tradeDone !== S.season);
 function tradeRequests() {
   for (const p of clients()) {
     // lo dice una volta sola per contratto (p.mktSay si azzera alla firma)
@@ -1696,13 +1740,13 @@ function tradeRequests() {
     const h = happiness(p);
     if (!h || isEuT(teamOf(p))) { p.tradeReq = null; continue; } // in Europa non ci sono scambi
     if (p.tradeReq && h.tot >= -0.2) { p.tradeReq = null; addNews(`🙂 <b>${esc(p.name)}</b> si è calmato: non chiede più di andarsene.`, 'good'); continue; }
-    if (!p.tradeReq && h.tot < -0.5 && S.phase === 'reg') {
+    if (!p.tradeReq && h.tot < -0.5 && S.phase === 'reg' && canMove(p)) {
       const why = moodReason(p, h);
       p.tradeReq = { season: S.season, why };
       addNews(`📣 <b>${esc(p.name)}</b> ti chiede di essere ceduto: ${why}. ${h.pref === 'europa' ? 'Dalla sua scheda può rescindere e tornarci: accontentalo' : 'Trovagli una squadra con uno scambio'}, o il rapporto con te ne risentirà.`, 'bad');
       UI.pendingToast = UI.pendingToast || [`${p.name} chiede di essere ceduto: ${why}.`, 'warn', 'Vuole andarsene'];
     }
-    if (p.tradeReq) p.morale = clamp(p.morale - 1, 0, 100);
+    if (p.tradeReq && canMove(p)) p.morale = clamp(p.morale - 1, 0, 100);
   }
 }
 function moraleDrift() {
@@ -1736,6 +1780,22 @@ function condOk(e, p) {
   if (c.lg && (!t || isEuT(t))) return false; // All-Star e simili: solo nella lega americana
   // un ragazzo delle giovanili troppo giovane per il Draft non ha provini né previsioni
   if (p.school && !draftReady(p) && /draft|provino|direttore sportivo dei/i.test(e.title + e.text + JSON.stringify(e.choices))) return false;
+  if (c.play && (S.phase !== 'reg' || !t || p.injury || !p.gp)) return false; // racconta una partita: deve poterla giocare
+  if (c.weeks && (S.week < c.weeks[0] || S.week > c.weeks[1])) return false;
+  if (c.every && S.season % c.every) return false;
+  if (c.minGp && (p.gp || 0) < c.minGp) return false;
+  if (c.minMin && avg(p, 'min') < c.minMin) return false;
+  if (c.avg && (avg(p, 'pts') < c.avg[0] || avg(p, 'pts') > c.avg[1])) return false;
+  if (c.bench) { const d = t && depthChart(t.id).get(p.id); if (!d || d.min > 14) return false; }
+  if (c.away) { const h = t || (p.eclub != null ? S.teams[p.eclub] : null); if (h && h.lg === c.away) return false; }
+  if (c.exAgent && !p.exAg) return false;
+  if (c.noLook && Object.entries(c.noLook).some(([k, v]) => v.includes((p.look || {})[k]))) return false;
+  if (EVENT_ONCE.has(e.id) && (p.evOnce || []).includes(e.id)) return false;
+  if (e.id === 'gemello' && (p.twin != null || Object.values(S.players).some(x => x.twin === p.id))) return false; // un gemello solo, e il gemello non ne ha altri
+  if (e.id === 'numero' && (rosterOf(p.team).some(x => x.num === 0 || x.num === 23))) return false; // i numeri proposti devono essere liberi
+  if (!commOk(e, p)) return false;
+  if (clubEvent(e) && t && presOn(t.id)) return false;
+  if (e.id === 'scambio' && (isEuT(t) ? !euMktOpen() : !tradeOpen() || p.tradeDone === S.season)) return false; // si cambia squadra solo a mercato aperto
   if (c.healthy && p.injury) return false;
   if (c.inj && !p.injury) return false;
   if (c.ovr && p.ovr < c.ovr) return false;
@@ -1752,10 +1812,14 @@ function condOk(e, p) {
   if (has('sponsor') && (p.ovr < 60 || p.sponsors.length >= 4)) return false;
   return true;
 }
+// se la commissione è già quasi al minimo nessuna scelta può proporre di abbassarla
+const commOk = (e, p) => { const d = Math.max(0, ...e.choices.map(ch => -(ch.fx.comm || 0))); return !d || p.comm - d >= 1; };
+// imprevisti in cui tratti con la dirigenza: se il presidente sei tu non hanno senso
+const clubEvent = e => ['intervista', 'spogliatoio', 'discorso_spogliatoio', 'coach_lite', 'panchina', 'scambio'].includes(e.id) || e.choices.some(ch => ch.ask === 'team');
 function fillText(t, d) {
   return t.replace(/\{P\}/g, d.p || '').replace(/\{P1\}/g, (d.p || '').split(' ').pop()).replace(/\{T\}/g, d.t || '')
     .replace(/\{C\}/g, d.c).replace(/\{B\}/g, d.b).replace(/\{R\}/g, d.r).replace(/\{N\}/g, d.n)
-    .replace(/\{age\}/g, d.age ?? '').replace(/\{num\}/g, d.num ?? '').replace(/\{TD\}/g, d.td || '');
+    .replace(/\{age\}/g, d.age ?? '').replace(/\{num\}/g, d.num ?? '').replace(/\{TD\}/g, d.td || '').replace(/\{avg\}/g, d.avg || '');
 }
 // Quanto vale un giocatore per media e marchi: i guadagni degli imprevisti si adattano al suo livello.
 function fameMult(p) { return p ? clamp(0.3 + (p.ovr - 60) / 22 + p.hype / 110, 0.25, 3) : 1; }
@@ -1786,7 +1850,11 @@ function askProb(base, who, inst, p) { return clamp(base + (relOf(who, inst, p) 
 
 function createEvent(e, p) {
   const leagueNames = new Set(Object.values(S.players).map(x => x.name));
-  const others = Object.values(S.players).filter(x => x.team != null && !isClient(x) && x.ovr >= 80 && (!p || x.id !== p.id));
+  // l'avversario gioca nella sua stessa lega, in un'altra squadra: in Europa i più forti stanno sotto gli 80
+  const mt = p ? teamOf(p) : null;
+  let others = Object.values(S.players).filter(x => x.team != null && !x.retired && !isClient(x) && (!p || x.id !== p.id) && !x.injury
+    && (mt ? x.team !== mt.id && isEuT(teamOf(x)) === isEuT(mt) : x.ovr >= 80));
+  if (mt) others = others.sort((a, b) => b.ovr - a.ovr).slice(0, 40);
   // un personaggio famoso non compare mai nell'imprevisto di sé stesso, né se gioca nella lega
   const pool = e.celeb && CELEB_KIND[e.celeb] ? CELEB_KIND[e.celeb] : CELEBS;
   const celebs = pool.filter(c => !leagueNames.has(c) && (!p || c !== p.name));
@@ -1796,6 +1864,7 @@ function createEvent(e, p) {
     b: pick(BRANDS.filter(b => !p || !p.sponsors.some(s => s.brand === b))), mult: r2(fameMult(p) * evZm(p)), zm: evZm(p),
     td: teamName(pick(p && inEu(p) && !p.school ? euTeams(teamOf(p) ? teamOf(p).lg : null) : LT())),
   };
+  if (p) { d.avg = String(r1(avg(p, 'pts'))).replace('.', ','); d.sp = p.sponsors.length; }
   if (e.cond && e.cond.sponsor && p) d.b = pick(p.sponsors).brand;
   // il valore dello sponsor dipende dal livello del giocatore e dal rapporto col marchio
   if (p) { d.value = spRound(sponsorValue(p) * (0.8 + brandRel(d.b) / 250)); d.years = randi(1, 3); }
@@ -1804,7 +1873,7 @@ function createEvent(e, p) {
   S.inbox.push({ id: S.nextEv++, ev: e.id, rare: !!e.rare, pid: p ? p.id : null, ico: e.ico, title: yt(fillText(e.title, d)), text: yt(fillText(e.text, d)), data: d });
   S.recentEv.push(e.id);
   if (S.recentEv.length > 45) S.recentEv.shift();
-  if (p) p.lastEv = S.turn;
+  if (p) { p.lastEv = S.turn; if (EVENT_ONCE.has(e.id)) p.evOnce = [...(p.evOnce || []), e.id]; }
   if (e.id === 'assalto' || e.id === 'rivale') S.poachT = S.turn;
 }
 // Il carattere pesa sulla scelta: imprevisti "suoi" molto più probabili, altri più o meno probabili
@@ -1843,7 +1912,7 @@ function genWeeklyEvents() {
     let p = null, pool = [];
     for (let tries = 0; tries < 6 && !pool.length; tries++) {
       p = free.length && !chance(0.1) ? pick(free) : null;
-      if (p && p.morale < 35 && p.giftLoyal !== S.season && poachOk() && chance(hasTrait(p, 'leale') ? 0.15 : 0.5)) pool = EVENTS.filter(e => e.id === 'rivale');
+      if (p && p.morale < 35 && p.giftLoyal !== S.season && poachOk() && chance(hasTrait(p, 'leale') ? 0.15 : 0.5)) pool = EVENTS.filter(e => e.id === 'rivale' && commOk(e, p));
       else pool = EVENTS.filter(e => !e.rare && !e.manual && (e.id !== 'rivale' || poachOk()) && (!e.trait || hasTrait(p, e.trait)) && condOk(e, p) && !S.recentEv.includes(e.id));
     }
     if (pool.length) createEvent(pickByTrait(pool, p), p);
@@ -1891,7 +1960,7 @@ function fxText(f, inst, now) {
     o.push(`sponsor ${fmtM(v)}/anno (tua quota ${fmt$(v * 1e6 * SPONSOR_CUT)})`);
   }
   if (f.sponsorCut) o.push('sponsor ridotto del 30%');
-  if (f.dropSponsor) o.push('perde lo sponsor');
+  if (f.dropSponsor && !(inst && inst.data.sp === 0)) o.push('perde lo sponsor');
   if (f.gem) o.push('scopri un talento nascosto');
   if (f.newSchool) o.push(`passa a ${inst && inst.data.newSchool || 'un college più grande'}`);
   if (f.look) o.push('👤 ' + Object.entries(f.look).map(([k, v]) => LOOK_TXT[k](v)).join(', '));
@@ -1921,7 +1990,7 @@ function applyFx(f, inst, p) {
     else { const w = Math.max(1, Math.round(f.inj * k)); p.injury = Math.max(p.injury, w); injuryHit(p, w); }
   }
   if (f.comm) p.comm = clamp(p.comm + f.comm, 1, 4);
-  if (f.look) { p.look = { ...(p.look || {}), ...f.look }; if (f.look.number != null) p.num = f.look.number; }
+  if (f.look) { p.look = { ...(p.look || {}), ...f.look }; if (f.look.number != null) { p.num = f.look.number; p.numT = p.team; } }
   if (f.sponsor && inst.data.value) {
     if (p.sponsors.length >= 4) p.sponsors.sort((a, b) => a.value - b.value).shift();
     p.sponsors.push({ brand: inst.data.b, value: r1(inst.data.value * f.sponsor), years: inst.data.years });
@@ -1937,6 +2006,7 @@ function applyFx(f, inst, p) {
   }
   if (f.trade && p.team != null) {
     const from = teamName(teamOf(p)), to = tradePlayer(p, true);
+    p.tradeReq = null; if (S.phase === 'reg' && !isEuT(to)) p.tradeDone = S.season; // come per gli scambi: uno a stagione
     addNews(`🔁 ${esc(p.name)} passa ai ${esc(teamName(to))}.`);
     evAfter = { pid: p.id, title: 'Ceduto!', text: `I ${esc(from)} lo hanno accontentato: <b>${esc(p.name)}</b> ora gioca nei <b>${esc(teamName(to))}</b>, una squadra che punta in alto.` };
   }
@@ -1972,7 +2042,7 @@ function makeTwin(p) {
   }
   const t = newPlayer('pro'), n = NATIONS[p.nat] && NATIONS[p.nat].first.length ? NATIONS[p.nat] : NATIONS.USA;
   const last = p.name.split(' ').slice(1).join(' ') || p.name;
-  let first = pick(n.first); if (p.name.startsWith(first + ' ')) first = pick(n.first);
+  const fr = n.first.filter(f => !nameUsed(`${f} ${last}`)), first = pick(fr.length ? fr : n.first);
   t.nat = p.nat; if (!p.h) genBody(p);
   Object.assign(t, { name: `${first} ${last}`, age: p.age, ovr: randi(38, 44), h: p.h, w: p.w, look: { ...(p.look || {}), face: faceOf(p) }, scouted: true,
     agency: S.agency, comm: 3, morale: 80, twin: p.id });
@@ -2003,7 +2073,7 @@ function choiceHint(ch, inst, p) {
     h = fxText(ch.fx, inst, now) || 'nessun effetto';
     if (ch.ask) h = `${Math.round(pr * 100)}% che ${WHO_TXT[ch.ask]} accetti: ${h}`;
   }
-  const rel = [ch.tr ? `squadra ${fxD('tr', ch.tr, now)}` : '', ch.br ? `sponsor ${fxD('br', ch.br, now)}` : ''].filter(Boolean).join(', ');
+  const rel = [ch.tr && !(p && presOn(p.team)) ? `squadra ${fxD('tr', ch.tr, now)}` : '', ch.br ? `sponsor ${fxD('br', ch.br, now)}` : ''].filter(Boolean).join(', ');
   if (rel) h += ` · rapporto ${rel}`;
   if (ch.ask) h += ` · rapporto attuale con ${WHO_TXT[ch.ask]}: ${relLabel(relOf(ch.ask, inst, p))}`;
   if (ch.risk && !(ch.risk.fx.dropSponsor && p && !p.sponsors.length)) h += ` · ⚠️ ${Math.round(ch.risk.p * 100)}%: ${ch.risk.note}`;
@@ -2040,7 +2110,7 @@ function resolveEvent(instId, idx) {
     fx = fxText(f, inst);
   }
   // com'è andata, raccontato: la frase dell'esito se c'è, altrimenti quella di sempre
-  const story = good == null ? '' : fillText((good ? ch.ok : ch.ko) || '', inst.data)
+  const story = good == null ? '' : fillText((good ? ch.ok : inst.data.sp === 0 && ch.koNo || ch.ko) || '', inst.data)
     || (ch.ask && !ch.fx.odds ? (good ? 'Ha accettato!' : `${WHO_TXT[ch.ask].replace(/^./, c => c.toUpperCase())} non ha accettato.`)
       : good ? 'È andata bene!' : 'Non è andata come speravi.');
   let risk = '';
@@ -2081,6 +2151,7 @@ function tradePlayer(p, toContender, dest = null) {
   p.team = to.id;
   S.offers = S.offers.filter(o => o.pid !== p.id); // il rinnovo della vecchia squadra non vale più
   xferBonus(p, cur, to.id);
+  fixNums();
   return to;
 }
 
@@ -2364,6 +2435,7 @@ function proposeTrade(pid, tid, xids, bp = [], ap = []) {
   p.team = tid; for (const y of xs) { y.team = a; y.tradeDone = lock; }
   S.offers = S.offers.filter(o => o.pid !== pid); // il rinnovo della vecchia squadra non vale più
   xferBonus(p, a, tid);
+  fixNums();
   S.picks = S.picks || {}; for (const k of bp) S.picks[k] = a; for (const k of ap) S.picks[k] = tid;
   p.tradeDone = lock; p.tradeReq = null; S.tradeV = (S.tradeV || 0) + 1;
   if (!lock) p.lastRec = null; // uno scambio riuscito d'estate non fa aspettare la settimana dopo
@@ -2618,6 +2690,7 @@ function recommend(pid, tid) {
   if (p.team === tid) return { msg: `${p.name} gioca già nei ${t.name}.`, type: 'warn' };
   // per chi ha già una squadra si propone uno scambio (i bot scelgono la contropartita migliore)
   if (p.team != null && !p.school) { const c = tradeCands(p, tid)[0]; return c ? proposeTrade(pid, tid, c.x ? c.x.id : null) : { msg: 'Nessuno scambio possibile con quella squadra.', type: 'warn' }; }
+  if (p.team == null && !p.school && !tMktOpen(tid)) return { msg: 'Il mercato di quella squadra è chiuso: riapre in estate.', type: 'warn' };
   if (p.school && p.promise === tid) return { msg: `I ${t.name} l'hanno già messo nella loro lista.`, type: 'warn' };
   p.lastRec = S.turn;
   const ok = chance(recChance(p, tid));
@@ -2787,7 +2860,7 @@ function pushOffer(pid, tid, salary, years, lavish) {
   if (chance(c)) {
     S.offers = S.offers.filter(o => !(o.pid === pid && o.teamId === tid));
     const id = S.nextEv++;
-    S.offers.push({ id, pid, teamId: tid, salary, years, max: salary, patience: 2, pmax: 2, ext: false, expires: offerUntil(S.phase === 'reg' ? 1 : 2) });
+    S.offers.push({ id, pid, teamId: tid, salary, years, max: salary, patience: 2, pmax: 2, ext: false, expires: offerUntil(S.phase === 'reg' ? 1 : 2, tid) });
     Object.assign(r, { oid: id, sal: salary, lvl: 'alto' });
     changeTeamRel(tid, 1);
     addNews(`🤝 I ${esc(teamName(t))} hanno accettato la tua proposta per <b>${esc(p.name)}</b>: ${fmtM(salary)} × ${years}.`, 'good');
@@ -3087,8 +3160,9 @@ function buyStake(tid) {
     checkGoal('fullowner', true);
     // conflitto d'interessi: le altre squadre si fidano meno di te (in Europa quelle del suo campionato)
     for (const o of isEuT(t) ? euTeams(t.lg) : LT()) if (o.id !== tid) changeTeamRel(o.id, -8);
-    addNews(`👑 <b>I ${esc(teamName(t))} sono tuoi al 100%.</b> Sei il <b>presidente</b>: l'ufficio ti aspetta nello Staff. Le altre squadre parlano di conflitto d'interessi.`, 'gold');
+    addNews(`👑 <b>I ${esc(teamName(t))} sono tuoi al 100%.</b> Sei il <b>presidente</b>: l'ufficio ti aspetta: tocca <b>Presidente</b> in alto. Le altre squadre parlano di conflitto d'interessi.`, 'gold');
     pres(tid);
+    S.inbox = S.inbox.filter(e => { const p = e.pid != null && P(e.pid), ev = EVENTS.find(x => x.id === e.ev); return !(p && p.team === tid && ev && clubEvent(ev)); }); // niente telefonate a te stesso
     S.offers = S.offers.filter(o => o.teamId !== tid); // da ora offerte e rinnovi li decidi tu, dal lato presidente
     return { msg: `I ${t.name} sono tuoi. L'ufficio del presidente ti aspetta.`, type: 'goal', pres: true };
   }
@@ -3139,7 +3213,7 @@ function promiseStatus(p, pr) {
   const t = teamOf(p);
   if (pr.k === 'sponsor') return (p.sponsorCount || 0) > pr.base ? '✅' : '<i class="dot warn"></i>';
   if (pr.k === 'camp') return p.campSeason === pr.season ? '✅' : '<i class="dot warn"></i>';
-  return t && confRank(t.id) <= 8 ? '<i class="dot good"></i>' : '⚠️';
+  return contenderOk(t) ? '<i class="dot good"></i>' : '⚠️';
 }
 function checkPromises() {
   for (const p of clients()) {
@@ -3148,9 +3222,9 @@ function checkPromises() {
     for (const pr of p.promises) {
       if (pr.season > S.season) { keep.push(pr); continue; }
       const t = teamOf(p);
-      const ok = pr.k === 'sponsor' ? (p.sponsorCount || 0) > pr.base : pr.k === 'contender' ? !!t && confRank(t.id) <= 8 : p.campSeason === pr.season;
-      if (ok) { p.morale = clamp(p.morale + 10, 0, 100); changeRep(0.5); addNews(`🤝 Promessa mantenuta con ${esc(p.name)}: ${esc(PROMISES[pr.k].label.toLowerCase())}.`, 'good'); }
-      else { p.morale = clamp(p.morale - 25, 0, 100); changeRep(-1); addNews(`💔 Promessa mancata con ${esc(p.name)}: ${esc(PROMISES[pr.k].label.toLowerCase())}. Si fida meno di te.`, 'bad'); }
+      const ok = pr.k === 'sponsor' ? (p.sponsorCount || 0) > pr.base : pr.k === 'contender' ? contenderOk(t) : p.campSeason === pr.season;
+      if (ok) { p.morale = clamp(p.morale + 10, 0, 100); changeRep(0.5); addNews(`🤝 Promessa mantenuta con ${esc(p.name)}: ${esc(promLabel(p, pr.k).toLowerCase())}.`, 'good'); }
+      else { p.morale = clamp(p.morale - 25, 0, 100); changeRep(-1); addNews(`💔 Promessa mancata con ${esc(p.name)}: ${esc(promLabel(p, pr.k).toLowerCase())}. Si fida meno di te.`, 'bad'); }
     }
     p.promises = keep;
   }
@@ -3302,6 +3376,7 @@ function advance() {
   for (const p of clients()) earn(weeklyComm(p));
 
   if (S.phase === 'fa') {
+    for (const p of Object.values(S.players)) if (p.injury) p.injury--; // si guarisce anche d'estate
     aiFreeAgency(0.35);
     aiTradeWeek();
     if (S.week >= FA_WEEKS) {
@@ -3323,12 +3398,7 @@ function advance() {
       p.hype = Math.max(0, p.hype * 0.98 + (p.team != null && p.gp ? (avg(p, 'pts') - 12) * 0.05 : 0));
     }
     moraleDrift();
-    tradeRequests();
     aiFreeAgency(0.04);
-    // offerte a stagione in corso per i clienti senza squadra
-    for (const p of clients()) if (p.team == null && !p.school && !S.offers.some(o => o.pid === p.id) && chance(0.3)) {
-      if (makeOffersFor(p, 1)) addNews(`📨 Offerta a stagione in corso per ${esc(p.name)}.`);
-    }
     if (S.week === 12) allStar();
     if (S.week === 14) extensionOffers();
     if (S.week === 10 && S.first && !S.first.boom) firstBoom();
@@ -3336,9 +3406,16 @@ function advance() {
     tradeWeek();
     aiTradeWeek();
     if (S.week === TRADE_DEADLINE) addNews('⏰ Chiude il mercato degli scambi: fino all\'estate le rose restano queste.');
-    if (chance(0.25)) randomLeagueNews();
+    if (tradeOpen() && chance(0.25)) randomLeagueNews();
     if (S.week >= REG_WEEKS) { tradeWeek(true); recSeason(); checkPromises(); cupNight = euSeasonEnd(); S.phase = 'po'; S.week = 1; poInit(); addNews(lgOpen() ? '🏆 Stagione regolare finita: si va ai playoff! Le prime sei di ogni conference sono dentro, dalla settima alla decima passano dal play-in.' : '🏆 Stagione finita: i campionati europei hanno i loro campioni.', 'gold'); }
-    else S.week++;
+    else {
+      S.week++;
+      // guardano la settimana che comincia: se il mercato ha appena chiuso, niente offerte e niente richieste
+      tradeRequests();
+      for (const p of clients()) if (p.team == null && !p.school && !S.offers.some(o => o.pid === p.id) && chance(0.3)) {
+        if (makeOffersFor(p, 1)) addNews(`📨 Offerta a stagione in corso per ${esc(p.name)}.`);
+      }
+    }
   } else if (S.phase === 'po') {
     if (!S.po || S.po.season !== seasonLabel() || S.po.champ == null) poSimAll();
     poFinish(); awardsNight = true;
@@ -3351,6 +3428,7 @@ function advance() {
     makeOffersForClientFAs();
   }
 
+  fixNums();
   chalUpdate('income', Math.round(S.seasonIncome / 1000), 'set');
   if (S.phase === 'fa' || S.phase === 'reg') informerWeek();
   presWeek();
@@ -3408,7 +3486,7 @@ function rivalAssaultWeek() {
   // uno solo a stagione in tutta l'agenzia, quanti che siano i campioni in scadenza: prima il tiro era per ogni cliente
   // e chi ne aveva tanti ne riceveva anche 8 l'anno (segnalato da un giocatore il 23/12/2026)
   if (!e || S.assaultS === S.season || !poachOk() || !chance(0.07 * heat)) return;
-  const p = pick(clients().filter(p => p.ovr >= 80 && p.team != null && p.years === 1 && p.morale < POACH_SAFE
+  const p = pick(clients().filter(p => p.ovr >= 80 && p.team != null && p.years === 1 && p.morale < POACH_SAFE && commOk(e, p)
     && S.season - (p.assault ?? -99) >= 3 && !S.inbox.some(x => x.pid === p.id)));
   if (!p) return;
   p.assault = S.assaultS = S.season; createEvent(e, p);
@@ -4049,6 +4127,7 @@ function devNews(dev) {
   if (ups.length) (UI.goalQueue = UI.goalQueue || []).push([ups.slice(0, 3).map(fmtD).join(' · ') + (ups.length > 3 ? ` e altri ${ups.length - 3}` : ''), 'goal', ups.length > 1 ? 'Sono cresciuti!' : `${ups[0][0].name} è cresciuto!`]);
   if (downs.length) UI.devDown = [downs.slice(0, 3).map(fmtD).join(' · ') + (downs.length > 3 ? ` e altri ${downs.length - 3}` : ''), 'warn', downs.length > 1 ? 'In calo' : `${downs[0][0].name} è in calo`];
 }
+const INJ_REST = 10; // settimane di riposo tra l'ultima partita e il mercato estivo
 function offseason() {
   const played = S.history.length + 1;
   if ([1, 2, 3, 5, 10, 20, 30].includes(played)) track('stagioni-giocate-' + played);
@@ -4087,7 +4166,9 @@ function offseason() {
         else toFA(p);
       }
     }
-    p.gp = p.pts = p.reb = p.ast = p.min = 0; p.injury = 0;
+    p.gp = p.pts = p.reb = p.ast = p.min = 0;
+    // tra la fine della stagione e il mercato passano un paio di mesi: un crociato rotto in primavera non è guarito in estate
+    if (p.injury) { p.injury = Math.max(0, p.injury - INJ_REST); if (p.injury && isClient(p)) addNews(`🚑 <b>${esc(p.name)}</b> lavora ancora in palestra con i medici: fermo altre ${p.injury} settimane.`, 'warn'); }
     p.refusals = Math.max(0, p.refusals - 1);
     p.sponsors = p.sponsors.map(s => ({ ...s, years: s.years - 1 })).filter(s => s.years > 0);
     p.hype *= 0.6;
@@ -5365,7 +5446,7 @@ const UI = {
         <div class="lbl">Bonus alla firma che offri${stepper('tk-b', sug.bonus, 5, 0, Math.max(100, Math.ceil(t.ask.bonus * 2 / 5) * 5), 'k')}<small>tocca − e + (passi di $5k, tieni premuto per andare veloce) oppure tocca la cifra e scrivila</small></div>
       </div>
       ${unl('promesse') ? `<div class="promises"><b>🤝 Promesse</b> <span class="small muted">possono convincerlo, ma poi vanno mantenute entro fine stagione regolare</span>
-        ${Object.entries(PROMISES).filter(([k]) => promiseFeasible(p, k)).map(([k, pr]) => `<label class="pr-row"><input type="checkbox" id="tk-pr-${k}"><span>${pr.label}${pr.likes.some(t => hasTrait(p, t)) ? ' <span class="good small">· gli piace molto</span>' : ''}</span></label>`).join('')}</div>` : ''}
+        ${Object.entries(PROMISES).filter(([k]) => promiseFeasible(p, k)).map(([k, pr]) => `<label class="pr-row"><input type="checkbox" id="tk-pr-${k}"><span>${promLabel(p, k)}${pr.likes.some(t => hasTrait(p, t)) ? ' <span class="good small">· gli piace molto</span>' : ''}</span></label>`).join('')}</div>` : ''}
       ${qh(`Più commissione chiedi, più guadagni ogni anno, ma più si irrita. Un bonus alla firma generoso lo rende più disponibile. Se tiri troppo si offende e chiede di più. Un'agenzia rivale può sempre intromettersi: non tirarla per le lunghe.`)}
       <div class="actions">
         <button class="btn primary" onclick="UI.doTalkOffer(${pid})">Fai l'offerta</button>
@@ -5685,7 +5766,7 @@ const UI = {
         ${p.euLoyal ? `<dt>Cuore</dt><dd>Bandiera d'Europa: vuole giocare qui, non in America</dd>` : ''}
         ${mine ? `<dt>Commissione</dt><dd>${p.comm}%</dd><dt>Rapporto</dt><dd>${p.morale}/100</dd>` : ''}
         ${p.sponsors.length ? `<dt>Sponsor</dt><dd>${p.sponsors.map(s => `${esc(s.brand)} ${fmtM(s.value)} (${s.years}a)`).join('<br>')}</dd>` : ''}
-        ${(p.promises || []).length ? `<dt>Promesse</dt><dd>${p.promises.map(pr => `${promiseStatus(p, pr)} ${esc(PROMISES[pr.k].label)}${pr.season > S.season ? ' (prossima stagione)' : ''}`).join('<br>')}</dd>` : ''}
+        ${(p.promises || []).length ? `<dt>Promesse</dt><dd>${p.promises.map(pr => `${promiseStatus(p, pr)} ${esc(promLabel(p, pr.k))}${pr.season > S.season ? ' (prossima stagione)' : ''}`).join('<br>')}</dd>` : ''}
       </dl>
       ${mine && t ? this.happyBox(p) : ''}
       <div class="act-grid">
@@ -6827,6 +6908,7 @@ if (S) { for (const p of Object.values(S.players)) { if (p.appeal == null) p.app
 // salvataggi di prima dell'Europa: arrivano i campionati europei, la lega americana resta aperta
 if (S && !S.teams.some(t => t.lg)) { addEuTeams(); euFreeAgents(40); S.nextRound = null; for (const p of Object.values(S.players)) if (p.team == null && !p.school && !p.fz) p.fz = 'L'; save(); }
 if (S && S.unl && lgOpen()) S.unl.lega = true;
+if (S) { fixTwinNames(); fixNums(false); }
 // prima della v115 chi guadagnava poco chiedeva di essere ceduto per i soldi: ora aspetta la scadenza
 if (S) for (const p of clients()) if (p.tradeReq && /soldi/.test(p.tradeReq.why || '')) p.tradeReq = null;
 // il ragazzo del liceo dell'Ohio trovato dallo scout veniva preso per uno delle giovanili europee

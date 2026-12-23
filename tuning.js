@@ -88,3 +88,39 @@ for (const [id, t] of Object.entries(EVENT_TUNE)) {
   if (t.celeb) e.celeb = t.celeb;
   for (const [i, c] of Object.entries(t.ch || {})) Object.assign(e.choices[i], c);
 }
+
+/* Quando un imprevisto ha senso (richiesta dell'utente del 23/12/2026: niente partite d'estate, niente infortunati in campo).
+   play: racconta una partita o la vita di squadra → solo a stagione in corso, per chi ha già giocato e non è infortunato
+   reg: solo durante la stagione regolare · fa: solo nel mercato estivo · allstar: nelle settimane prima dell'All-Star Game */
+const EVENT_WHEN = {
+  play: ['partita_40', 'brutta_partita', 'tecnico', 'trasferta', 'record', 'clausola', 'mascotte', 'rissa_campo', 'arbitro',
+    'serata_prepartita', 'coach_lite', 'panico_microfono', 'superstizione', 'aiuta_rivale', 'influenza', 'crociato', 'maschera', 'dente',
+    'occhiali', 'discorso_spogliatoio', 'spogliatoio', 'rito_spaghetti', 'barba', 'rivalita', 'videoclip', 'mago', 'matrimonio'],
+  reg: ['panchina', 'hater', 'figlio', 'treccine', 'cucina', 'sfilata', 'yoga', 'tifosi_casa', 'gaffe', 'scherzo_coach', 'chiede_camp',
+    'antidoping', 'scambio', 'final_four', 'esami'],
+  fa: ['nazionale', 'erede', 'olimpiadi'],
+  allstar: ['vacanza', 'gara_schiacciate', 'tiro_da_tre'],
+};
+for (const [k, ids] of Object.entries(EVENT_WHEN)) for (const id of ids) {
+  const e = EVENTS.find(x => x.id === id);
+  if (!e) { console.warn('Imprevisto sconosciuto:', id); continue; }
+  e.cond = { ...(e.cond || {}), ...(k === 'play' ? { play: true } : { phases: [k === 'fa' ? 'fa' : 'reg'] }), ...(k === 'allstar' ? { weeks: [8, 12] } : {}) };
+}
+// altre condizioni particolari
+const EVENT_MORE = {
+  partita_40: { minMin: 22 }, record: { minMin: 22 },
+  panchina: { bench: true, healthy: true },   // si lamenta della panchina solo chi ci sta davvero
+  clausola: { avg: [17.5, 19.9], minGp: 20 }, // il bonus dei 20 punti: la media scritta nel testo è quella vera
+  final_four: { weeks: [17, 24] },            // il torneo universitario si gioca in primavera
+  olimpiadi: { every: 4 },
+  cucina: { away: 'ITA' }, sfilata: { away: 'ITA' }, // chi gioca in Italia non ci vola
+  causa: { exAgent: true },
+  // il look: niente tatuaggi, tagli o accessori che ha già
+  tatuaggio_faccia: { noLook: { tattoo: ['face'] } }, rasato: { noLook: { hair: ['bald'] } }, cresta: { noLook: { hair: ['bald', 'mohawk'] } },
+  treccine: { noLook: { hair: ['bald', 'braids'] } }, capelli_colore: { noLook: { hair: ['bald'], hairColor: ['#3fb950', '#ff79c6'] } },
+  barba: { noLook: { beard: ['long'] } }, baffi: { noLook: { beard: ['mustache'] } }, occhiali: { noLook: { glasses: ['goggles'] } },
+  maschera: { noLook: { mask: [true] } }, fascia: { noLook: { headband: [true] } }, catena: { noLook: { chain: [true] } }, dente: { noLook: { tooth: [true] } },
+};
+for (const [id, c] of Object.entries(EVENT_MORE)) { const e = EVENTS.find(x => x.id === id); if (e) e.cond = { ...(e.cond || {}), ...c }; else console.warn('Imprevisto sconosciuto:', id); }
+// cose che nella vita di un giocatore succedono una volta sola
+const EVENT_ONCE = new Set(['gemello', 'matrimonio', 'autobiografia', 'fondazione', 'causa']);

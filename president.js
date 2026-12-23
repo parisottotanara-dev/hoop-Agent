@@ -404,7 +404,7 @@ function presSend(tid, pid, to) {
   if (ros.length <= presMin(tid)) return { msg: 'Siete già in pochi: prima prendi qualcuno.', type: 'warn' };
   if (to != null) {
     const o = presSendTeams(p, tid).find(x => x.t.id === to); if (!o) return { msg: 'Ci hanno ripensato.', type: 'warn' };
-    p.morale = o.after; r.cash += o.fee; p.team = to; p.presIn = null; xferBonus(p, tid, to);
+    p.morale = o.after; r.cash += o.fee; p.team = to; p.presIn = null; xferBonus(p, tid, to); fixNums();
     addNews(`🔁 Da presidente mandi <b>${esc(p.name)}</b> ai ${esc(teamName(o.t))} per ${fmt$(o.fee)}. ${o.f >= 0.2 ? 'Lui ci è rimasto male, ma la squadra gli piace.' : 'Lui non te lo perdona.'}`, o.f >= 0.2 ? 'info' : 'bad');
   } else {
     const c = Math.max(0, presCutCost(p));
@@ -436,7 +436,7 @@ function presLetGo(tid, pid) {
   if (ros.length <= presMin(tid)) return { msg: 'Siete già in pochi: prima prendi qualcuno.', type: 'warn' };
   if (b.length) {
     const to = pick(b), fee = presSellFee(p);
-    p.team = to.id; p.presIn = null; r.cash += fee;
+    p.team = to.id; p.presIn = null; r.cash += fee; fixNums();
     addNews(`🔁 I tuoi ${esc(teamName(t))} cedono <b>${esc(p.name)}</b> al ${esc(teamName(to))} per ${fmt$(fee)}.`);
   } else {
     const c = Math.max(0, presCutCost(p));
@@ -452,7 +452,7 @@ function presLetGo(tid, pid) {
 const presSwapOdds = (tid, x, y) => teamYes(tradeVal(y) + needBonus(x.team, y, x) - tradeVal(x), x.team);
 function presSwap(tid, xid, yid) {
   const x = P(xid), y = P(yid), to = x.team;
-  x.team = tid; y.team = to; x.tradeDone = y.tradeDone = S.season; x.presIn = S.season;
+  x.team = tid; y.team = to; x.tradeDone = y.tradeDone = S.season; x.presIn = S.season; fixNums();
   pres(tid).props = pres(tid).props.filter(q => ![q.pid, q.xid].some(i => i === xid || i === yid));
   addNews(`🔁 Scambio: i tuoi ${esc(teamName(S.teams[tid]))} prendono <b>${esc(x.name)}</b> (${x.ovr}) e danno <b>${esc(y.name)}</b> (${y.ovr}) ai ${esc(teamName(S.teams[to]))}.`, 'good');
   return { msg: `${x.name} arriva, ${y.name} parte.`, type: 'good', done: true };
