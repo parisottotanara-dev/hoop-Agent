@@ -90,7 +90,7 @@ function play([PROF, SEASONS]) {
   }
   // cerca una squadra per i clienti svincolati: sondaggio e, per l'esperto, affondo
   const svPre = p => { const lg = lgOpen() && (!inEu(p) || p.ovr >= 68);
-    return S.teams.filter(t => (lg ? !isEuT(t) : isEuT(t)) && !svDone(p, t.id)).map(t => ({ t, need: needOf(t.id, p.pos).lvl, room: affordable(t.id, p) - pendingOffers(t.id), j: playerJudge(p, t.id) }))
+    return S.teams.filter(t => (lg ? !isEuT(t) : isEuT(t)) && !svDone(p, t.id)).map(t => ({ t, need: needOf(t.id, p.pos).lvl, room: roomFor(p, t.id), j: playerJudge(p, t.id) }))
     .sort((a, b) => b.need - a.need || (b.room >= salMin(b.t.id)) - (a.room >= salMin(a.t.id)) || b.j.f - a.j.f || b.room - a.room)
     .filter(x => x.room >= salMin(x.t.id)).map(x => x.t.id); };
   function doFree() {
@@ -107,7 +107,7 @@ function play([PROF, SEASONS]) {
         // affondo con chi è tiepido
         const tiep = Object.entries(svRes(p)).filter(([, r]) => (r.lvl === 'medio' || (PROF === 'affondo' && r.lvl === 'basso')) && !r.pushed).sort((a, b) => b[1].c - a[1].c);
         for (const [tid] of tiep.slice(0, PROF === 'affondo' ? 5 : 1)) {
-          const val = marketValue(p, +tid) * fsMarketMult(+tid), room = affordable(+tid, p) - pendingOffers(+tid, svRes(p)[tid].oid);
+          const val = marketValue(p, +tid) * fsMarketMult(+tid), room = roomFor(p, +tid);
           const sal = rs(Math.max(salMin(+tid), Math.min(room, val * (PROF === 'affondo' ? 1.25 : 0.95), salMax(+tid))), +tid);
           const lav = PROF === 'affondo' || S.cash > pushCost(p, +tid) * 20;
           if (!pushChance(p, +tid, sal, preferredYears(p), lav)) continue;

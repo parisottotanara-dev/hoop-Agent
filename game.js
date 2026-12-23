@@ -109,6 +109,8 @@ const salMin = tid => tid != null && isEuT(S.teams[tid]) ? EU_MIN : MIN_SAL;
 const salMax = tid => tid != null && isEuT(S.teams[tid]) ? EU_MAX : MAX_SAL;
 const salStep = tid => tid != null && isEuT(S.teams[tid]) ? 0.05 : 0.5;
 const rs = (v, tid) => tid != null && isEuT(S.teams[tid]) ? r2(Math.round(v * 20) / 20) : r1(v);
+// come rs, ma senza mai superare la cifra: serve quando v è tutto lo spazio che una squadra ha
+const rsDown = (v, tid) => { const x = rs(v, tid); return x > v + 0.001 ? rs(x - (tid != null && isEuT(S.teams[tid]) ? 0.05 : 0.1), tid) : x; };
 // un ragazzo europeo va al Draft solo dai 19 anni: prima cresce nelle giovanili del suo club
 const draftReady = p => !(isEuYouth(p) && p.age < 19);
 // quando un giocatore resta senza squadra si ricorda da dove viene
@@ -1094,7 +1096,7 @@ const playerScore = p => p.ovr + avg(p, 'pts') * 0.45 + (teamOf(p) ? winPct(team
 /* Free agency e offerte                                               */
 /* ================================================================== */
 // per un campione un club europeo trova soldi fuori budget, ma per uno solo alla volta: quanti dipende dalla città
-const euStarRoom = (t, p) => p && euValue(p) > EU_STD && !rosterOf(t.id).some(x => x.id !== p.id && x.salary > EU_STD) ? 1 + 4 * t.market : 0;
+const euStarRoom = (t, p) => p && euValue(p) > EU_STD && !rosterOf(t.id).some(x => x.id !== p.id && x.salary > EU_STD) && !S.offers.some(o => o.teamId === t.id && !o.ext && o.pid !== p.id && P(o.pid) && euValue(P(o.pid)) > EU_STD) ? 1 + 4 * t.market : 0;
 function affordable(tid, p) {
   const t = S.teams[tid];
   if (presOn(tid)) return Math.max(presRoom(tid), isEuT(t) ? 0.1 : MIN_SAL); // la squadra è tua: contano i soldi del club
@@ -1124,19 +1126,19 @@ function makeOffersFor(p, n, fromTeam = null, ext = fromTeam != null) {
     const APRON = CAP + 40;
     const room = fromTeam != null && ext
       ? Math.max(affordable(t.id, p), eu ? Math.min(p.salary * 1.3 + 0.1, EU_MAX) : Math.min(p.salary * 1.3, APRON - (payroll(t.id) - (p.team === t.id ? p.salary : 0))))
-      : affordable(t.id, p) - pendingOffers(t.id); // conta anche i soldi già promessi in altre offerte
+      : roomFor(p, t.id); // conta anche i soldi già promessi in altre offerte
     const rel = teamRel(t.id);
     if (fromTeam == null && rel < 25 && chance(0.6)) continue; // con te non vogliono trattare
     // il progetto della squadra: chi non c'entra con quello che cercano spesso non riceve offerte, e comunque paga meno
     const df = dirFit(p, t.id)[0], gm = gmStyle(t.id);
     if (fromTeam == null && df < -0.4 && chance(0.65)) continue;
-    const max = rs(Math.min(val * rand(0.95, 1.22) * (1 + df * 0.15) * (gm === 'generoso' ? 1.05 : gm === 'duro' ? 0.97 : 1) * (1 + sl('legal') * 0.03) * (1 + (rel - 50) / 500) * (1 + stakeOf(t.id) / 400), room, salMax(t.id)), t.id);
+    const max = rsDown(Math.min(val * rand(0.95, 1.22) * (1 + df * 0.15) * (gm === 'generoso' ? 1.05 : gm === 'duro' ? 0.97 : 1) * (1 + sl('legal') * 0.03) * (1 + (rel - 50) / 500) * (1 + stakeOf(t.id) / 400), room, salMax(t.id)), t.id);
     if (max < salMin(t.id)) continue;
     // un osso duro parte più vicino al suo massimo e lascia meno margine
     const salary = rs(Math.max(salMin(t.id), max * (gm === 'duro' ? rand(0.8, 0.92) : rand(0.68, 0.9))), t.id);
     const patience = clamp(3 + (rel >= 70 ? 1 : 0) - (rel < 30 ? 1 : 0) + (gm === 'generoso' ? 1 : gm === 'duro' ? -1 : 0), 2, 5);
     S.offers.push({ id: S.nextEv++, pid: p.id, teamId: t.id, salary, years: preferredYears(p),
-      max, patience, pmax: patience, ext, expires: S.turn + (ext ? 4 : randi(1, 3)) });
+      max, patience, pmax: patience, ext, expires: ext ? S.turn + 4 : offerUntil(randi(1, 3)) });
     made++;
   }
   return made;
@@ -1212,11 +1214,11 @@ function negotiate(offerId, ask, years) {
   ask = rs(ask, o.teamId);
   const p = P(o.pid), gm = gmStyle(o.teamId), pmax = o.pmax || 3;
   const eff = o.max * (1 - Math.abs(years - o.years) * 0.04);
-  const sign = () => { if (!offerAffordable(o, ask)) return budgetGone(o); signContract(p, o.teamId, ask, years); return { done: true, msg: `Accordo raggiunto a ${fmtM(ask)} × ${years}!` }; };
+  const sign = () => { signContract(p, o.teamId, ask, years); return { done: true, msg: `Accordo raggiunto a ${fmtM(ask)} × ${years}!` }; };
   if (ask <= o.salary && ask <= eff) return sign();
   // "ultima offerta": a volte è vero, a volte è un bluff. Chiedere di più è un rischio.
   if (o.final) {
-    if (o.bluff && ask <= eff && chance(0.55)) { o.final = false; o.bluff = false; const r = sign(); if (r.done) r.msg = `Era un bluff! Cedono: ${fmtM(ask)} × ${years}.`; return r; }
+    if (o.bluff && ask <= eff && chance(0.55)) { o.final = false; o.bluff = false; const r = sign(); r.msg = `Era un bluff! Cedono: ${fmtM(ask)} × ${years}.`; return r; }
     o.patience -= 2; changeTeamRel(o.teamId, -3);
     if (o.patience <= 0 || chance(0.4)) return withdraw(o);
     return { msg: '"Ve l\'avevamo detto: è la nostra ultima offerta." Il direttore sportivo si è irritato.' };
@@ -1258,22 +1260,18 @@ function withdraw(o) {
   addNews(`🚪 I ${esc(teamName(S.teams[o.teamId]))} ritirano l'offerta per ${esc(p.name)}.`, 'bad');
   return { done: true, msg: 'La squadra ha abbandonato la trattativa.' };
 }
-// Soldi già promessi da una squadra in offerte ancora aperte (rinnovi esclusi)
-const pendingOffers = (tid, except = null) => S.offers.filter(o => o.teamId === tid && !o.ext && o.id !== except).reduce((s, o) => s + o.salary, 0);
-// Al momento della firma la squadra ricontrolla di avere ancora spazio salariale
-function offerAffordable(o, salary) {
-  if (o.ext) return true;
-  return salary <= Math.max(affordable(o.teamId, P(o.pid)), salMin(o.teamId)) + (isEuT(S.teams[o.teamId]) ? 0.01 : 0.05);
-}
-function budgetGone(o) {
-  S.offers = S.offers.filter(x => x.id !== o.id);
-  const t = S.teams[o.teamId];
-  addNews(`💸 I ${esc(teamName(t))} hanno speso il budget con altre firme e ritirano l'offerta per ${esc(P(o.pid).name)}.`, 'warn');
-  return { done: true, msg: `I ${t.name} non hanno più spazio salariale: offerta ritirata.` };
-}
+// Un'offerta è una parola data: finché non scade, la squadra tiene da parte i soldi fino al suo massimo e quando dici sì
+// firma sempre (richiesta dell'utente del 23/12/2026: prima le squadre spendevano altrove e l'offerta accettata saltava).
+// Chi muove soldi di una squadra deve guardare roomFor o capFree, mai il solo monte ingaggi.
+// Soldi già promessi in offerte ancora aperte (rinnovi esclusi); pid: il giocatore di cui si parla, che non toglie spazio a sé stesso
+const pendingOffers = (tid, pid = null) => S.offers.filter(o => o.teamId === tid && !o.ext && o.pid !== pid).reduce((s, o) => s + Math.max(o.salary, o.max || 0), 0);
+const roomFor = (p, tid) => r2(affordable(tid, p) - pendingOffers(tid, p.id));
+// spazio sotto il tetto della lega per scambi e altri movimenti
+const capFree = tid => CAP - payroll(tid) - pendingOffers(tid);
+// un'offerta estiva non può durare più del mercato estivo, che alla fine cancella tutto
+const offerUntil = n => S.turn + (S.phase === 'fa' ? Math.min(n, Math.max(0, FA_WEEKS - S.week)) : n);
 function acceptOffer(offerId) {
   const o = S.offers.find(x => x.id === offerId); if (!o) return;
-  if (!offerAffordable(o, o.salary)) return budgetGone(o);
   signContract(P(o.pid), o.teamId, o.salary, o.years);
   return { done: true };
 }
@@ -1285,7 +1283,12 @@ function aiFreeAgency(prob) {
   const fas = Object.values(S.players).filter(p => p.team == null && !p.school && !p.retired && !isClient(p))
     .sort((a, b) => b.ovr - a.ovr);
   const n = rosterSizes(), pay = payrolls();
-  const roomOf = t => isEuT(t) ? Math.max(r2((t.budget || 4) - pay[t.id]), 0.1) : (CAP - pay[t.id] >= MIN_SAL ? CAP - pay[t.id] : pay[t.id] < CAP + 25 ? MID_LEVEL : MIN_SAL);
+  // i soldi promessi ai tuoi clienti non si toccano: finché l'offerta è aperta la squadra compra solo con quello che le avanza,
+  // senza eccezioni al tetto (i posti vuoti li riempie comunque fillRosters)
+  const prom = {}; for (const o of S.offers) if (!o.ext) prom[o.teamId] = (prom[o.teamId] || 0) + Math.max(o.salary, o.max || 0);
+  const freeOf = t => (isEuT(t) ? t.budget || 4 : CAP) - pay[t.id] - prom[t.id];
+  const buys = t => !presOn(t.id) && (!prom[t.id] || freeOf(t) >= salMin(t.id));
+  const roomOf = t => prom[t.id] ? freeOf(t) : isEuT(t) ? Math.max(r2((t.budget || 4) - pay[t.id]), 0.1) : (CAP - pay[t.id] >= MIN_SAL ? CAP - pay[t.id] : pay[t.id] < CAP + 25 ? MID_LEVEL : MIN_SAL);
   for (const p of fas) {
     if (!chance(prob)) continue;
     // prima la lega americana, se lo vuole; poi i club europei
@@ -1293,14 +1296,14 @@ function aiFreeAgency(prob) {
     if (lgWants(p)) {
       const val = lgValue(p);
       // ogni squadra cerca secondo il suo progetto: chi punta al titolo vuole giocatori pronti, chi ricostruisce i giovani
-      const cands = LT().filter(t => !presOn(t.id)).map(t => ({ t, room: roomOf(t), n: n[t.id], f: dirFit(p, t.id)[0] }))
+      const cands = LT().filter(buys).map(t => ({ t, room: roomOf(t), n: n[t.id], f: dirFit(p, t.id)[0] }))
         .filter(c => c.n < 15 && c.room >= Math.min(val * 0.8, MID_LEVEL) || (c.n < 13 && c.room >= MIN_SAL))
         .filter(c => c.f > -0.5 || c.n < 13);
       if (cands.length) { for (const c of cands) c.sc = c.n - c.f * 4 + rand(-2, 2); cands.sort((a, b) => a.sc - b.sc); c = cands[0]; c.sal = Math.max(MIN_SAL, Math.min(val * rand(0.85, 1.05) * (1 + c.f * 0.1), c.room)); }
     }
     if (!c && (p.ovr < EU_CEIL || p.euLoyal)) {
       const val = euValue(p);
-      const cands = euTeams().filter(t => !presOn(t.id)).map(t => ({ t, room: roomOf(t), n: n[t.id], f: dirFit(p, t.id)[0] }))
+      const cands = euTeams().filter(buys).map(t => ({ t, room: roomOf(t), n: n[t.id], f: dirFit(p, t.id)[0] }))
         .filter(c => c.n < EU_ROSTER && c.room >= val * 0.8 || c.n < EU_ROSTER_MIN);
       if (cands.length) { for (const c of cands) c.sc = c.n - c.f * 3 + rand(-2, 2) - c.t.market * 3 * (p.ovr - 60) / 10; cands.sort((a, b) => a.sc - b.sc); c = cands[0]; c.sal = Math.max(EU_MIN, Math.min(val * rand(0.85, 1.05) * (1 + c.f * 0.1), c.room)); }
     }
@@ -1422,8 +1425,11 @@ function startTalk(pid, lux = false) {
 const talkTxt = o => `${o.comm}% di commissione${o.bonus ? ` + ${fmt$(o.bonus * 1000)} alla firma` : ''}`;
 // Probabilità che un'agenzia rivale si intrometta a ogni giro di trattativa
 const rivalCut = p => 0.12 + (p.agency ? 0.08 : 0) + (starPower(p) >= 80 ? 0.08 : 0) + (Object.values(S.stakes || {}).some(v => v >= 100) ? 0.06 : 0);
+// il posto in agenzia si controlla prima di trattare: un sì del giocatore non deve finire nel nulla
+const NO_SEAT = 'Non hai più posti in agenzia: libera un posto o amplia gli uffici, poi riprendi la trattativa.';
 function talkOffer(pid, comm, bonus, promises = []) {
   const p = P(pid), t = S.talks[pid]; if (!t) return;
+  if (clients().length >= capacity()) return { msg: NO_SEAT, type: 'bad' };
   promises = promises.filter(k => promiseFeasible(p, k));
   comm = clamp(roundHalf(comm), 1, 4); bonus = Math.max(0, Math.round(bonus));
   if (bonus * 1000 > S.cash) return { msg: `Non hai ${fmt$(bonus * 1000)} da dare alla firma.`, type: 'bad' };
@@ -1484,7 +1490,7 @@ function talkOffer(pid, comm, bonus, promises = []) {
   t.log.push(`⬅️ ${mood} Controfferta: ${talkTxt(t.ask)}.`);
   return { msg: `Controfferta: ${talkTxt(t.ask)}`, type: gap > 30 ? 'warn' : 'info' };
 }
-function talkAcceptAsk(pid) { const t = S.talks[pid]; if (!t) return; if (t.ask.bonus * 1000 > S.cash) return { msg: `Non hai ${fmt$(t.ask.bonus * 1000)} da dare alla firma.`, type: 'bad' }; return talkSign(pid, t.ask.comm, t.ask.bonus, []); }
+function talkAcceptAsk(pid) { const t = S.talks[pid]; if (!t) return; if (clients().length >= capacity()) return { msg: NO_SEAT, type: 'bad' }; if (t.ask.bonus * 1000 > S.cash) return { msg: `Non hai ${fmt$(t.ask.bonus * 1000)} da dare alla firma.`, type: 'bad' }; return talkSign(pid, t.ask.comm, t.ask.bonus, []); }
 function talkSign(pid, comm, bonus, promises = []) {
   const p = P(pid);
   delete S.talks[pid];
@@ -2065,12 +2071,15 @@ function tradePlayer(p, toContender, dest = null) {
   // in Europa si cambia club nello stesso campionato
   let pool = (eu ? euTeams(S.teams[cur].lg) : LT()).filter(t => t.id !== cur);
   if (toContender) pool = (eu ? euStandings(S.teams[cur].lg) : standings()).filter(t => t.id !== cur).slice(0, eu ? 5 : 12);
+  // chi ha già promesso soldi in un'offerta non si carica un altro stipendio
+  const calm = pool.filter(t => !pendingOffers(t.id)); if (calm.length) pool = calm;
   pool = pool.filter(t => !presOn(t.id)); // la squadra di cui sei presidente si muove solo se lo decidi tu
   const to = dest != null ? S.teams[dest] : pick(pool);
   // contropartita: un giocatore di valore simile fa il viaggio opposto
   const back = rosterOf(to.id).filter(x => !isClient(x)).sort((a, b) => Math.abs(a.salary - p.salary) - Math.abs(b.salary - p.salary))[0];
   if (back) back.team = cur;
   p.team = to.id;
+  S.offers = S.offers.filter(o => o.pid !== p.id); // il rinnovo della vecchia squadra non vale più
   xferBonus(p, cur, to.id);
   return to;
 }
@@ -2202,11 +2211,11 @@ function tradeVal(p) {
 }
 // un giocatore che entra in un roster deve rispettare il tetto salariale (o pareggiare gli stipendi)
 function tradeLegal(p, x, tid) {
-  if (!x) return rosterOf(tid).length < 15 && CAP - payroll(tid) >= p.salary;
+  if (!x) return rosterOf(tid).length < 15 && capFree(tid) >= p.salary;
   const hi = Math.max(p.salary, x.salary), lo = Math.min(p.salary, x.salary);
   if (hi <= lo * 1.25 + 2) return true;
   const recv = p.salary > x.salary ? tid : p.team; // chi riceve lo stipendio più alto
-  return CAP - payroll(recv) >= hi - lo;
+  return capFree(recv) >= hi - lo;
 }
 // finché in America non ti conoscono (lega chiusa) gli scambi si possono fare, ma le squadre si fidano meno: un punto in meno, come un rapporto a 30
 const LG_CLOSED_TRADE = 1;
@@ -2261,11 +2270,11 @@ function pkgVal(xs, picks) {
 function tradeLegalPkg(p, xs, tid) {
   const a = p.team, inA = xs.reduce((s, x) => s + x.salary, 0);
   if (rosterOf(tid).length + 1 - xs.length > 15 || rosterOf(a).length - 1 + xs.length > 15) return false;
-  if (!xs.length) return CAP - payroll(tid) >= p.salary;
+  if (!xs.length) return capFree(tid) >= p.salary;
   const hi = Math.max(p.salary, inA), lo = Math.min(p.salary, inA);
   if (hi <= lo * 1.25 + 2) return true;
   const recv = p.salary > inA ? tid : a;
-  return CAP - payroll(recv) >= hi - lo;
+  return capFree(recv) >= hi - lo;
 }
 function tradeOddsPkg(p, xs, tid, bp = [], ap = []) {
   const a = p.team, x0 = xs[0] || null;
@@ -2280,7 +2289,7 @@ function tradeOddsPkg(p, xs, tid, bp = [], ap = []) {
 function aiTradeWeek() {
   if (!tradeOpen() || !chance(S.phase === 'fa' ? 0.5 : 0.22)) return;
   // compra chi punta in alto, vende chi ricostruisce o punta sui giovani
-  const byStr = LT().filter(t => !presOn(t.id)).sort((a, b) => teamStrength(b.id) - teamStrength(a.id));
+  const byStr = LT().filter(t => !presOn(t.id) && !pendingOffers(t.id)).sort((a, b) => teamStrength(b.id) - teamStrength(a.id));
   const buyers = byStr.filter(t => ['titolo', 'alto'].includes(teamDir(t.id))), sellers = byStr.filter(t => ['giovani', 'ricostruisce'].includes(teamDir(t.id)));
   const buyer = pick(buyers.length ? buyers : byStr.slice(0, 10)), seller = pick(sellers.length ? sellers : byStr.slice(-12));
   if (!buyer || !seller || buyer.id === seller.id) return;
@@ -2353,6 +2362,7 @@ function proposeTrade(pid, tid, xids, bp = [], ap = []) {
   // d'estate si può cambiare squadra più volte: il limite di uno scambio vale solo durante la stagione
   const lock = S.phase === 'fa' ? null : S.season;
   p.team = tid; for (const y of xs) { y.team = a; y.tradeDone = lock; }
+  S.offers = S.offers.filter(o => o.pid !== pid); // il rinnovo della vecchia squadra non vale più
   xferBonus(p, a, tid);
   S.picks = S.picks || {}; for (const k of bp) S.picks[k] = a; for (const k of ap) S.picks[k] = tid;
   p.tradeDone = lock; p.tradeReq = null; S.tradeV = (S.tradeV || 0) + 1;
@@ -2625,7 +2635,7 @@ function recommend(pid, tid) {
     return { msg: `I ${t.name} lo sceglieranno se è ancora libero alla loro scelta (oggi la #${draftSlot(tid)}).`, type: 'good' };
   }
   if (p.team == null) {
-    makeOffersFor(p, 1, tid, false);
+    if (!makeOffersFor(p, 1, tid, false)) return { msg: `Ai ${t.name} piace, ma adesso non hanno posto o soldi per lui.`, type: 'warn' };
     return { msg: `I ${t.name} gli hanno fatto un'offerta: la trovi nelle trattative.`, type: 'good' };
   }
 }
@@ -2691,7 +2701,7 @@ function putOnMkt(pid, on) {
   return { msg: `${p.name} è sul mercato. Ora cerca le squadre per lui.`, type: 'good' };
 }
 function svInterest(p, tid) {
-  const room = affordable(tid, p) - pendingOffers(tid), val = marketValue(p, tid) * fsMarketMult(tid), eu = isEuT(S.teams[tid]);
+  const room = roomFor(p, tid), val = marketValue(p, tid) * fsMarketMult(tid), eu = isEuT(S.teams[tid]);
   if (!eu && p.euOnly === S.season) return 0; // ha rescisso per tornare in Europa
   if (rosterOf(tid).length >= (eu ? EU_ROSTER : 15) || room < salMin(tid)) return 0.03;
   // la lega guarda gli europei solo se sono forti; in Europa un campione della lega costa troppo
@@ -2731,13 +2741,16 @@ function survey(pid, tids) {
     if (S.offers.some(o => o.pid === pid && o.teamId === tid)) return S.offers.find(o => o.pid === pid && o.teamId === tid);
     if (!makeOffersFor(p, 1, tid, false)) return null;
     const off = S.offers[S.offers.length - 1];
-    off.salary = rs(Math.max(salMin(tid), off.salary * k * fsMarketMult(tid)), tid); off.max = rs(Math.max(off.salary, off.max * k * fsMarketMult(tid)), tid);
+    const f = k * fsMarketMult(tid), top = Math.max(salMin(tid), Math.min(roomFor(p, tid), salMax(tid))); // mai più di quello che hanno
+    off.salary = rsDown(clamp(off.salary * f, salMin(tid), top), tid); off.max = rsDown(clamp(off.max * f, off.salary, top), tid);
     if (S.phase === 'reg') off.expires = S.turn + 1;
     return off;
   };
   for (const tid of tids) {
     p.svT[tid] = S.turn;
-    const c = clamp(svInterest(p, tid) * rand(0.85, 1.15), 0.02, 0.97), lvl = svLevel(c);
+    // chi ha già un'offerta sul tavolo non può rispondere che non è interessato
+    const has = S.offers.some(o => o.pid === pid && o.teamId === tid);
+    const c = clamp(svInterest(p, tid) * rand(0.85, 1.15), has ? 0.35 : 0.02, 0.97), lvl = svLevel(c);
     const off = lvl === 'basso' ? null : makeOne(tid, lvl === 'alto' ? rand(1, 1.08) : rand(0.75, 0.9));
     res[tid] = { c: Math.round(c * 100), lvl, oid: off ? off.id : null, sal: off ? off.salary : null };
   }
@@ -2755,7 +2768,7 @@ function survey(pid, tids) {
 const pushCost = (p, tid) => Math.max(10000 * (tid != null && isEuT(S.teams[tid]) ? EU_MONEY : zm(p)), Math.round(marketValue(p, tid) * 1e6 * 0.01 / 1000) * 1000);
 function pushChance(p, tid, salary, years, lavish) {
   const r = svRes(p)[tid]; if (!r) return 0;
-  const val = marketValue(p, tid) * fsMarketMult(tid), room = affordable(tid, p) - pendingOffers(tid, r.oid);
+  const val = marketValue(p, tid) * fsMarketMult(tid), room = roomFor(p, tid);
   if (!(salary >= salMin(tid)) || salary > room + 0.001 || salary > salMax(tid) || rosterOf(tid).length >= (isEuT(S.teams[tid]) ? EU_ROSTER : 15)) return 0;
   const c = r.c / 100 * 0.6 + (1 - salary / val) * 1.1 + (lavish ? 0.2 : 0) + (years === preferredYears(p) ? 0.03 : 0);
   // a un europeo la lega americana non apre la porta solo perché costa poco
@@ -2774,7 +2787,7 @@ function pushOffer(pid, tid, salary, years, lavish) {
   if (chance(c)) {
     S.offers = S.offers.filter(o => !(o.pid === pid && o.teamId === tid));
     const id = S.nextEv++;
-    S.offers.push({ id, pid, teamId: tid, salary, years, max: salary, patience: 2, pmax: 2, ext: false, expires: S.turn + (S.phase === 'reg' ? 1 : 2) });
+    S.offers.push({ id, pid, teamId: tid, salary, years, max: salary, patience: 2, pmax: 2, ext: false, expires: offerUntil(S.phase === 'reg' ? 1 : 2) });
     Object.assign(r, { oid: id, sal: salary, lvl: 'alto' });
     changeTeamRel(tid, 1);
     addNews(`🤝 I ${esc(teamName(t))} hanno accettato la tua proposta per <b>${esc(p.name)}</b>: ${fmtM(salary)} × ${years}.`, 'good');
@@ -3076,6 +3089,7 @@ function buyStake(tid) {
     for (const o of isEuT(t) ? euTeams(t.lg) : LT()) if (o.id !== tid) changeTeamRel(o.id, -8);
     addNews(`👑 <b>I ${esc(teamName(t))} sono tuoi al 100%.</b> Sei il <b>presidente</b>: l'ufficio ti aspetta nello Staff. Le altre squadre parlano di conflitto d'interessi.`, 'gold');
     pres(tid);
+    S.offers = S.offers.filter(o => o.teamId !== tid); // da ora offerte e rinnovi li decidi tu, dal lato presidente
     return { msg: `I ${t.name} sono tuoi. L'ufficio del presidente ti aspetta.`, type: 'goal', pres: true };
   }
   return { msg: `Ora possiedi il ${S.stakes[tid]}% dei ${t.name}.`, type: 'good' };
@@ -3431,7 +3445,7 @@ function extensionOffers() {
   }
 }
 function randomLeagueNews() {
-  const p = pick(Object.values(S.players).filter(x => x.team != null && !isClient(x) && x.ovr >= 75 && !isEuT(teamOf(x)) && !presOn(x.team)));
+  const p = pick(Object.values(S.players).filter(x => x.team != null && !isClient(x) && x.ovr >= 75 && !isEuT(teamOf(x)) && !presOn(x.team) && !pendingOffers(x.team)));
   if (!p) return;
   const to = tradePlayer(p, false);
   addNews(`🔁 Mercato: ${esc(p.name)} (${p.ovr}) passa ai ${esc(teamName(to))}.`);
@@ -5390,7 +5404,7 @@ const UI = {
     const inZone = t => this.svZone === 'L' ? !t.lg : !!t.lg;
     // filtro: quanto gli piace la squadra (0 tutte, 1 gli piace, 2 ci andrebbe di corsa)
     const like = this.svLike || 0, likeMin = [-99, JUDGE[1][0], JUDGE[0][0]][like];
-    const all = S.teams.filter(t => inZone(t) && t.id !== p.team && !presOn(t.id) && !svDone(p, t.id)).map(t => ({ t, need: needOf(t.id, p.pos).lvl, room: affordable(t.id, p) - pendingOffers(t.id), j: playerJudge(p, t.id) }));
+    const all = S.teams.filter(t => inZone(t) && t.id !== p.team && !presOn(t.id) && !svDone(p, t.id)).map(t => ({ t, need: needOf(t.id, p.pos).lvl, room: roomFor(p, t.id), j: playerJudge(p, t.id) }));
     // filtro: spazio salariale (0 tutte, 1 ha spazio, 2 può pagarlo quanto vale)
     const room = this.svRoom || 0;
     const roomOk = x => room === 0 || (x.room >= salMin(x.t.id) && (room === 1 || x.room >= Math.min(marketValue(p, x.t.id) * 0.95, salMax(x.t.id))));
@@ -5482,8 +5496,8 @@ const UI = {
   },
   pushModal(pid, tid) {
     const p = P(pid), t = S.teams[tid], r = svRes(p)[tid], j = playerJudge(p, tid);
-    const val = marketValue(p, tid) * fsMarketMult(tid), room = affordable(tid, p) - pendingOffers(tid, r && r.oid);
-    const v = rs(Math.max(salMin(tid), Math.min(room, val * 0.92)), tid);
+    const val = marketValue(p, tid) * fsMarketMult(tid), room = roomFor(p, tid);
+    const v = rsDown(Math.max(salMin(tid), Math.min(room, val * 0.92)), tid);
     this.openModal(`<h3>Proponi un contratto ai ${esc(t.name)}</h3>
       <p class="small">Sono ${SV_LV[r.lvl][0].toLowerCase()}. Proponi tu il contratto: più chiedi poco rispetto al suo valore (<b>${valRange(p, tid)}</b>), più è facile che dicano sì. Se dicono no, il rapporto con loro cala un po'.</p>
       <p class="small">Lui: <span class="sv-j ${j.cls}">${j.word}</span> <span class="muted">(${esc(j.why)})</span>. Spazio nel loro monte ingaggi: <b>${fmtM(room)}</b>.</p>

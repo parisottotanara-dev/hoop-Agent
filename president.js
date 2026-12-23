@@ -182,7 +182,7 @@ function presWeek() {
     if (S.phase === 'fa' && r.coach.k !== 'vice' && r.coach.until < S.season) { r.coach.until = S.season; addNews(`📋 ${esc(coachDef(r.coach.k).n)} resta sulla panchina dei ${esc(teamName(t))} per un altro anno.`); }
     if (S.turn - r.candT >= 8) presCands(tid);
     presRed(tid);
-    r.props = r.props.filter(x => x.exp > S.turn && presPropOk(tid, x));
+    r.props = r.props.filter(x => x.exp > S.turn && presPropOk(tid, x) && !(x.sal && presCantPay(tid, P(x.pid), x.sal)));
     if (r.mode === 'ds') presPropose(tid);
   }
 }
@@ -299,13 +299,15 @@ function presWhyNot(tid) {
   if (rosterOf(tid).length >= presMax(tid)) return 'La rosa è piena: prima lascia andare qualcuno.';
   return '';
 }
+// perché il club non può permettersi questa firma (vuoto se può): si controlla prima di chiedere al giocatore, mai dopo il suo sì
+function presCantPay(tid, p, sal) {
+  if (p.team === tid) return isEuT(S.teams[tid]) && sal - p.salary > presRoom(tid) + 0.001 ? 'L\'aumento non sta nei conti del club.' : '';
+  if (pres(tid).cash < presFee(p)) return `La clausola costa ${fmt$(presFee(p))} e in cassa non ci sono.`;
+  return sal > Math.max(presRoom(tid), salMin(tid)) + 0.001 ? 'Non c\'è abbastanza spazio per il suo stipendio.' : '';
+}
 function presSign(tid, p, sal, yrs) {
   const r = pres(tid), renew = p.team === tid, fee = renew ? 0 : presFee(p), from = p.team;
-  if (!renew) {
-    const no = presWhyNot(tid); if (no) return { msg: no, type: 'warn' };
-    if (r.cash < fee) return { msg: `La clausola costa ${fmt$(fee)} e in cassa non ci sono.`, type: 'bad' };
-    if (sal > Math.max(presRoom(tid), salMin(tid)) + 0.001) return { msg: 'Non c\'è abbastanza spazio per il suo stipendio.', type: 'bad' };
-  } else if (isEuT(S.teams[tid]) && sal - p.salary > presRoom(tid) + 0.001) return { msg: 'L\'aumento non sta nei conti del club.', type: 'bad' };
+  const no = (!renew && presWhyNot(tid)) || presCantPay(tid, p, sal); if (no) return { msg: no, type: 'warn' };
   r.cash -= fee;
   const cli = isClient(p); // per i clienti la notizia della firma la dà già signContract
   signContract(p, tid, sal, yrs);
@@ -323,7 +325,7 @@ const presCanTry = p => p.presT == null || S.turn - p.presT >= 2;
 function presOffer(tid, pid, sal, yrs) {
   const p = P(pid);
   if (!presCanTry(p)) return { msg: `${p.name} ci sta ancora pensando: riprova la prossima settimana.`, type: 'warn' };
-  const no = p.team !== tid && presWhyNot(tid); if (no) return { msg: no, type: 'warn' };
+  const no = (p.team !== tid && presWhyNot(tid)) || presCantPay(tid, p, sal); if (no) return { msg: no, type: 'warn' };
   if (chance(presOdds(p, tid, sal, yrs))) return presSign(tid, p, sal, yrs);
   p.presT = S.turn; save();
   return { msg: pick([`${p.name} ha detto no. Per iscritto, con la faccina triste.`, `${p.name} vuole di più. Il suo agente ha riso.`, `${p.name} ringrazia e prende tempo.`]), type: 'bad', done: true };
@@ -364,7 +366,7 @@ function presOver(p, tid, sal) {
   return q <= 1.2 ? 0 : clamp(Math.round((q - 1) * 10 * clamp(sal / (presPayRef(S.teams[tid]) / 11), 0.5, 1.3)), 1, 20);
 }
 function presCliOffer(tid, pid, sal, yrs) {
-  const p = P(pid), no = presCliWhy(p, tid);
+  const p = P(pid), no = presCliWhy(p, tid) || (presCliSwap(p, tid) ? '' : presCantPay(tid, p, sal));
   if (!isClient(p) || presCliSwap(p, tid)) return { msg: 'Per lui serve un\'altra strada.', type: 'warn' };
   if (no) return { msg: no, type: 'warn' };
   if (!presCanTry(p)) return { msg: `${p.name} ci sta ancora pensando: riprova tra una settimana o due.`, type: 'warn' };
@@ -388,7 +390,7 @@ const presLeave = m => m >= 40 ? 0 : clamp(0.15 + (40 - m) / 60, 0, 0.85); // co
 // le squadre che lo prenderebbero con il contratto che ha, quanto pagano al club e cosa ne pensa lui
 function presSendTeams(p, tid) {
   const eu = isEuT(S.teams[tid]);
-  const pool = eu ? presBuyers(p, tid) : tradeOpen() && p.presIn !== S.season ? LT().filter(t => t.id !== tid && !presOn(t.id) && rosterOf(t.id).length < 15 && CAP - payroll(t.id) >= p.salary) : [];
+  const pool = eu ? presBuyers(p, tid) : tradeOpen() && p.presIn !== S.season ? LT().filter(t => t.id !== tid && !presOn(t.id) && rosterOf(t.id).length < 15 && capFree(t.id) >= p.salary) : [];
   const all = pool.map(t => ({ t, mv: marketValue(p, t.id), d: dirFit(p, t.id)[0] })).filter(x => p.salary <= x.mv * 1.25 && x.d > -0.35).map(({ t, mv, d }) => {
     const [f, why] = teamFit(p, t.id, p.salary), j = JUDGE.find(x => f >= x[0]), after = clamp(p.morale - presSendHit(p, f), 0, 100);
     return { t, f, why, word: j[1], cls: j[2], after, leave: presLeave(after), fee: Math.round(Math.min(eu ? 1e9 : 5e6, Math.min(p.salary, mv) * p.years * 1.2e5 * (1 + d * 0.3)) / 1000) * 1000 };
@@ -424,7 +426,7 @@ function presTodo(tid) {
   return null;
 }
 // lasciar andare un giocatore: in Europa un altro club paga qualcosa, altrimenti si paga metà di quello che gli resta
-const presBuyers = (p, tid) => isEuT(S.teams[tid]) && tMktOpen(tid) && p.presIn !== S.season ? euTeams().filter(t => t.id !== tid && !presOn(t.id) && rosterOf(t.id).length < EU_ROSTER && r2((t.budget || 4) - payroll(t.id)) >= p.salary * 0.9) : [];
+const presBuyers = (p, tid) => isEuT(S.teams[tid]) && tMktOpen(tid) && p.presIn !== S.season ? euTeams().filter(t => t.id !== tid && !presOn(t.id) && rosterOf(t.id).length < EU_ROSTER && r2((t.budget || 4) - payroll(t.id) - pendingOffers(t.id)) >= p.salary * 0.9) : [];
 const presSellFee = p => Math.round(p.salary * p.years * 120) * 1000;
 const presCutCost = p => Math.round(p.salary * (p.years - yearWeek() / TURNS_PER_YEAR) * 500) * 1000;
 const presMin = tid => isEuT(S.teams[tid]) ? EU_ROSTER_MIN : 13;
