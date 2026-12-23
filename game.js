@@ -112,7 +112,7 @@ const rs = (v, tid) => tid != null && isEuT(S.teams[tid]) ? r2(Math.round(v * 20
 // un ragazzo europeo va al Draft solo dai 19 anni: prima cresce nelle giovanili del suo club
 const draftReady = p => !(isEuYouth(p) && p.age < 19);
 // quando un giocatore resta senza squadra si ricorda da dove viene
-function toFA(p) { p.fz = zoneOf(p); if (p.team != null) p.lt = p.team; p.team = null; p.years = 0; }
+function toFA(p) { p.fz = zoneOf(p); if (p.team != null) p.lt = p.team; p.team = null; p.years = 0; p.mktSay = null; }
 const rosterOf = tid => Object.values(S.players).filter(p => p.team === tid && !p.retired);
 const payroll = tid => rosterOf(tid).reduce((s, p) => s + p.salary, 0);
 const isClient = p => S.clients.includes(p.id);
@@ -1177,7 +1177,7 @@ function signContract(p, teamId, salary, years) {
     if (own) pres(old.id).cash += presFee(p); else changeTeamRel(old.id, -hit);
     if (!own) addNews(`💼 I ${esc(teamName(S.teams[teamId]))} pagano la clausola e portano via <b>${esc(p.name)}</b> ai ${esc(teamName(old))}, che non te lo perdonano facilmente.`, 'warn');
   }
-  p.mkt = null;
+  p.mkt = null; p.mktSay = null;
   p.team = teamId; p.salary = clamp(rs(salary, teamId), salMin(teamId), salMax(teamId)); p.years = years; p.school = null; p.eclub = null;
   // rosa piena: la squadra taglia il giocatore più debole (mai un tuo cliente)
   if (newcomer) {
@@ -1618,6 +1618,11 @@ function sponsorValue(p) {
   const base = Math.pow(clamp((p.ovr - 60) / 33, 0.03, 1.2), 2) * 5 * (inEu(p) ? 0.12 : 1);
   return r2(Math.max(inEu(p) ? 0.02 : 0.1, base * (0.7 + mkt * 0.6) * (1 + p.hype / 100) * (1 + sl('marketing') * 0.08) * (p.campaignSeason === S.season ? 1.15 : 1)));
 }
+// Chi guadagna molto meno di quanto vale non si intristisce: un contratto firmato non si cambia (scelta dell'utente del 23/12/2026).
+// Dice che alla scadenza vuole andare sul mercato da svincolato e vedere quanto può prendere.
+const UNDERPAID = 0.825;
+const wantsMarket = p => p.team != null && p.years > 0 && p.salary < marketValue(p, p.team) * UNDERPAID;
+const endTxt = p => p.years <= 1 ? 'a fine stagione' : `tra ${p.years} anni`;
 // Quanto è contento un giocatore sotto contratto: minuti, stipendio e squadra. Da -1 (scontento) a +1 (felice).
 const expMin = p => p.ovr >= 84 ? 32 : p.ovr >= 78 ? 27 : p.ovr >= 72 ? 20 : p.ovr >= 66 ? 13 : 8;
 function happiness(p) {
@@ -1625,7 +1630,7 @@ function happiness(p) {
   const pr = prefOf(p), e = depthChart(t.id, false).get(p.id) || { slot: 'deep', min: 0 }, want = expMin(p);
   const mins = clamp((e.min - want) / 8, -1, 1);
   const mv = marketValue(p, t.id), ratio = p.salary / mv, eu = isEuT(t);
-  const pay = clamp((ratio - 0.9) * 4, -1, 1);
+  const pay = clamp((ratio - 0.9) * 4, 0, 1), free = wantsMarket(p); // pagato poco non pesa mai sull'umore
   // in Europa conta la classifica del suo campionato (12 squadre), nella lega quella della conference (15)
   const cr = eu ? euRank(t.id) : confRank(t.id), early = t.w + t.l < 8;
   const winS = early ? clamp((teamStrength(t.id) - (eu ? 68 : 74)) / 4, -1, 1) : eu ? (cr <= 3 ? 1 : cr <= 6 ? 0.4 : cr <= 9 ? -0.3 : -1) : cr <= 4 ? 1 : cr <= 8 ? 0.4 : cr <= 11 ? -0.3 : -1;
@@ -1637,7 +1642,7 @@ function happiness(p) {
     { k: 'min', label: 'Minuti', v: mins, main: pr === 'minuti',
       txt: mins >= 0.3 ? `${roleTxtShort}: è il ruolo che si aspettava.` : mins >= -0.3 ? `${roleTxtShort}: gli va bene, ma non di più.` : `${roleTxtShort}: si sente da almeno ${want} minuti a partita.` },
     { k: 'pay', label: 'Stipendio', v: pay, main: pr === 'soldi',
-      txt: pay >= 0.3 ? `Prende ${fmtM(p.salary)} e si sente pagato bene.` : pay >= -0.3 ? `Prende ${fmtM(p.salary)}: giusto, niente di più.` : `Prende ${fmtM(p.salary)}, ma pensa di valerne almeno ${fmtM(Math.round(mv * 10) / 10)}.` },
+      txt: pay >= 0.3 ? `Prende ${fmtM(p.salary)} e si sente pagato bene.` : !free ? `Prende ${fmtM(p.salary)}: giusto, niente di più.` : `Prende ${fmtM(p.salary)} e sa di valerne di più, ma i patti sono patti. «A fine contratto voglio andare sul mercato e vedere quanto posso prendere.»` },
     { k: 'place', label: 'Squadra', v: place, main: pr === 'vincere' || pr === 'citta' || pr === 'europa',
       txt: pr === 'europa' ? (euS >= 1 ? `Gioca a casa sua e non lo cambierebbe con niente.` : euS > 0 ? `È in Europa, dove vuole stare.` : `Gli manca l'Europa: qui non si sente a casa.`)
         : pr === 'citta' ? (cityS >= 0.3 ? `Gli piace vivere a ${t.city}.` : `${t.city} gli sta stretta: sogna una grande città.`)
@@ -1647,9 +1652,10 @@ function happiness(p) {
   const tot = rows.reduce((s, r) => s + r.v * (r.main ? 2 : 1), 0) / 4;
   const worst = [...rows].sort((a, b) => (a.v * (a.main ? 2 : 1)) - (b.v * (b.main ? 2 : 1)))[0];
   let wish;
-  if (worst.v >= 0.2) wish = 'Sta bene dov\'è: non toccare niente.';
+  if (free && worst.v >= -0.2) wish = `Il contratto scade ${endTxt(p)}: sarà il momento di farlo pagare quanto vale, e salirà anche la tua commissione.${eu ? ' Se non vuoi aspettare, mettilo sul mercato: chi lo prende lo paga di più.' : ''}`;
+  else if (worst.v >= 0.2) wish = 'Sta bene dov\'è: non toccare niente.';
   else if (worst.k === 'min') wish = `Vuole più spazio: una squadra che cerca ${POS_ART[p.pos]} potrebbe farlo giocare di più. Puoi proporgli uno scambio.`;
-  else if (worst.k === 'pay') wish = p.years <= 1 ? 'Vuole un aumento: il contratto scade a fine stagione, al rinnovo chiedi di più. Intanto un regalo o uno sponsor lo tengono tranquillo.' : `Vuole guadagnare di più: tra ${p.years} anni, al rinnovo, punterà in alto. Intanto cercagli uno sponsor o fagli un regalo.${eu ? ' Oppure mettilo sul mercato: chi lo prende lo paga di più.' : ''}`;
+  else if (worst.k === 'pay') wish = 'Per ora gli va bene così: al prossimo contratto punterà un po\' più in alto.';
   else {
     const move = eu ? 'Mettilo sul mercato e cercagli un club che' : 'Proponi uno scambio verso una squadra che';
     wish = pr === 'europa' ? 'Vuole giocare in Europa: può rescindere con "Torna in Europa" qui nella sua scheda, oppure aspetta la scadenza del contratto e cercagli un club europeo.'
@@ -1663,10 +1669,10 @@ const moodOf = tot => MOODS.find(m => tot >= m[0]);
 // il motivo, come in trattativa: quello che per lui conta e che qui non trova
 function moodReason(p, h) {
   const worst = [...h.rows].sort((a, b) => (a.v * (a.main ? 2 : 1)) - (b.v * (b.main ? 2 : 1)))[0];
-  return worst.k === 'min' ? 'vuole giocare più minuti' : worst.k === 'pay' ? 'vuole i soldi che pensa di meritare' : h.pref === 'europa' ? 'vuole tornare in Europa' : h.pref === 'citta' ? 'vuole vivere in una grande città' : 'vuole vincere';
+  return worst.k === 'min' ? 'vuole giocare più minuti' : h.pref === 'europa' ? 'vuole tornare in Europa' : h.pref === 'citta' ? 'vuole vivere in una grande città' : 'vuole vincere';
 }
 // Consiglio per il cliente scontento: perché lo è e cosa puoi fare (richiesta dell'utente del 21/12/2026)
-const MOOD_WHY = { min: 'per i minuti', pay: 'per lo stipendio', place: 'per la squadra' };
+const MOOD_WHY = { min: 'per i minuti', place: 'per la squadra' };
 function moodTip(p) {
   const h = happiness(p); if (!h || h.tot >= -0.2) return null;
   const worst = [...h.rows].sort((a, b) => (a.v * (a.main ? 2 : 1)) - (b.v * (b.main ? 2 : 1)))[0];
@@ -1675,6 +1681,11 @@ function moodTip(p) {
 // chi è molto scontento chiede di essere ceduto; la richiesta resta finché non lo scambi o non torna sereno
 function tradeRequests() {
   for (const p of clients()) {
+    // lo dice una volta sola per contratto (p.mktSay si azzera alla firma)
+    if (!p.mktSay && wantsMarket(p)) {
+      p.mktSay = S.season;
+      addNews(`💬 <b>${esc(p.name)}</b> guadagna meno di quanto vale, ma rispetta il contratto: «Quando scade, ${endTxt(p)}, voglio andare sul mercato e vedere quanto posso prendere».`);
+    }
     const h = happiness(p);
     if (!h || isEuT(teamOf(p))) { p.tradeReq = null; continue; } // in Europa non ci sono scambi
     if (p.tradeReq && h.tot >= -0.2) { p.tradeReq = null; addNews(`🙂 <b>${esc(p.name)}</b> si è calmato: non chiede più di andarsene.`, 'good'); continue; }
@@ -1694,7 +1705,6 @@ function moraleDrift() {
     if (t) {
       d += (winPct(t) - 0.5) * 3;
       const ratio = p.salary / marketValue(p, t.id);
-      if (ratio < 0.7) d -= 1.5;
       if (ratio > 1.1) d += 0.5;
       const h = happiness(p);
       if (h) d += h.rows[0].v * (h.pref === 'minuti' ? 1.2 : 0.6) + (h.pref === 'citta' ? h.rows[2].v * 0.6 : 0);
@@ -6799,6 +6809,8 @@ if (S) { for (const p of Object.values(S.players)) { if (p.appeal == null) p.app
 // salvataggi di prima dell'Europa: arrivano i campionati europei, la lega americana resta aperta
 if (S && !S.teams.some(t => t.lg)) { addEuTeams(); euFreeAgents(40); S.nextRound = null; for (const p of Object.values(S.players)) if (p.team == null && !p.school && !p.fz) p.fz = 'L'; save(); }
 if (S && S.unl && lgOpen()) S.unl.lega = true;
+// prima della v115 chi guadagnava poco chiedeva di essere ceduto per i soldi: ora aspetta la scadenza
+if (S) for (const p of clients()) if (p.tradeReq && /soldi/.test(p.tradeReq.why || '')) p.tradeReq = null;
 // il ragazzo del liceo dell'Ohio trovato dallo scout veniva preso per uno delle giovanili europee
 if (S) for (const p of Object.values(S.players)) if (p.school === 'Liceo di Akron (Ohio)') p.school = 'Liceo di Akron, Ohio';
 // gli scambi fatti d'estate prima della v77 bloccavano il giocatore fino alla stagione dopo: d'estate si sbloccano

@@ -17,6 +17,8 @@ const [, , phone = 'iPhone 15', dir] = process.argv;
     const p = Object.values(S.players).find(x => x.team != null && !isEuT(S.teams[x.team]) && x.nat === 'USA' && !x.euLoyal && x.fz !== 'E' && !isClient(x));
     Object.assign(p, { agency: S.agency, comm: 4, ovr: 84, pot: 93, age: 21, salary: 11, years: 1, morale: 32, pref: 'europa', tradeReq: null });
     S.clients.push(p.id);
+    // compagni più forti: poco spazio in campo, così è molto scontento (lo stipendio basso da solo non conta più)
+    for (const x of rosterOf(p.team)) if (x.id !== p.id) x.ovr = Math.max(x.ovr, 90);
     tradeRequests(); UI.player(p.id);
     return p.id;
   });
