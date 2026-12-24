@@ -448,10 +448,11 @@ const CLUB_WANT = { start: 0.95, bench: 0.75, third: 0.65, deep: 0.6 }; // quant
 const presDeal = (p, tid) => { const d = p.team != null && (pres(tid).deals || {})[p.id]; return d && d.from === p.team && d.exp > S.turn ? d : null; };
 // quanto va al suo club: la cifra trattata, o la clausola
 const presCost = (p, tid) => { const d = presDeal(p, tid); return d ? d.fee : presFee(p); };
+const clubWant = p => CLUB_WANT[(depthChart(p.team, false).get(p.id) || { slot: 'deep' }).slot] || CLUB_WANT.deep;
 // probabilità vera che il suo club accetti meno della clausola
 function presClubOdds(p, off) {
   const q = off / presFee(p); if (q >= 1) return 1;
-  return clamp(1 / (1 + Math.exp(-(q - CLUB_WANT[(depthChart(p.team, false).get(p.id) || { slot: 'deep' }).slot]) * 14)), 0.01, 0.95);
+  return clamp(1 / (1 + Math.exp(-(q - clubWant(p)) * 14)), 0.01, 0.95);
 }
 const presClubWait = (p, tid) => { const w = (pres(tid).clubNo || {})[p.id]; return w != null && S.turn - w < 2; };
 function presClubOffer(tid, pid, off) {
@@ -819,7 +820,7 @@ const PresUI = {
     if (d) return `<div class="bx pr-club"><h3>Accordo con il suo club</h3><p>I ${n} lo lasciano andare per <b>${fmt$(d.fee)}</b>. Vale ancora ${d.exp - S.turn === 1 ? 'una settimana' : `${d.exp - S.turn} settimane`}.</p></div>`;
     const mx = Math.floor(Math.min(fee - 1000, cash) / 1000), st = Math.max(5, Math.round(fee / 1000 / 20 / 5) * 5);
     return `<div class="bx pr-club"><div class="ln"><h3>Clausola</h3><b class="d">${fmt$(fee)}</b></div><p class="mu">Se la paghi, i ${n} non possono dire di no.${fee > cash ? ' Ma in cassa non ci sono tutti.' : ''}</p>
-      ${presClubWait(p, tid) ? '<p class="mu">Per uno sconto hanno appena detto no: riprova tra una settimana o due.</p>' : mx >= 5 ? `<p>Oppure offri di meno:</p>${stepper('pr-cl', Math.min(mx, Math.max(5, Math.round(fee * 0.75 / 5000) * 5)), st, 1, mx, 'k')}<div class="ln"><span>Il suo club accetta</span><b id="pr-cl-o"></b></div><button class="btn" id="pr-cl-go" onclick="UI.presClubGo(${tid},${p.id})">Proponi al suo club</button>` : ''}</div>`;
+      ${presClubWait(p, tid) ? '<p class="mu">Per uno sconto hanno appena detto no: riprova tra una settimana o due.</p>' : mx >= 5 ? `<p>Oppure offri di meno:</p>${stepper('pr-cl', Math.min(mx, Math.max(5, Math.round(fee * clubWant(p) / 5000) * 5)), st, 1, mx, 'k')}<div class="ln"><span>Il suo club accetta</span><b id="pr-cl-o"></b></div><button class="btn" id="pr-cl-go" onclick="UI.presClubGo(${tid},${p.id})">Proponi al suo club</button>` : ''}</div>`;
   },
   presClubLive(p) { const el = document.getElementById('pr-cl'), o = document.getElementById('pr-cl-o'); if (!el) return; const f = () => { const v = presClubOdds(p, +el.value * 1000); o.textContent = Math.round(v * 100) + '%'; o.className = v >= 0.6 ? 'good' : v < 0.35 ? 'bad' : ''; }; el.addEventListener('input', f); f(); },
   presClubGo(tid, pid) {
