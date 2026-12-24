@@ -114,7 +114,10 @@ const rsDown = (v, tid) => { const x = rs(v, tid); return x > v + 0.001 ? rs(x -
 // un ragazzo europeo va al Draft solo dai 19 anni: prima cresce nelle giovanili del suo club
 const draftReady = p => !(isEuYouth(p) && p.age < 19);
 // quando un giocatore resta senza squadra si ricorda da dove viene
-function toFA(p) { p.fz = zoneOf(p); if (p.team != null) p.lt = p.team; p.team = null; p.years = 0; p.mktSay = null; }
+function toFA(p) {
+  if (p.loan) { p.team = p.loan.from; p.loan = null; return; } // era in prestito: chi non lo vuole più lo rimanda al suo club
+  p.fz = zoneOf(p); if (p.team != null) p.lt = p.team; p.team = null; p.years = 0; p.mktSay = null;
+}
 const rosterOf = tid => Object.values(S.players).filter(p => p.team === tid && !p.retired);
 const payroll = tid => rosterOf(tid).reduce((s, p) => s + p.salary, 0);
 const isClient = p => S.clients.includes(p.id);
@@ -1299,7 +1302,7 @@ function withdraw(o) {
 // firma sempre (richiesta dell'utente del 23/12/2026: prima le squadre spendevano altrove e l'offerta accettata saltava).
 // Chi muove soldi di una squadra deve guardare roomFor o capFree, mai il solo monte ingaggi.
 // Soldi già promessi in offerte ancora aperte (rinnovi esclusi); pid: il giocatore di cui si parla, che non toglie spazio a sé stesso
-const pendingOffers = (tid, pid = null) => S.offers.filter(o => o.teamId === tid && !o.ext && o.pid !== pid).reduce((s, o) => s + Math.max(o.salary, o.max || 0), 0);
+const pendingOffers = (tid, pid = null) => S.offers.filter(o => o.teamId === tid && !o.ext && o.pid !== pid).reduce((s, o) => s + Math.max(o.salary, o.max || 0), presHeld(tid));
 const roomFor = (p, tid) => r2(affordable(tid, p) - pendingOffers(tid, p.id));
 // spazio sotto il tetto della lega per scambi e altri movimenti
 const capFree = tid => CAP - payroll(tid) - pendingOffers(tid);
@@ -1322,6 +1325,7 @@ function aiFreeAgency(prob) {
   // i soldi promessi ai tuoi clienti non si toccano: finché l'offerta è aperta la squadra compra solo con quello che le avanza,
   // senza eccezioni al tetto (i posti vuoti li riempie comunque fillRosters)
   const prom = {}; for (const o of S.offers) if (!o.ext) prom[o.teamId] = (prom[o.teamId] || 0) + Math.max(o.salary, o.max || 0);
+  for (const r of Object.values(S.pres || {})) for (const b of r.bids || []) if (P(b.pid)) prom[b.to] = (prom[b.to] || 0) + P(b.pid).salary; // e quelli offerti al presidente
   const freeOf = t => (isEuT(t) ? t.budget || 4 : CAP) - pay[t.id] - prom[t.id];
   const buys = t => !presOn(t.id) && (S.phase !== 'reg' || tMktOpen(t.id)) && (!prom[t.id] || freeOf(t) >= salMin(t.id));
   const roomOf = t => prom[t.id] ? freeOf(t) : isEuT(t) ? Math.max(r2((t.budget || 4) - pay[t.id]), 0.1) : (CAP - pay[t.id] >= MIN_SAL ? CAP - pay[t.id] : pay[t.id] < CAP + 25 ? MID_LEVEL : MIN_SAL);
@@ -1795,7 +1799,7 @@ function condOk(e, p) {
   if (e.id === 'numero' && (rosterOf(p.team).some(x => x.num === 0 || x.num === 23))) return false; // i numeri proposti devono essere liberi
   if (!commOk(e, p)) return false;
   if (clubEvent(e) && t && presOn(t.id)) return false;
-  if (e.id === 'scambio' && (isEuT(t) ? !euMktOpen() : !tradeOpen() || p.tradeDone === S.season)) return false; // si cambia squadra solo a mercato aperto
+  if (e.id === 'scambio' && (p.loan || (isEuT(t) ? !euMktOpen() : !tradeOpen() || p.tradeDone === S.season))) return false; // si cambia squadra solo a mercato aperto
   if (c.healthy && p.injury) return false;
   if (c.inj && !p.injury) return false;
   if (c.ovr && p.ovr < c.ovr) return false;
@@ -2142,7 +2146,7 @@ function tradePlayer(p, toContender, dest = null) {
   let pool = (eu ? euTeams(S.teams[cur].lg) : LT()).filter(t => t.id !== cur);
   if (toContender) pool = (eu ? euStandings(S.teams[cur].lg) : standings()).filter(t => t.id !== cur).slice(0, eu ? 5 : 12);
   // chi ha già promesso soldi in un'offerta non si carica un altro stipendio
-  const calm = pool.filter(t => !pendingOffers(t.id)); if (calm.length) pool = calm;
+  const calm = pool.filter(t => !pendingOffers(t.id)); if (calm.length) pool = calm; p.loan = null;
   pool = pool.filter(t => !presOn(t.id)); // la squadra di cui sei presidente si muove solo se lo decidi tu
   const to = dest != null ? S.teams[dest] : pick(pool);
   // contropartita: un giocatore di valore simile fa il viaggio opposto
@@ -2732,7 +2736,7 @@ const tMktOpen = tid => isEuT(S.teams[tid]) ? euMktOpen() : lgMktOpen();
 const svOpen = p => (p.team == null || onMkt(p)) && !p.school && !p.retired && mktWindow();
 // Un cliente sotto contratto con un club europeo si può mettere sul mercato, come nella realtà:
 // chi lo prende paga la clausola al suo club, ma il club che lo perde non lo dimentica.
-const euMktable = p => isClient(p) && p.team != null && !p.school && !p.retired && isEuT(S.teams[p.team]);
+const euMktable = p => isClient(p) && !p.loan && p.team != null && !p.school && !p.retired && isEuT(S.teams[p.team]);
 const onMkt = p => euMktable(p) && p.mkt === S.season && mktWindow();
 // quanto cala il rapporto con il club se se ne va prima della fine del contratto
 const mktHit = p => Math.min(25, 6 + 4 * (p.years || 1) + ((depthChart(p.team).get(p.id) || {}).slot === 'start' ? 4 : 0));
@@ -4030,6 +4034,7 @@ function developPlayer(p) {
   if (hasTrait(p, 'festaiolo') && chance(0.3)) d -= 1;
   d += presGrow(p); // l'allenatore scelto dal presidente
   // il camp estivo, il centro di allenamento e lo staff personale frenano il declino (ma nessuno ferma il tempo)
+  if (p.loan && d > 0) d *= 1.3; // un anno in prestito a giocare davvero
   if (d < 0) d *= Math.max(0.35, careFactor(p) * (p.campBoost ? (p.campBoost === true ? 0.5 : p.campBoost) : 1));
   p.campBoost = false;
   p.ovr = clamp(Math.round(p.ovr + d), 35, 99);
@@ -4173,6 +4178,7 @@ function offseason() {
     p.sponsors = p.sponsors.map(s => ({ ...s, years: s.years - 1 })).filter(s => s.years > 0);
     p.hype *= 0.6;
   }
+  presLoansBack();
   devNews(dev.filter(([p]) => !p.retired));
   for (const p of retiredNow) {
     if (isClient(p)) {
@@ -4544,7 +4550,7 @@ const UI = {
         <div class="top-row">
           <div class="brand">${ic('ball', 'logo')} <span>${esc(pz ? S.teams[this.presTid()].name : S.agency)}</span>${pz ? '' : `${S.legend ? ` <span class="legend" title="Agente leggendario">${ic('trophy')}</span>` : ''}${presTeams().length ? ` <span class="legend" title="Presidente">${ic('crown')}</span>` : ''}${S.talentScout ? ` <span class="legend" title="Scopritore di talenti">${ic('star')}</span>` : ''}${S.dynasty ? ` <span class="legend" title="Re delle dinastie">${ic('ring')}</span>` : ''}${S.hofBadge ? ` <span class="legend" title="Casa dei campioni">${ic('medal')}</span>` : ''}`}</div>
           <div class="spacer"></div>
-          <div class="cash-pill ${(pz ? pres(this.presTid()).cash : S.cash) < 0 ? 'bad' : ''}" id="t-cash2" title="${pz ? 'Cassa del club' : 'Cassa dell\'agenzia'}">${fmt$(pz ? pres(this.presTid()).cash : S.cash)}</div>
+          <div class="cash-pill ${pz ? 'club ' : ''}${(pz ? pres(this.presTid()).cash : S.cash) < 0 ? 'bad' : ''}" id="t-cash2" title="${pz ? 'Cassa del club' : 'Cassa dell\'agenzia'}">${fmt$(pz ? pres(this.presTid()).cash : S.cash)}</div>
           <button class="btn help" id="t-feedback" onclick="openFeedback()" aria-label="Dai un parere">${ic('chat')}</button>
           <button class="btn help" id="t-help" onclick="Tutorial.start()" aria-label="Rivedi il tutorial">?</button>
           <button class="btn primary big ${inbox ? 'blocked' : ''}" id="t-adv" onclick="advance()" ${S.over ? 'disabled' : ''}>${inbox ? `Decidi ${inbox === 1 ? 'l\'imprevisto' : 'gli ' + inbox + ' imprevisti'}` : advLabel}</button>
@@ -5845,7 +5851,7 @@ const UI = {
         <p class="small muted">${eu ? `${euRank(tid)}ª nel ${lgName(t.lg).toLowerCase()} · ${t.w}-${t.l} · ultime 10: ${last10(t)}${cupR ? ` · ${EU_CUP} ${cupR[0]}-${cupR[1]}` : ''}`
           : `${confRank(tid)}ª a ${CONF_NAME[confOf(t)]} · ${t.w}-${t.l} · ultime 10: ${last10(t)} · ${pw}ª nel power ranking`}</p></div></div>
       <div class="tm-facts"><span>Forza <b>${teamStrength(tid).toFixed(1)}</b></span><span>Monte ingaggi <b>${fmtM(pr)}</b></span>
-        ${eu ? `<span>Budget libero <b class="${(presOn(tid) ? presRoom(tid) : t.budget - pr) >= EU_MIN ? 'good' : 'muted'}">${(presOn(tid) ? presRoom(tid) : t.budget - pr) >= EU_MIN ? fmtM(r2(presOn(tid) ? presRoom(tid) : t.budget - pr)) : 'nessuno'}</b></span>`
+        ${eu ? `<span>Liberi per stipendi <b class="${(presOn(tid) ? presRoom(tid) : t.budget - pr) >= EU_MIN ? 'good' : 'muted'}">${(presOn(tid) ? presRoom(tid) : t.budget - pr) >= EU_MIN ? fmtM(r2(presOn(tid) ? presRoom(tid) : t.budget - pr)) : 'nessuno'}</b></span>`
           : `<span>Spazio cap <b class="${CAP - pr > 0 ? 'good' : 'muted'}">${CAP - pr > 0 ? fmtM(CAP - pr) : 'nessuno'}</b></span>`}<span>Rapporto <b>${relLabel(teamRel(tid))}</b></span>${stake ? `<span>Tua quota <b class="gold">${stake}%</b></span>` : ''}</div>
       <p class="small"><b>${dirLabel(tid)}</b>: ${DIRS[teamDir(tid)][1]}. Direttore sportivo ${GM_STYLES[gmStyle(tid)]}.</p>
       <p class="small">Cercano: ${needChips(tid)}</p>

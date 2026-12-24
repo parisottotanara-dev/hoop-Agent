@@ -3,7 +3,7 @@
 // Ogni riga: utile medio l'anno in % del valore del club (compreso quello che il proprietario mette e toglie),
 // titoli, vittorie, tifosi, stipendi rispetto alla norma, cassa più bassa, valore di vendita alla fine.
 const { chromium } = require('playwright');
-const ALL = ['normale', 'assente', 'altalena', 'furbo', 'commerciante', 'scadenze', 'debito', 'fuga', 'risparmio', 'paperone', 'giostra', 'caro', 'contropiede', 'estranei', 'casa', 'gonfia', 'sottopaga', 'giro', 'fallito'];
+const ALL = ['normale', 'assente', 'altalena', 'furbo', 'commerciante', 'scadenze', 'debito', 'fuga', 'risparmio', 'cartellini', 'prestiti', 'paperone', 'giostra', 'caro', 'contropiede', 'estranei', 'casa', 'gonfia', 'sottopaga', 'giro', 'fallito'];
 // estranei, casa, gonfia, sottopaga, giro, fallito: hai anche 6 clienti forti. Nel primo giocano altrove pagati il giusto (è il paragone),
 // negli altri li metti nella tua squadra: pagati il giusto, strapagati, sottopagati, venduti e ripresi ogni anno, strapagati senza mai rimettere soldi.
 const STR = !process.argv[2] || process.argv[2] === 'tutte' ? ALL : process.argv[2].split(',');
@@ -16,7 +16,7 @@ function run([STRA, A, YEARS]) {
   S.lgOpen = true;
   const t = S.teams.find(x => x.abbr === A), id = t.id, eu = isEuT(t);
   S.stakes = { [id]: 100 }; const V = presVal(t), r = pres(id), val0 = t.val || 1;
-  let out = 0, low = 0, cash0 = r.cash, wins = 0, games = 0, fans = 0, pay = 0, fuga = 0, rosMin = 99, rosMax = 0; const years = [];
+  let out = 0, low = 0, cash0 = r.cash, wins = 0, games = 0, fans = 0, pay = 0, fuga = 0, rosMin = 99, rosMax = 0, sold = 0; const years = [];
   const CLI = ['estranei', 'casa', 'gonfia', 'sottopaga', 'giro', 'fallito'].includes(STRA); let ag = 0, lost = 0, rep0 = 0;
   const mk = () => { // rimpiazza i clienti persi: sempre 6, svincolati, del livello di chi conta in quel campionato
     while (S.clients.length < 6) {
@@ -29,6 +29,10 @@ function run([STRA, A, YEARS]) {
     const n = S.clients.length; if (S.phase === 'fa' && S.week === 1) mk();
     for (const p of clients()) {
       if (STRA === 'estranei') { if (p.team == null || p.years < 1) { const T = (eu ? euTeams() : LT()).filter(x => x.id !== id).sort((a, b) => rosterOf(a.id).length - rosterOf(b.id).length)[0]; signContract(p, T.id, marketValue(p, T.id), 2); } continue; }
+      if (STRA === 'giro' && p.team === id && eu) { // in Europa si passa dal mercato: si accetta l'offerta più alta
+        const o = (r.bids || []).filter(b => b.pid === p.id && b.k === 'sell').sort((a, b) => b.fee - a.fee)[0];
+        if (o && presBidYes(id, o.id).lost) lost++; else if (!presListed(id, p.id)) presList(id, p.id, 'sell'); continue;
+      }
       if (STRA === 'giro' && p.team === id && presSendTeams(p, id).length) { const o = presSendTeams(p, id).sort((a, b) => b.fee - a.fee)[0]; if (presSend(id, p.id, o.t.id).lost) lost++; continue; }
       if (presCliSwap(p, id) || presCliWhy(p, id) || !presCanTry(p)) {
         if (p.team == null && /piena/.test(presWhyNot(id))) { const w = rosterOf(id).filter(x => !isClient(x)).sort((a, b) => a.ovr - b.ovr)[0]; if (w) presLetGo(id, w.id); }
@@ -40,7 +44,10 @@ function run([STRA, A, YEARS]) {
   };
   const best = () => { let b = 0, bp = r.price; for (let k = 0.5; k < 1.7; k += 0.05) { const p = Math.round(presRef(t) * k), n = presNext(id, p), v = p * (n.lo + n.hi); if (v > b) { b = v; bp = p; } } return bp; };
   // chi si gestisce da solo la rosa: rinnova i migliori in scadenza e prende i più forti che può permettersi
-  const manage = (yrs, cap) => {
+  const sellAll = () => { for (const b of [...(r.bids || [])]) if (b.k === 'sell') { while (presBidOdds(b) > 0.5 && r.bids.includes(b)) if (presBidMore(id, b.id).type !== 'good') break; if (r.bids.includes(b)) { const f = b.fee; if (presBidYes(id, b.id).done) sold += f; } } };
+  const manage = (yrs, cap, haggle) => {
+    // cartellini: tratta sempre con il club, paga metà clausola e rivende l'anno dopo
+    if (haggle) for (const x of presTargets(id, true).slice(0, 6)) if (x.p.team != null && !presDeal(x.p, id) && !presClubWait(x.p, id)) presClubOffer(id, x.p.id, presRnd(presFee(x.p) * 0.7));
     if (presRenewOpen()) for (const p of presExpiring(id).slice(0, 8)) if (presCanTry(p) && !isClient(p)) presOffer(id, p.id, presAsk(p, id), yrs || presYears(p));
     for (let k = 0; k < 3; k++) {
       const ros = rosterOf(id).sort(rotCmp), low = ros[Math.min(ros.length - 1, 8)];
@@ -53,7 +60,7 @@ function run([STRA, A, YEARS]) {
     const s0 = r.cash, o0 = out; let w = 0;
     for (let i = 0; i < TURNS_PER_YEAR; i++) {
       S.inbox = []; S.cash = 1e9; S.over = false;
-      const io = ['commerciante', 'debito', 'fuga', 'paperone', 'scadenze'].includes(STRA);
+      const io = ['commerciante', 'cartellini', 'prestiti', 'debito', 'fuga', 'paperone', 'scadenze'].includes(STRA);
       if (presOn(id)) {
         r.mode = io ? 'io' : 'ds';
         if (STRA !== 'assente' && STRA !== 'risparmio') for (const x of [...r.props]) presAnswer(id, x.id, true);
@@ -64,10 +71,13 @@ function run([STRA, A, YEARS]) {
         if (STRA === 'furbo') presDirSet(id, 'ricostruisce');
         if (STRA === 'giostra') { presDirSet(id, teamDir(id) === 'titolo' ? 'alto' : 'titolo'); const c = r.cands[0]; if (c && r.cash > coachSev(r) * 1.5 && i % 4 === 0) presHire(id, c); }
         if (STRA === 'contropiede' && r.cands.includes('urlovic') && r.coach.k !== 'urlovic') presHire(id, 'urlovic');
-        if (STRA === 'commerciante') { for (const p of rosterOf(id)) if (p.presIn !== S.season && rosterOf(id).length > presMin(id) && presBuyers(p, id).length) presLetGo(id, p.id); manage(3); }
+        // chi vende tutti: mette tutti sul mercato, chiede di più finché conviene e ricompra
+        if (STRA === 'commerciante' || STRA === 'cartellini') { for (const p of rosterOf(id)) if (!presListed(id, p.id)) presList(id, p.id, 'sell'); sellAll(); manage(3, null, STRA === 'cartellini'); }
+        if (STRA === 'prestiti') { for (const p of rosterOf(id).sort((a, b) => a.age - b.age)) if (p.age <= LOAN_AGE && !presListed(id, p.id)) presList(id, p.id, 'loan'); for (const b of [...(r.bids || [])]) if (b.k === 'loan') presBidYes(id, b.id); manage(3); }
+        for (const b of [...(r.bids || [])]) if (b.k === 'clause' && STRA !== 'assente') presBidKeep(id, b.id);
         if (STRA === 'debito' || STRA === 'fuga') manage(3);
         if (STRA === 'paperone') { const m = Math.round(V * 0.004); if (r.cash < V * 0.3) { presPut(id, m); out -= m; } manage(2); }
-        if (STRA === 'risparmio') for (const p of rosterOf(id).sort((a, b) => b.salary - a.salary)) { if (rosterOf(id).length > presMin(id) && presBuyers(p, id).length) presLetGo(id, p.id); }
+        if (STRA === 'risparmio') { for (const p of rosterOf(id)) if (!presListed(id, p.id)) presList(id, p.id, 'sell'); sellAll(); }
         if (STRA === 'fuga' && r.cash < 0) { sellStake(id); if (!presOn(id)) fuga++; } // vende un pezzo per scappare dai debiti
         if (CLI) cliWeek();
         const m = presMaxOut(id); if (m > 0 && S.phase === 'draft' && STRA !== 'paperone') { presTake(id, m); out += m; }
@@ -80,7 +90,7 @@ function run([STRA, A, YEARS]) {
     years.push(+(((r.cash - s0) + (out - o0)) / V * 100).toFixed(1));
   }
   const last = eu ? euTeams(t.lg).filter(x => !presOn(x.id)) : LT().filter(x => !presOn(x.id));
-  return { STRA, A, years, ag: CLI ? +(ag / V / YEARS * 100).toFixed(2) : null, rep: CLI ? Math.round(S.rep) : null, mor: CLI ? Math.round(clients().reduce((s, p) => s + p.morale, 0) / Math.max(1, clients().length)) : null, lost, util: +((r.cash - cash0 + out) / V / YEARS * 100).toFixed(1), presi: +(out / V * 100).toFixed(0), titoli: (r.titles || []).length, vit: Math.round(wins / games * 100), fans: Math.round(fans / YEARS), pay: +(pay / YEARS).toFixed(2), low: +(low / V * 100).toFixed(0), val: +(t.val / val0).toFixed(2), rosa: rosMin + '-' + rosMax, forz: r.forced || 0, fuga, altre: Math.min(...last.map(x => rosterOf(x.id).length)) };
+  return { STRA, A, years, ag: CLI ? +(ag / V / YEARS * 100).toFixed(2) : null, rep: CLI ? Math.round(S.rep) : null, mor: CLI ? Math.round(clients().reduce((s, p) => s + p.morale, 0) / Math.max(1, clients().length)) : null, lost, sold: +(sold / V / YEARS * 100).toFixed(1), util: +((r.cash - cash0 + out) / V / YEARS * 100).toFixed(1), presi: +(out / V * 100).toFixed(0), titoli: (r.titles || []).length, vit: Math.round(wins / games * 100), fans: Math.round(fans / YEARS), pay: +(pay / YEARS).toFixed(2), low: +(low / V * 100).toFixed(0), val: +(t.val / val0).toFixed(2), rosa: rosMin + '-' + rosMax, forz: r.forced || 0, fuga, altre: Math.min(...last.map(x => rosterOf(x.id).length)) };
 }
 
 (async () => {
@@ -98,5 +108,5 @@ function run([STRA, A, YEARS]) {
   }));
   await b.close();
   res.sort((x, y) => STR.indexOf(x.STRA) - STR.indexOf(y.STRA) || x.A.localeCompare(y.A));
-  for (const r of res) console.log(r.crash ? `${r.STRA} ${r.A} ERRORE ${r.crash}` : `${r.STRA.padEnd(12)} ${r.A} utile ${String(r.util).padStart(5)}%/anno${r.ag != null ? ` · agente ${r.ag}%/anno, reputazione ${r.rep}, rapporto ${r.mor}, persi ${r.lost}` : ''} [${r.years.join(' ')}] titoli ${r.titoli} · vince ${r.vit}% · tifosi ${r.fans} · stipendi ×${r.pay} · cassa minima ${r.low}% · valore ×${r.val} · rosa ${r.rosa} (altre min ${r.altre}) · cessioni forzate ${r.forz}${r.fuga ? ' · fughe ' + r.fuga : ''}${r.errs ? ' · ERR ' + r.errs : ''}`);
+  for (const r of res) console.log(r.crash ? `${r.STRA} ${r.A} ERRORE ${r.crash}` : `${r.STRA.padEnd(12)} ${r.A} utile ${String(r.util).padStart(5)}%/anno${r.ag != null ? ` · agente ${r.ag}%/anno, reputazione ${r.rep}, rapporto ${r.mor}, persi ${r.lost}` : ''} [${r.years.join(' ')}] titoli ${r.titoli} · vince ${r.vit}% · tifosi ${r.fans} · stipendi ×${r.pay} · cassa minima ${r.low}% · valore ×${r.val} · rosa ${r.rosa} (altre min ${r.altre}) · venduti ${r.sold}%/anno · cessioni forzate ${r.forz}${r.fuga ? ' · fughe ' + r.fuga : ''}${r.errs ? ' · ERR ' + r.errs : ''}`);
 })();
