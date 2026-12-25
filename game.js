@@ -970,8 +970,10 @@ function simWeekGames() {
       }
       if (win) { S.teams[ai].w++; S.teams[b].l++; } else { S.teams[b].w++; S.teams[ai].l++; }
       for (const [id, v] of [[ai, win], [b, !win]]) { const t = S.teams[id]; (t.last = t.last || []).push(v ? 1 : 0); if (t.last.length > 10) t.last.shift(); }
-      add(ai, { opp: b, home: true, win, us: sa, them: sb });
-      add(b, { opp: ai, home: false, win: !win, us: sb, them: sa });
+      const nat = g.xmas ? { xmas: true } : null;
+      if (nat) { const x = S.xmas && S.xmas.games.find(m => m.h === ai); if (x) { x.sh = sa; x.sa = sb; } }
+      add(ai, { opp: b, home: true, win, us: sa, them: sb, ...nat });
+      add(b, { opp: ai, home: false, win: !win, us: sb, them: sa, ...nat });
     }
   }
   // Coppa d'Europa
@@ -1004,7 +1006,7 @@ function simWeekGames() {
         const blow = Math.abs(g2.us - g2.them) >= 18;
         const mins = clamp(Math.round(m * (1 + gauss() * 0.12) * (blow ? (starter ? 0.85 : e.slot === 'bench' ? 1.2 : 3) : 1) + (chance(0.04) ? 5 : 0)), 0, 48);
         if (!mins) continue;
-        if (chance(p.age >= 31 ? 0.12 : 0.07)) continue; // riposo o acciacco: salta la partita
+        if (!g2.xmas && chance(p.age >= 31 ? 0.12 : 0.07)) continue; // riposo o acciacco: salta la partita (a Natale vogliono esserci tutti)
         const fg = mins / 36;
         let form = 1 + gauss() * 0.22;
         if (i < 3 && chance(0.012)) form *= rand(1.4, 1.9); // serata di grazia: può nascere un record
@@ -1014,7 +1016,7 @@ function simWeekGames() {
         p.gp++; p.min = (p.min || 0) + mins; p.pts += pts; p.reb += reb; p.ast += ast;
         if (!euro) { p.cgp = (p.cgp || 0) + 1; p.cpts = (p.cpts || 0) + pts; p.creb = (p.creb || 0) + reb; p.cast = (p.cast || 0) + ast; }
         if (!euro) recGame(p, t, pts, reb, ast); // i record sono quelli della lega
-        if (mine) p.week.push({ opp: g2.opp, home: g2.home, win: g2.win, us: g2.us, them: g2.them, min: mins, pts, reb, ast, grade: gameGrade(pts, reb, ast, g2.win), ...(g2.cup ? { cup: true } : {}) });
+        if (mine) p.week.push({ opp: g2.opp, home: g2.home, win: g2.win, us: g2.us, them: g2.them, min: mins, pts, reb, ast, grade: gameGrade(pts, reb, ast, g2.win), ...(g2.cup ? { cup: true } : {}), ...(g2.xmas ? { xmas: true } : {}) });
       }
       if (mine && !p.week.length) p.week = null;
       if (mine && p.week) p.last = p.week[p.week.length - 1];
@@ -1948,6 +1950,7 @@ function fxText(f, inst, now) {
   if (f.rep) o.push(`reputazione ${f.rep > 0 ? '+' : ''}${f.rep}${now ? ` (ora ${now.rep})` : ''}`);
   if (f.mor) o.push(f.all ? `rapporto con tutti i clienti ${f.mor > 0 ? '+' : ''}${f.mor}` : `rapporto col giocatore ${fxD('mor', f.mor, now)}`);
   if (f.tr) o.push(`rapporto con la squadra ${fxD('tr', f.tr, now)}`);
+  if (f.xmas && inst && inst.data.fee) { const [him, me] = xmasFee(inst.data.fee * f.xmas); o.push(`compenso ${fmt$(him)} a lui, ${fmt$(me)} a te`); }
   if (f.br) o.push(`rapporto con lo sponsor ${fxD('br', f.br, now)}`);
   if (f.hype) o.push(`popolarità ${fxD('hype', f.hype, now)}`);
   if (f.ovr) o.push(`valutazione ${fxD('ovr', f.ovr, now, 99)}`);
@@ -1983,6 +1986,7 @@ function applyFx(f, inst, p) {
   if (f.weight && p) { if (!p.h) genBody(p); p.w += f.weight; }
   if (f.raise && p && p.team != null) p.salary = Math.min(salMax(p.team), r1(p.salary * (1 + f.raise)));
   if (f.br) changeBrandRel(inst.data.b, f.br);
+  if (f.xmas && p && inst.data.fee) { const [him, me] = xmasFee(inst.data.fee * f.xmas); earn(me); if (S.xmas) S.xmas.deal = { pid: p.id, brand: inst.data.b, him }; }
   if (!p) { if (f.gem) findGem(); return; }
   if (f.tr) changeTeamRel(p.team, f.tr);
   if (f.hype) p.hype = clamp(p.hype + f.hype, 0, 100);
@@ -3400,6 +3404,7 @@ function advance() {
   } else if (S.phase === 'reg') {
     powerSnapshot();
     simWeekGames(); played = true;
+    xmasNight();
     for (const p of Object.values(S.players)) {
       if (p.injury) p.injury--;
       else if (p.injDebt) { p.injDebt--; p.ovr = Math.min(99, p.ovr + 1); p.pot = Math.max(p.pot, p.ovr); if (!p.injDebt && isClient(p)) addNews(`💪 <b>${esc(p.name)}</b> è di nuovo al top della forma: valutazione ${p.ovr}.`, 'good'); } // torna in forma un punto a settimana
@@ -3445,7 +3450,7 @@ function advance() {
   sponsorWeek();
   rivalCourtWeek();
   if (!S.over && S.phase === 'reg' && S.week === AS_WEEK) asCall(); // convocati e inviti: si gioca alla fine di questa settimana
-  if (!S.over) genWeeklyEvents();
+  if (!S.over && !xmasWeek()) genWeeklyEvents();
 
   // bancarotta
   if (S.cash < 0) {
@@ -3511,6 +3516,89 @@ function firstBoom() {
   p.dev = { season: S.season, d }; p.hype = Math.min(100, (p.hype || 0) + 10);
   addNews(`🚀 <b>${esc(p.name)}</b> è esploso: ${p.school ? `${isEuYouth(p) ? 'nelle giovanili' : 'al college'} segna più di tutti e` : 'in allenamento è un altro giocatore e'} la sua valutazione sale a <b>${p.ovr}</b> (+${d}).${p.school ? ' Le squadre cominciano a parlare di lui per il Draft.' : ''}`, 'gold');
   UI.goalQueue.push([`${p.name} +${d}: ora vale ${p.ovr}${p.school ? ' e sale nelle previsioni del Draft' : ''}`, 'goal', `${p.name} è cresciuto!`]);
+}
+/* ---------- Natale: tre partite di cartello, lo sponsor delle feste e gli imprevisti della settimana ----------
+   S.xmas = { season, games: [{ h, a, sh, sa }], deal: { pid, brand, him } }: si crea quando comincia la settimana di Natale.
+   Le partite ci sono solo se la lega americana conta qualcosa per te; gli imprevisti arrivano anche a chi gioca in Europa. */
+const XMAS_WEEK = 10; // la stagione parte a fine ottobre: la decima settimana è quella di Natale
+const XMAS_BONUS = 0.5; // premio dello sponsor per una gran partita, sul compenso già preso
+const XMAS_AD = ['natale_scarpe', 'natale_spot', 'natale_canzone'], XMAS_EV = ['natale_babbo', 'natale_aereo', 'natale_regalo', 'natale_maglione'];
+const isXmas = () => !!S && S.phase === 'reg' && S.week === XMAS_WEEK;
+const xmasOn = () => !!S.xmas && S.xmas.season === S.season && S.xmas.games.length > 0;
+const xmasTeam = tid => xmasOn() && S.xmas.games.some(g => g.h === tid || g.a === tid);
+const xmasFee = him => [him, Math.round(him * SPONSOR_CUT / 100) * 100];
+// quanto una squadra fa gola alla TV: le due facce più famose, la forza e un po' di capricci dei dirigenti
+function xmasDraw(t) {
+  const s = rosterOf(t.id).filter(p => !p.injury).map(p => p.ovr + p.hype * 0.08).sort((a, b) => b - a);
+  return (s[0] || 0) + (s[1] || 0) * 0.6 + teamStrength(t.id) * 0.8 + gauss() * 4;
+}
+function xmasGames() {
+  const draw = new Map(LT().map(t => [t.id, xmasDraw(t)]));
+  const six = shuffle(LT().sort((a, b) => draw.get(b.id) - draw.get(a.id)).slice(0, 6)).map(t => t.id);
+  const games = [0, 2, 4].map(i => ({ h: six[i], a: six[i + 1] }));
+  // il primo avversario della settimana diventa quello di Natale, le altre squadre si riaccoppiano tra loro
+  const m = S.nextRound || nextRounds();
+  Object.assign(m, pairRound(LT().filter(t => !six.includes(t.id))));
+  for (const g of games) { m[g.h] = { opp: g.a, home: true, xmas: true }; m[g.a] = { opp: g.h, home: false, xmas: true }; }
+  S.nextRound = m;
+  return games;
+}
+// Comincia la settimana di Natale: calendario, sponsor per il più famoso dei tuoi in campo, imprevisto delle feste.
+// Vero se è arrivato qualcosa da decidere: in quel caso niente altri imprevisti.
+function xmasWeek() {
+  if (!isXmas() || (S.xmas && S.xmas.season === S.season)) return false;
+  const lg = lgOpen() || clients().some(p => p.team != null && !isEuT(teamOf(p)));
+  S.xmas = { season: S.season, games: lg ? xmasGames() : [], deal: null };
+  const n0 = S.inbox.length, idle = p => !p.retired && !S.inbox.some(x => x.pid === p.id);
+  const fresh = ids => { const l = EVENTS.filter(e => ids.includes(e.id)), f = l.filter(e => !S.recentEv.includes(e.id)); return f.length ? f : l; };
+  const mine = clients().filter(p => p.team != null && xmasTeam(p.team));
+  if (lg) addNews(`🎄 Ecco le partite di Natale: ${S.xmas.games.map(g => `${esc(S.teams[g.h].name)}-${esc(S.teams[g.a].name)}`).join(', ')}.${mine.length ? ` In campo ci va anche chi conosci: ${mine.map(p => `<b>${esc(p.name)}</b>`).join(', ')}.` : ''}`, mine.length ? 'gold' : '');
+  const face = mine.filter(p => idle(p) && !p.injury && p.ovr >= 66 && (depthChart(p.team).get(p.id) || { min: 0 }).min >= 15)
+    .sort((a, b) => b.ovr + b.hype / 5 - a.ovr - a.hype / 5)[0];
+  if (face) {
+    createEvent(pick(fresh(XMAS_AD)), face);
+    S.inbox[S.inbox.length - 1].data.fee = Math.max(20000, Math.round(sponsorValue(face) * 1e6 * 0.12 / 5000) * 5000);
+  }
+  if (chance(face ? 0.3 : 0.8)) {
+    for (const p of shuffle(clients().filter(idle))) {
+      // chi gioca il 25 non può essere a casa per il cenone
+      const l = fresh(XMAS_EV).filter(e => condOk(e, p) && !(e.id === 'natale_aereo' && xmasTeam(p.team)));
+      if (l.length) { createEvent(pick(l), p); break; }
+    }
+  }
+  return S.inbox.length > n0;
+}
+const XMAS_GREAT = ['{P} ha rovinato il cenone agli avversari: {L}. I bambini hanno chiesto la sua maglia, i genitori il prezzo.',
+  'Il regalo più bello lo ha portato {P}: {L}, in diretta mondiale. Gli zii si sono svegliati dal divano per guardarlo.',
+  '{L} il giorno di Natale: {P} ha giocato come uno che a pranzo si è tenuto leggero.'];
+const XMAS_FLOP = ['{L}. Il titolo del giornale: «{P}, il pacco di Natale».',
+  '{L}. «{P} in campo come dopo il terzo bis di lasagne», scrivono i giornali.',
+  '{L}. Un giornale ha dato il voto a tutti: a {P} ha dato carbone.'];
+// Com'è andata la partita di Natale: conta rispetto a quello che fa di solito, così una riserva non viene presa in giro perché gioca poco
+function xmasNight() {
+  if (!isXmas() || !xmasOn() || S.xmas.games.some(g => g.sh == null)) return;
+  addNews(`🎄 Partite di Natale: ${S.xmas.games.map(g => `${esc(S.teams[g.h].name)}-${esc(S.teams[g.a].name)} ${g.sh}-${g.sa}`).join(', ')}.`);
+  const deal = S.xmas.deal, sc = (a, b, c) => a + b * 0.5 + c * 0.7;
+  let rep = false;
+  const rows = clients().filter(p => p.week && p.week.some(g => g.xmas)).map(p => {
+    const g = p.week.find(x => x.xmas), usual = sc(avg(p, 'pts'), avg(p, 'reb'), avg(p, 'ast')) || 1, k = sc(g.pts, g.reb, g.ast) / usual;
+    return { p, g, k, how: g.min < 15 ? 0 : k >= 1.15 ? 1 : k <= 0.75 ? -1 : 0, deal: deal && deal.pid === p.id ? deal : null };
+  }).sort((a, b) => !!b.deal - !!a.deal || b.p.ovr - a.p.ovr);
+  let cards = 0;
+  for (const r of rows) {
+    const { p, g, how } = r, line = `${g.pts} punti, ${g.reb} rimbalzi e ${g.ast} assist`;
+    const f = how > 0 ? { hype: 8, mor: 4, ...(rep ? {} : { rep: 0.6 }) } : how < 0 ? { hype: -4 } : { hype: 3 };
+    if (how > 0) rep = true;
+    applyFx(f, { data: {} }, p);
+    const fx = [fxText(f)];
+    if (r.deal && how > 0) { const [him, me] = xmasFee(Math.round(r.deal.him * XMAS_BONUS / 1000) * 1000); earn(me); fx.push(`premio di ${r.deal.brand}: ${fmt$(him)} a lui, ${fmt$(me)} a te`); }
+    const story = (how ? pick(how > 0 ? XMAS_GREAT : XMAS_FLOP) : `{P} ha fatto il suo: {L}. Poi di corsa a casa, che il panettone non aspetta.`)
+      .replace('{P}', p.name).replace('{L}', line).replace(/^./, c => c.toUpperCase());
+    addNews(`🎄 ${esc(story)}`, how > 0 ? 'good' : how < 0 ? 'warn' : '');
+    if ((r.deal || how) && cards++ < 2) (S.evDone = S.evDone || []).push({ id: S.nextEv++, ico: '🎄', title: `Il Natale di ${p.name}`, pid: p.id, label: '', story, good: how > 0 ? true : how < 0 ? false : null, fx: fx.join(' · '), risk: '', after: null });
+  }
+  const d = deal && !rows.some(r => r.deal) && P(deal.pid);
+  if (d && isClient(d)) addNews(`🎄 ${esc(d.name)} alla fine il giorno di Natale non è sceso in campo: niente premio extra da ${esc(deal.brand)}, ma il compenso resta suo.`);
 }
 function extensionOffers() {
   for (const p of clients()) {
@@ -4536,6 +4624,7 @@ const UI = {
     if (this.tab === 'pres' && !(S && presTeams().length)) { this.tab = 'staff'; this.sub.staff = 'inv'; } // venduta la squadra, si torna procuratore
     const pz = this.tab === 'pres';
     document.body.classList.toggle('pz', pz);
+    document.body.classList.toggle('nat', !pz && isXmas()); // neve e colori delle feste solo in quella settimana
     if (!S) { app.innerHTML = Acct.showWelcome() ? this.welcomeScreen() : this.startScreen(); return; }
     const inbox = S.inbox.length;
     const nOffers = S.offers.length;
@@ -4759,6 +4848,7 @@ const UI = {
       ${this.moodCards()}
       <div id="t-ev">
       ${poOn() && lgOpen() ? this.poHomeCard() : ''}
+      ${isXmas() && xmasOn() ? this.xmasCard() : ''}
       <section class="box"><div class="box-h"><h2>Questa settimana</h2>${S.inbox.length ? `<span class="pill warn">${S.inbox.length} da decidere</span>` : ''}</div>
       ${(S.spRes || []).length ? `<div class="evs">${this.spCards()}</div>` : ''}
       ${S.inbox.length || (S.evDone || []).length ? `<div class="evs">${[...S.inbox, ...(S.evDone || [])].sort((a, b) => a.id - b.id).map(e => e.label != null ? this.evResCard(e) : this.eventCard(e)).join('')}</div>`
@@ -4858,12 +4948,25 @@ const UI = {
     return `<div class="ev ev-res ${tag} ${r.rare ? 'rare' : ''}">
       <div class="ev-top">${p ? `<div class="ev-av">${avatarSVG(p, 54)}<span>${ic(emoIcon(r.ico))}</span></div>` : `<div class="ev-ico">${ic(emoIcon(r.ico))}</div>`}
         <div><span class="res-tag">${tag === 'ok' ? 'È andata bene' : tag === 'ko' ? 'È andata male' : 'Fatto'}</span><h3>${esc(r.title)}</h3>
-        <p class="res-ch">Hai scelto: <b>${esc(r.label)}</b></p></div></div>
+        ${r.label ? `<p class="res-ch">Hai scelto: <b>${esc(r.label)}</b></p>` : ''}</div></div>
       ${r.story ? `<p class="res-story">${esc(r.story)}</p>` : ''}
       ${a ? `<p class="res-story"><b>${esc(a.title)}</b> ${a.text}</p>` : ''}
       ${r.fx ? `<p class="res-fx">${esc(r.fx)}</p>` : ''}
       ${r.risk ? `<p class="res-fx res-risk">${esc(r.risk)}</p>` : ''}
       <div class="actions">${a ? `<button class="btn primary sm" id="ev-go" onclick="UI.player(${a.pid})">Vai al giocatore</button>` : ''}<button class="btn sm ${a ? '' : 'primary'}" onclick="UI.evSeen(${r.id})">Ho capito</button></div></div>`;
+  },
+  // le partite di Natale: prima della settimana con chi gioca, dopo con i risultati
+  xmasRows() {
+    const av = tid => clients().filter(p => p.team === tid).sort((a, b) => b.ovr - a.ovr).slice(0, 2).map(p => avatarSVG(p, 28)).join('');
+    const side = (tid, me, us, them) => `<span class="nat-t ${me ? 'mine' : ''} ${us > them ? 'w' : ''}">${av(tid)}<b>${esc(S.teams[tid].name)}</b></span>`;
+    const has = tid => clients().some(p => p.team === tid);
+    return S.xmas.games.map(g => `<div class="nat-g">${side(g.h, has(g.h), g.sh, g.sa)}<i>${g.sh != null ? `${g.sh}-${g.sa}` : 'vs'}</i>${side(g.a, has(g.a), g.sa, g.sh)}</div>`).join('');
+  },
+  xmasCard() {
+    const mine = clients().filter(p => p.team != null && xmasTeam(p.team)), fit = mine.filter(p => !p.injury);
+    const names = fit.map(p => `<b>${esc(p.name)}</b>`).join(', ').replace(/, ([^,]*)$/, ' e $1');
+    return `<section class="box nat-box"><div class="box-h"><h2>${ic('tree')} Partite di Natale</h2></div>${this.xmasRows()}
+      <p>${fit.length ? `${names} ${fit.length > 1 ? 'giocano' : 'gioca'} il 25, con tutto il mondo sul divano a guardare.` : mine.length ? 'La squadra di un tuo cliente gioca il 25, ma lui è infortunato e guarda dalla panchina.' : 'Quest\'anno nessuno dei tuoi in campo: a Natale giocano solo le squadre che la TV vuole vedere.'}</p></section>`;
   },
   evSeen(id) { S.evDone = (S.evDone || []).filter(x => x.id !== id); save(); this.render(); },
   agencyRanking() {
@@ -5397,13 +5500,15 @@ const UI = {
     let box = document.getElementById('weekres');
     if (!box) { box = document.createElement('div'); box.id = 'weekres'; document.body.appendChild(box); }
     const best = rows.reduce((m, p) => { const g = p.week.reduce((x, y) => (y.pts + y.reb * .5 + y.ast * .7) > (x.pts + x.reb * .5 + x.ast * .7) ? y : x); return !m || (g.pts + g.reb * .5 + g.ast * .7) > m.s ? { p, g, s: g.pts + g.reb * .5 + g.ast * .7 } : m; }, null);
-    box.innerHTML = deEmo(`<div class="wr-panel" role="dialog" aria-label="Risultati della settimana">
-      <div class="wr-title">Risultati · settimana ${S.week - 1 || REG_WEEKS}</div>
+    const nat = xmasOn() && S.week === XMAS_WEEK + 1 && rows.some(p => p.week.some(g => g.xmas));
+    box.innerHTML = deEmo(`<div class="wr-panel ${nat ? 'nat-wr' : ''}" role="dialog" aria-label="Risultati della settimana">
+      <div class="wr-title">${nat ? `${ic('tree')} Partite di Natale` : `Risultati · settimana ${S.week - 1 || REG_WEEKS}`}</div>
+      ${nat ? `<div class="nat-res">${this.xmasRows()}</div>` : ''}
       ${best && best.g.grade[0] === 'A' ? `<div class="wr-top">Partita top: <b>${esc(best.p.name)}</b> ${best.g.pts} pt · ${best.g.reb} rb · ${best.g.ast} as <span class="grade ${gradeClass(best.g.grade)}">${best.g.grade}</span></div>` : ''}
       <div class="wr-list">${rows.map(p => {
-        const L = p.week[p.week.length - 1], w = p.week.filter(g => g.win).length, n = p.week.length;
+        const L = p.week.find(g => g.xmas) || p.week[p.week.length - 1], w = p.week.filter(g => g.win).length, n = p.week.length;
         return `<div class="wr-row tap ${L.grade[0] === 'A' ? 'top' : ''}" onclick="clearTimeout(UI.wrTimer);UI.player(${p.id})" role="button">${avatarSVG(p, 40)}
-          <div class="wr-info"><b>${esc(p.name)}</b><span>${L.win ? '<b class="good">V</b>' : '<b class="bad">P</b>'} ${L.us}-${L.them} ${L.home ? 'vs' : '@'} ${esc(S.teams[L.opp].name)} · settimana ${w}-${n - w}${n < (p.weekN || 4) ? ` (${(p.weekN || 4) - n} saltat${(p.weekN || 4) - n > 1 ? 'e' : 'a'})` : ''}${L.cup ? ' · Coppa' : ''}</span>
+          <div class="wr-info"><b>${esc(p.name)}</b><span>${L.win ? '<b class="good">V</b>' : '<b class="bad">P</b>'} ${L.us}-${L.them} ${L.home ? 'vs' : '@'} ${esc(S.teams[L.opp].name)} · settimana ${w}-${n - w}${n < (p.weekN || 4) ? ` (${(p.weekN || 4) - n} saltat${(p.weekN || 4) - n > 1 ? 'e' : 'a'})` : ''}${L.cup ? ' · Coppa' : L.xmas ? ' · Natale' : ''}</span>
           <span class="wr-line">${L.min != null ? `${L.min}' · ` : ''}${L.pts} pt · ${L.reb} rb · ${L.ast} as</span></div>
           <span class="grade big ${gradeClass(L.grade)}">${L.grade}</span></div>`;
       }).join('')}</div>
