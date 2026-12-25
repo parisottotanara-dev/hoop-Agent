@@ -844,7 +844,7 @@ const PresUI = {
     return `<div class="al-cards">${list.slice(0, n).map(([p, x, off]) => this.figura(p, 'award').replace('class="fg', off ? 'class="fg pr-off' : 'class="fg').replace(`UI.player(${p.id})`, `UI.presPlayer(${tid},${p.id})`).replace(/<span class="ag[^>]*>.*?<\/span>/, `<span class="ag">${isClient(p) ? 'Tuo cliente · ' : ''}${x}</span>`)).join('')}</div>
       ${list.length > n ? `<button class="btn" onclick="UI.mkMore['pres:l']=${n + 12};UI.render()">Mostra altri</button>` : ''}`;
   },
-  prRos(tid) { return this.rosterCourt(tid, p => `UI.presPlayer(${tid},${p.id})`, p => `${fmtM(p.salary)}, ${p.years === 1 ? 'scade in estate' : `ancora ${p.years} anni`}`); },
+  prRos(tid) { return this.rosterView('p', tid, p => `UI.presPlayer(${tid},${p.id})`, p => `${fmtM(p.salary)}, ${p.years === 1 ? 'scade in estate' : `ancora ${p.years} anni`}`); },
 // la pagina di un tuo cliente vista da presidente
   presCli(pid, tid) { this.presP = pid; this.presY = null; this.presS = null; this.presGo('cli', tid); },
   prPat: (n, mx) => `<div class="ln"><span>Pazienza</span><span class="patience" aria-label="${n} su ${mx}">${'<i class="pip"></i>'.repeat(n)}${'<i class="pip off"></i>'.repeat(Math.max(0, mx - n))}</span></div>`,

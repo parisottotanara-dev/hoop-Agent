@@ -34,6 +34,27 @@ const DEV = process.argv[2] || 'iPhone SE', SHOTS = process.argv[3];
   // rosa cortissima: posto vuoto senza errori
   const sh = await pg.evaluate(() => { const r = rosterOf(T1).filter(p => !p.injury); r.slice(4).forEach(p => p.injury = 3); UI.teamModal(T1); const n = document.querySelectorAll('.rc-p.none').length; r.slice(4).forEach(p => p.injury = 0); return n; });
   ok(sh === 1, 'con quattro sani deve restare un posto vuoto: ' + sh);
+  // la lista: tutta la rosa in fila, ogni ordine giusto, ritoccando si capovolge, e la scelta resta
+  await pg.click('#rv-m .rv-list'); await see('r6-lista');
+  const LK = { ovr: 'p=>-p.ovr', pot: 'p=>-p.pot', sal: 'p=>-p.salary', age: 'p=>p.age', pos: 'p=>POS_LIST.indexOf(p.pos)', end: 'p=>p.years', min: 'p=>-((depthChart(T1,true).get(p.id)||{}).min||0)', pts: "p=>p.gp?-avg(p,'pts'):1" };
+  const vals = f => pg.evaluate(f => [...document.querySelectorAll('#rv-m .rv-r')].map(e => eval(f)(P(+e.dataset.id))), f), rn = await pg.evaluate(() => rosterOf(T1).length);
+  await pg.evaluate(() => rosterOf(T1).forEach((p, i) => { if (i % 3) { p.gp = 4; p.stats = p.stats || {}; } }));
+  for (const [k, f] of Object.entries(LK)) {
+    if (await pg.inputValue('#rv-by-m') !== k) { await pg.click('#rv-by-m-dd .dd-b'); if (k === 'pot') await see('r7-lista-menu'); await pg.click(`#rv-by-m-dd [data-v=${k}]`); }
+    const v = await vals(f); ok(v.length === rn && v.every((x, i) => !i || v[i - 1] <= x), `lista, ordine "${k}" sbagliato: ${v}`);
+    ok(!/NaN|undefined/.test(await pg.textContent('#rv-m')), 'lista, numeri strani con ' + k);
+    if (k === 'min' || k === 'sal') await see('r8-lista-' + k);
+  }
+  await pg.click('#rv-m .rv-h button >> nth=2'); await pg.click('#rv-m .rv-h button >> nth=2');
+  const rv = await vals('p=>p.ovr'); ok(rv.every((x, i) => !i || rv[i - 1] <= x), 'ritoccando la colonna l\'ordine si capovolge: ' + rv);
+  const cutN = await pg.evaluate(() => [...document.querySelectorAll('.rv-r > span:not(.rv-n), .rv-h button')].filter(e => e.scrollWidth > e.clientWidth + 1).map(e => e.textContent)); ok(!cutN.length, 'cifre tagliate nella lista: ' + cutN);
+  ok(await pg.evaluate(() => { UI.teamModal(LT()[1].id); return !!document.querySelector('#rv-m .rv-t') && JSON.parse(localStorage.getItem(SAVE_KEY)).rv.list === 1; }), 'la lista va ricordata anche sulle altre squadre');
+  await pg.evaluate(() => { S.lgOpen = true; window.EU = S.teams.find(t => t.abbr === 'NAP').id; UI.closeModal(); S.stakes = { [EU]: 100 }; UI.presGo('ros'); }); await see('r9-lista-presidente'); await pg.locator('#rv-p').evaluate(e => scrollTo(0, e.getBoundingClientRect().top + scrollY - document.querySelector('header').offsetHeight - 8)); await see('r10-lista-presidente');
+  ok(await pg.locator('#rv-p .rv-r').count() === await pg.evaluate(() => rosterOf(EU).length), 'la lista del presidente mostra tutta la rosa');
+  ok(!(await pg.evaluate(() => [...document.querySelectorAll('.rv-r > span:not(.rv-n)')].some(e => e.scrollWidth > e.clientWidth + 1))), 'cifre tagliate nella lista del presidente');
+  await pg.click('#rv-p .rv-r >> nth=0'); ok(await pg.locator('#modal .pr').count() === 1, 'toccando un giocatore si apre la sua pagina da presidente');
+  await pg.evaluate(() => { UI.closeModal(); UI.rvSet('p', { list: 0 }); }); ok(await pg.locator('#rv-p .rc-court').count() === 1, 'si torna alla formazione');
+  await pg.evaluate(() => { S.stakes = {}; S.lgOpen = false; UI.go('home'); });
   // ordine dei clienti
   await pg.evaluate(() => { UI.closeModal(); Object.values(S.players).filter(p => p.team != null && !isClient(p)).sort((a, b) => a.id - b.id).filter((p, i) => i % 40 === 0).slice(0, 10).forEach(p => { p.agency = null; S.clients.push(p.id); }); });
   const n = await pg.evaluate(() => { UI.tab = 'clients'; UI.sub.clients = 'all'; UI.render(); return clients().length; });

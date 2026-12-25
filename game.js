@@ -5946,6 +5946,41 @@ const UI = {
   lgTab: null,
   // rosa di una squadra, ruolo per ruolo
   // la rosa come in palestra: metà campo con i titolari di oggi al loro posto, sotto la panchina (scelta dell'utente del 23/12/2026)
+  /* La rosa si guarda in due modi (richiesta dell'utente del 26/12/2026, come la formazione e l'hub rosa nei giochi di calcio):
+     in campo, oppure tutti in fila da ordinare. La scelta e l'ordine restano nella partita (S.rv).
+     key: dove si trova, 'm' nella finestra della squadra, 'p' nella pagina del presidente */
+  rvNow: {},
+  rosterView(key, tid, tap = p => `UI.player(${p.id})`, note = null) {
+    this.rvNow[key] = [tid, tap, note];
+    return `<div class="rv" id="rv-${key}">${this.rvBody(key)}</div>`;
+  },
+  rvBody(key) {
+    const [tid, tap, note] = this.rvNow[key], list = !!(S.rv && S.rv.list);
+    return `<div class="pr-sg rv-sg"><button type="button" class="rv-court ${list ? '' : 'on'}" onclick="UI.rvSet('${key}',{list:0})">Formazione</button><button type="button" class="rv-list ${list ? 'on' : ''}" onclick="UI.rvSet('${key}',{list:1})">Lista</button></div>
+      ${list ? this.rosterList(key, tid, tap) : this.rosterCourt(tid, tap, note)}`;
+  },
+  rvSet(key, o) { S.rv = { ...(S.rv || {}), ...o }; save(); document.getElementById('rv-' + key).innerHTML = this.rvBody(key); },
+  // [voce del menu, valore da ordinare (prima il più basso), cosa mostra l'ultima colonna, titolo della colonna]
+  RV_SORT: {
+    ovr: ['valutazione', p => -p.ovr], pot: ['potenziale', p => -p.pot], sal: ['stipendio', p => -p.salary], age: ['età', p => p.age],
+    pos: ['ruolo', p => POS_LIST.indexOf(p.pos)], end: ['scadenza del contratto', p => p.years, p => p.years === 1 ? 'estate' : p.years + ' anni', 'Scade'],
+    min: ['minuti in campo', (p, m) => -m(p), (p, m) => m(p) ? '~' + m(p) : '-', 'Min.'], pts: ['punti a partita', p => p.gp ? -avg(p, 'pts') : 1, p => p.gp ? stepTxt(r1(avg(p, 'pts'))) : '-', 'Punti'],
+  },
+  // toccando un'altra voce si parte dal suo ordine normale, ritoccando la stessa si capovolge
+  rvSort(key, k) { const v = S.rv || {}; this.rvSet(key, { by: k, rev: (v.by || 'ovr') === k && !v.rev ? 1 : 0 }); },
+  rosterList(key, tid, tap) {
+    const v = S.rv || {}, by = this.RV_SORT[v.by] ? v.by : 'ovr', [, val, show, head] = this.RV_SORT[by], now = depthChart(tid, true), min = p => (now.get(p.id) || {}).min || 0, ros = rosterOf(tid);
+    if (!ros.length) return '<p class="muted">Nessuno in rosa.</p>';
+    const l = [...ros].sort((a, b) => (val(a, min) - val(b, min)) * (v.rev ? -1 : 1) || b.ovr - a.ovr || a.id - b.id), mean = f => stepTxt(r1(ros.reduce((s, p) => s + f(p), 0) / ros.length));
+    const sur = p => p.name.split(' ').slice(1).join(' ') || p.name; // con due cognomi uguali si aggiunge l'iniziale
+    const th = (k, x, name) => `<button type="button" class="${by === k ? 'on' : ''}" onclick="UI.rvSort('${key}','${k}')" aria-label="Ordina per ${name || this.RV_SORT[k][0]}">${x}${by === k ? `<i>${v.rev ? '▴' : '▾'}</i>` : ''}</button>`;
+    return `<div class="rv-dd">${dropdown('rv-by-' + key, Object.entries(this.RV_SORT).map(([k, x]) => [k, x[0]]), by, { on: `UI.rvSort('${key}',this.value)`, label: 'Ordina la rosa:', pre: 'Ordina: ' })}</div>
+      <div class="rv-t"><div class="rv-h">${th('pos', 'Giocatore', 'ruolo')}${th('age', 'Età')}${th('ovr', 'Val')}${th('pot', 'Pot')}${show ? th(by, head) : th('sal', 'Stip.')}</div>
+      ${l.map(p => { const c = k => by === k ? 'on' : ''; return `<button type="button" class="rv-r ${isClient(p) ? 'mine' : ''}" data-id="${p.id}" onclick="${tap(p)}" aria-label="${esc(p.name)}, ${POS_NAME[p.pos]}, ${p.age} anni, valutazione ${p.ovr}, potenziale ${p.pot}, ${fmtM(p.salary)} l'anno">
+        <span class="rv-n">${avatarSVG(p, 28)}<span><b>${esc(ros.some(q => q !== p && sur(q) === sur(p)) ? p.name[0] + '. ' + sur(p) : sur(p))}</b><small>${p.pos}${p.injury ? ` <span class="bad">${ic('bandage')} ${p.injury} sett.</span>` : isClient(p) ? ' · tuo' : ''}</small></span></span>
+        <span class="${c('age')}">${p.age}</span><span class="${c('ovr')}"><b class="ovb t-${ovrTier(p)}">${p.ovr}</b></span><span class="${c('pot')}">${p.pot}</span><span class="${show || by === 'sal' ? 'on' : ''}">${show ? show(p, min) : fmtM(p.salary)}</span></button>`; }).join('')}</div>
+      <p class="small muted rv-f">${ros.length} giocatori · età media ${mean(p => p.age)} · valutazione media ${mean(p => p.ovr)}</p>`;
+  },
   rosterCourt(tid, tap = p => `UI.player(${p.id})`, note = null) {
     const dc = depthChart(tid, false), now = depthChart(tid, true), roster = rosterOf(tid);
     const five = POS_LIST.map(pos => [pos, roster.find(p => { const e = now.get(p.id); return e && e.slot === 'start' && e.pos === pos; })]);
@@ -5978,7 +6013,7 @@ const UI = {
           : `<span>Spazio cap <b class="${CAP - pr > 0 ? 'good' : 'muted'}">${CAP - pr > 0 ? fmtM(CAP - pr) : 'nessuno'}</b></span>`}<span>Rapporto <b>${relLabel(teamRel(tid))}</b></span>${stake ? `<span>Tua quota <b class="gold">${stake}%</b></span>` : ''}</div>
       <p class="small"><b>${dirLabel(tid)}</b>: ${DIRS[teamDir(tid)][1]}. Direttore sportivo ${GM_STYLES[gmStyle(tid)]}.</p>
       <p class="small">Cercano: ${needChips(tid)}</p>
-      ${this.rosterCourt(tid)}
+      ${this.rosterView('m', tid)}
       ${eu ? '' : `<div class="tm-pos">Scelte al Draft</div><div class="pks">${teamPicks(tid).map(k => `<span class="pk">${pickLabel(k)}</span>`).join('') || '<small class="muted">Le hanno cedute tutte.</small>'}</div>`}`);
   },
   // in Home durante i playoff: a che punto sono le squadre dei tuoi clienti
