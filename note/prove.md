@@ -3,6 +3,7 @@
 Servono Node e Playwright (`require('playwright')`). Ogni script si lancia da solo, per esempio `node tools/test_phases.js`.
 - `tools/test_phases.js`: apre tutte le schermate per 2 stagioni e carica un salvataggio vecchio. **Da lanciare sempre.**
 - `tools/test_tutorial.js [telefono]`: ogni passo del tutorial e delle missioni deve indicare qualcosa di visibile, senza che il fumetto lo copra. Da provare anche con "iPhone SE".
+- `tools/test_home.js [telefono] [cartella foto]`: la home a caselle: ogni casella porta al suo posto, tutto in uno schermo per 64 settimane, scritte non tagliate, imprevisto segnalato, due mestieri, nessun cliente. **Da lanciare quando si tocca la home**, anche con "iPhone SE".
 - `tools/test_novita.js`: novità che si sbloccano, prima stagione (esplosione del ragazzo, colpo di scena, sfida facile), Mercato con i lucchetti in fondo, riga delle spese nello Staff, consiglio che vale una volta, assalto dei rivali, traguardi da leggenda, Hall of Fame e record, salvataggio vecchio con tutto visibile.
 - `tools/test_overflow.js`: nessuna schermata deve uscire dai bordi.
 - `tools/test_save.js`: esporta e reimporta il salvataggio.
