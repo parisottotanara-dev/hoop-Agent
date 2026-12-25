@@ -13,7 +13,7 @@ const { chromium, devices } = require('playwright');
     const cup = UI.showCup.bind(UI); UI.showCup = f => { try { cup(f); document.getElementById('cup-go').click(); } catch (e) { bad.add('Final Four: ' + e.message); f && f(); } };
     for (let t = 0; t < 64; t++) {
       for (const e of [...S.inbox]) resolveEvent(e.id, 0); S.inbox = []; S.cash = 2e6;
-      for (const tab of ['home', 'clients', 'market', 'league', 'staff']) { try { UI.tab = tab; UI.render(); n++; } catch (e) { bad.add(`${S.phase}${S.week} ${tab}: ${e.message}`); } }
+      for (const tab of ['home', 'week', 'clients', 'market', 'league', 'staff']) { try { UI.tab = tab; UI.render(); n++; } catch (e) { bad.add(`${S.phase}${S.week} ${tab}: ${e.message}`); } }
       for (const p of clients()) { try { UI.player(p.id); UI.recModal(p.id); UI.campModal(p.id); } catch (e) { bad.add(`${S.phase} scheda: ${e.message}`); } }
       try { UI.tab = 'league'; UI.sub.league = 'eu'; for (const k of ['CUP', 'ESP', 'HIST']) { UI.euTab = k; UI.render(); } UI.sub.league = null; UI.tab = 'clients'; UI.sub.clients = 'map'; for (const v of ['W', 'US', 'EU']) { UI.mapView = v; UI.render(); } UI.sub.clients = null; } catch (e) { bad.add(`${S.phase} Europa/mappa: ${e.message}`); }
       for (const t of euTeams().slice(0, 3)) try { UI.teamModal(t.id); } catch (e) { bad.add('rosa europea: ' + e.message); }
@@ -37,7 +37,7 @@ const { chromium, devices } = require('playwright');
   await pg.reload(); await pg.waitForTimeout(600);
   const r2 = await pg.evaluate(() => {
     const bad = [];
-    try { for (const tab of ['home', 'clients', 'market', 'league', 'staff']) { UI.tab = tab; UI.render(); } } catch (e) { bad.push('render: ' + e.message); }
+    try { for (const tab of ['home', 'week', 'clients', 'market', 'league', 'staff']) { UI.tab = tab; UI.render(); } } catch (e) { bad.push('render: ' + e.message); }
     if (S.teams.length !== 90 || !lgOpen()) bad.push(`l'Europa non è stata aggiunta (${S.teams.length} squadre, lega ${lgOpen() ? 'aperta' : 'chiusa'})`);
     UI.showCup = f => f && f();
     try { for (let t = 0; t < 36; t++) { for (const e of [...S.inbox]) resolveEvent(e.id, 0); S.inbox = []; advance(); } } catch (e) { bad.push('advance: ' + e.message); }

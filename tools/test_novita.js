@@ -48,7 +48,7 @@ const { chromium, devices } = require('playwright');
       if (S.season > 2026 && S.phase === 'reg') break;
     }
     out.colpoDiScenaAlTurno = rare; out.esplosione = boom; out.sbloccati = unlAt;
-    UI.go('home'); out.cardGigi = (document.querySelector('.gigi-new') || {}).innerText?.split('\n').slice(0, 3).join(' | ') || 'assente';
+    UI.go('week'); out.cardGigi = (document.querySelector('.gigi-new') || {}).innerText?.split('\n').slice(0, 3).join(' | ') || 'assente';
     UI.unlSeen(); out.cardDopoHoCapito = !!document.querySelector('.gigi-new');
     const cl2 = clients().find(p => p.team != null && !p.school) || vet;
     UI.player(cl2.id); out.dopo = { scambio: /Scambio/.test(txt()), camp: /Camp/.test(txt()), cura: /Cura e immagine/.test(txt()) };

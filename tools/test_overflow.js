@@ -18,7 +18,7 @@ const { chromium, devices } = require('playwright');
       }
     };
     for (let w = 0; w < 30; w++) {
-      for (const t of ['home', 'clients', 'market', 'league', 'staff']) { UI.tab = t; UI.render(); check(t + ' sett.' + S.turn); }
+      for (const t of ['home', 'week', 'clients', 'market', 'league', 'staff']) { UI.tab = t; UI.render(); check(t + ' sett.' + S.turn); }
       const c = clients()[0]; if (c) { UI.player(c.id); check('scheda'); UI.closeModal(); }
       for (const e of [...S.inbox]) resolveEvent(e.id, 0); S.inbox = []; S.cash = 2e6; advance();
     }

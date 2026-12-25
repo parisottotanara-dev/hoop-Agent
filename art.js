@@ -165,6 +165,18 @@ const COACH_SVG = `<svg width="74" height="90" viewBox="0 0 74 90" aria-hidden="
   <path d="M30 52 Q37 57 44 52" stroke="#111" stroke-width="1.8" fill="none"/>
   <path d="M37 66 L37 78" stroke="#999"/><rect x="33" y="78" width="9" height="5" rx="2" fill="#c0c0c0"/></svg>`;
 
+/* Oggetti grandi sulle caselle della home: cartella (Mercato), coppa (Lega), chiavi (Staff), medaglia (Obiettivi). */
+function homeArt(k) {
+  const st = 'stroke="#1d1530" stroke-width="3" stroke-linejoin="round"';
+  const G = {
+    cartella: `<g transform="rotate(8 62 26)"><rect x="40" y="2" width="42" height="50" fill="#fff" ${st}/><rect x="46" y="8" width="30" height="36" fill="#2f4a8a"/><text x="61" y="38" text-anchor="middle" font-family="BarlowC" font-weight="800" font-style="italic" font-size="34" fill="#fff">?</text></g><path d="M8 40a4 4 0 0 1 4-4h24l7 8h45a4 4 0 0 1 4 4v28a4 4 0 0 1-4 4H12a4 4 0 0 1-4-4Z" fill="#e2b45c" ${st}/>`,
+    coppa: `<path d="M27 12H11c0 17 7 25 20 27M73 12h16c0 17-7 25-20 27" fill="none" stroke="#1d1530" stroke-width="9"/><path d="M27 12H11c0 17 7 25 20 27M73 12h16c0 17-7 25-20 27" fill="none" stroke="#f2c230" stroke-width="4"/><path d="M25 4h50v20c0 16-10 27-25 27S25 40 25 24Z" fill="#f2c230" ${st}/><path d="M33 8v17c0 8 3 13 7 16" fill="none" stroke="#fff3a8" stroke-width="4"/><path d="M45 51h10v12H45Z" fill="#b07a00" ${st}/><rect x="30" y="63" width="40" height="14" rx="2" fill="#4b2c83" ${st}/>`,
+    chiavi: `<g ${st}><path d="M58 32 86 62l-2 10-10 0-3-8-8-1-2-8-8-1-7-14Z" fill="#cfd6dc"/><path d="M46 36 46 72l-8 7-8-7 3-7-6-5 4-7-5-6 4-13Z" fill="#f2c230"/></g><circle cx="46" cy="21" r="16" fill="none" stroke="#1d1530" stroke-width="10"/><circle cx="46" cy="21" r="16" fill="none" stroke="#fbecc6" stroke-width="4.500"/>`,
+    medaglia: `<g ${st}><path d="M24 2h20l10 30H36Z" fill="#ff5a36"/><path d="M76 2H56L42 32h18Z" fill="#4b2c83"/></g><circle cx="50" cy="52" r="26" fill="#f2c230" ${st}/><path d="M50 35l5.300 10.800 12 1.700-8.700 8.400 2.100 11.900L50 62.200l-10.700 5.600 2.100-11.900-8.700-8.400 12-1.700Z" fill="#a06c00"/>`,
+  };
+  return `<svg class="hm-o" viewBox="0 0 100 82" aria-hidden="true">${G[k]}</svg>`;
+}
+
 /* ---------- Icone del gioco (disegnate a mano, al posto delle emoji) ----------
    Tratto unico, angoli smussati, colore preso dal testo intorno. */
 const ICON_PATHS = {
