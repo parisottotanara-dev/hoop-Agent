@@ -1435,6 +1435,8 @@ function openChance(p, lux = 0) {
   if (gap > 0) c *= 1 - gap / REP_GAP_MAX; // sotto la sua soglia: più sei lontano, più è difficile
   return clamp(c, 0.03, 0.97);
 }
+// oggi si può davvero trattare con lui: ti risponde e non ti ha chiuso la porta fino alla prossima stagione
+const canMeet = p => !(p.lockedUntil > S.season) && openChance(p) > 0;
 const roundHalf = v => Math.round(v * 2) / 2;
 const r5 = v => Math.round(v / 5) * 5;
 // Cosa vuole davvero (segreto). Tutti stanno nella norma (2-4%): i campioni trattano un po' più duro e
@@ -1584,6 +1586,11 @@ const SCOUT_MAX = 4;
 // i ragazzi delle giovanili europee costano poco da vedere (sei in Europa), il college e la G-League di più
 const scoutCost = p => Math.round((isEuYouth(p) ? 1500 : /G-League/.test(p.school || '') ? 12000 : 7000) * (1 - sl('scout') * 0.12) / 500) * 500;
 const scoutsLeft = () => SCOUT_MAX - (S.scoutWeek === S.turn ? S.scoutN || 0 : 0);
+// chi conviene far osservare: il più promettente tra chi ha buone probabilità di accettare un incontro, se i soldi bastano
+const SCOUT_TIP_MIN = 0.3;
+const scoutTip = () => scoutsLeft() <= 0 ? null : Object.values(S.players)
+  .filter(p => p.school && !p.retired && !exact(p) && canMeet(p) && openChance(p) >= SCOUT_TIP_MIN && S.cash >= scoutCost(p))
+  .sort((a, b) => shownPot(b) - shownPot(a))[0] || null;
 function scout(pid) {
   const p = P(pid), cost = scoutCost(p);
   if (p.scouted) return `${p.name} lo hai già fatto osservare.`;
@@ -2565,7 +2572,7 @@ function rivalCourtWeek() {
   }
 }
 // i ragazzi che un rivale ti sta per soffiare e di cui ti avevo avvisato: restano in alto finché la partita è aperta
-const chaseList = () => Object.values(S.players).filter(p => p.rivalAlert && p.rivalDeadline != null && S.turn < p.rivalDeadline && !p.agency && !isClient(p) && !p.retired && p.school && openChance(p) > 0) // solo chi accetterebbe di parlarti
+const chaseList = () => Object.values(S.players).filter(p => p.rivalAlert && p.rivalDeadline != null && S.turn < p.rivalDeadline && !p.agency && !isClient(p) && !p.retired && p.school && canMeet(p)) // solo chi accetterebbe di parlarti
   .sort((a, b) => a.rivalDeadline - b.rivalDeadline);
 const chaseWeeks = p => Math.max(1, p.rivalDeadline - S.turn);
 // a che punto è un rivale con un prospetto: dipende da quante settimane mancano alla firma
@@ -4668,7 +4675,7 @@ const UI = {
       </header>
       <main>${this['v_' + this.tab]()}</main>`);
   },
-  chasedN: () => Object.values(S.players).filter(p => p.school && (p.bond || 0) >= 30 && p.rivalDeadline != null && !p.agency && !isClient(p)).length,
+  chasedN: () => Object.values(S.players).filter(p => p.school && (p.bond || 0) >= 30 && p.rivalDeadline != null && !p.agency && !isClient(p) && canMeet(p)).length,
   // l'interruttore tra i due lavori: c'è solo se possiedi una squadra intera
   hat(pz) {
     if (!presTeams().length) return '';
@@ -5075,9 +5082,9 @@ const UI = {
     const cl = clients(), adv = { fa: 'Avanza settimana', reg: 'Gioca settimana', po: lgOpen() ? 'Vai ai playoff' : 'Chiudi la stagione', draft: lgOpen() ? 'Vai al Draft' : 'Vai all\'estate' }[S.phase];
     const offer = S.offers[0] && P(S.offers[0].pid), unhappy = cl.find(p => p.tradeReq);
     const all = Object.values(S.players).filter(p => !p.retired && !isClient(p));
-    const star = S.euStar && wantsYou(P(S.euStar.pid)) ? P(S.euStar.pid) : all.find(p => wantsYou(p) && p.school) || null;
-    const chased = all.find(p => p.school && (p.bond || 0) >= 30 && p.rivalDeadline != null && !p.agency);
-    const toScout = all.filter(p => p.school && !exact(p)).sort((a, b) => shownPot(b) - shownPot(a))[0];
+    const star = S.euStar && wantsYou(P(S.euStar.pid)) && canMeet(P(S.euStar.pid)) ? P(S.euStar.pid) : all.find(p => wantsYou(p) && p.school && canMeet(p)) || null;
+    const chased = all.find(p => p.school && (p.bond || 0) >= 30 && p.rivalDeadline != null && !p.agency && canMeet(p));
+    const toScout = scoutTip();
     const big = S.chal && S.chal.list.find(c => c.big && !c.done);
     const bigSp = big && S.cash >= 10000 && cl.filter(p => !p.school && p.ovr >= 62 && p.sponsors.length < 4 && S.turn - (p.lastSponsorTry ?? -99) >= 4).sort((a, b) => b.ovr - a.ovr)[0];
     let m;
@@ -5091,7 +5098,7 @@ const UI = {
     else if (presTeams().some(id => presTodo(id))) { const id = presTeams().find(x => presTodo(x)), d = presTodo(id); m = ['crown', d.t, d.s, `UI.presGo('${d.v}',${id})`]; }
     else if (!cl.length || cl.length < capacity() && S.turn < 4) m = ['users', 'Trova un nuovo cliente', 'Nel Mercato gli svincolati firmano subito', "UI.go('market');UI.open('market','fa')"];
     else if (bigSp) m = ['star', `Sfida: trova uno sponsor a ${esc(bigSp.name)}`, `Premio speciale: ${fmt$(CHAL_BIG.cash * 1000)} e +${CHAL_BIG.rep} reputazione`, `UI.player(${bigSp.id})`];
-    else if (cl.length < capacity() && toScout && scoutsLeft() > 0 && S.phase !== 'draft') m = ['eye', `Osserva ${esc(toScout.name)}`, 'Scopri quanto vale davvero un prospetto', `UI.player(${toScout.id})`];
+    else if (cl.length < capacity() && toScout && S.phase !== 'draft') m = ['eye', `Osserva ${esc(toScout.name)}`, 'È alla tua portata: scopri quanto vale davvero', `UI.player(${toScout.id})`];
     else if (cl.length < capacity()) m = ['users', 'Hai ancora posti in agenzia', 'Cerca un cliente nel Mercato', "UI.go('market')"];
     else if (officeTip()) m = ['building', 'Amplia gli uffici', `L'agenzia è piena: più posti per nuovi clienti (${fmt$(upgradeCost(S.staff.office, 'office'))})`, "UI.go('staff');UI.open('staff','str')"];
     else m = ['play', adv, 'Tutto in ordine: fai passare la settimana', 'advance()'];
@@ -5296,7 +5303,7 @@ const UI = {
     };
     const full = clients().length >= capacity();
     const warn = full ? '<div class="note warn">Hai raggiunto il limite di clienti: amplia gli <b>Uffici</b> nello Staff.</div>' : '';
-    const hot = G.target.filter(p => p.rivalDeadline != null && !p.agency).length;
+    const hot = G.target.filter(p => p.rivalDeadline != null && !p.agency && canMeet(p)).length;
     const v = this.sub.market;
     if (v && T[v]) {
       let list = G[v];
