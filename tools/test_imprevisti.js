@@ -16,7 +16,7 @@ const DEV = process.argv[2] || 'iPhone SE', DIR = process.argv[3];
   const wide = () => pg.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1);
   const shot = async n => { if (DIR) await pg.screenshot({ path: `${DIR}/${n}.png` }); };
   await pg.evaluate(() => {
-    Tutorial.end(); S.missionsDone = true; S.cash = 5e6; window.TOASTS = []; window.toast = m => TOASTS.push(m); UI.go('home');
+    Tutorial.end(); S.missionsDone = true; S.cash = 5e6; window.TOASTS = []; window.toast = m => TOASTS.push(m); UI.go('week');
     window.card = () => { const c = [...document.querySelectorAll('.ev-res')].pop(); return c ? c.innerText : ''; };
     window.fire = (id, pid, ci) => { const e = EVENTS.find(x => x.id === id); createEvent(e, pid == null ? null : P(pid)); const inst = S.inbox[S.inbox.length - 1]; resolveEvent(inst.id, ci); return inst; };
   });
