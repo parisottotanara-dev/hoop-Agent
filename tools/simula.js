@@ -45,7 +45,7 @@ function play([PROF, SEASONS]) {
   /* ---------- scelte comuni ---------- */
   const evValue = (ch, inst, p) => { // valore atteso di una scelta in un imprevisto, per chi fa i conti
     const v = f => !f ? 0 : (f.cash || 0) * 1000 + (f.rep || 0) * 60000 + (f.mor || 0) * 4000 * (f.all ? clients().length : 1)
-      + (f.tr || 0) * 6000 + (f.br || 0) * 5000 + (f.ovr || 0) * 250000 + (f.pot || 0) * 100000 - (f.inj || 0) * 60000 + (f.comm || 0) * 300000;
+      + (f.xmas || 0) * (inst.data.fee || 0) * SPONSOR_CUT + (f.tr || 0) * 6000 + (f.br || 0) * 5000 + (f.ovr || 0) * 250000 + (f.pot || 0) * 100000 - (f.inj || 0) * 60000 + (f.comm || 0) * 300000;
     const pr = choiceProb(ch, inst, p), f = { ...ch.fx };
     if (f.odds) { const [, w, b] = f.odds; delete f.odds; return v(f) + pr * v(w) + (1 - pr) * v(b); }
     if (ch.ask) return pr * v(f) + (1 - pr) * Math.min(0, (f.cash || 0) * 1000) - (1 - pr) * 15000;

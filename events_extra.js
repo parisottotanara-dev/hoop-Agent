@@ -243,3 +243,68 @@ for (const id of ['vacanza', 'trasferta', 'immobili', 'allenamento_estivo', 'gar
   const e = EVENTS.find(x => x.id === id);
   if (e) e.cond = { ...(e.cond || {}), team: true };
 }
+
+/* ===================== NATALE =====================
+   manual: true → li lancia il gioco nella settimana di Natale (xmasWeek in game.js), mai a caso.
+   I primi tre sono dello sponsor, per chi gioca il 25: xmas è la quota del compenso (data.fee, lo calcola il gioco).
+   Gli altri quattro valgono per tutti, anche in Europa. */
+const XMAS_CHOICES = (no, ok, ko) => [
+  { label: 'Firma', br: 5, fx: { xmas: 1, hype: 4, mor: -3 } },
+  { label: 'Chiedi di più', ask: 'brand', br: -3, fx: { odds: [0.55, { xmas: 1.7, hype: 4, mor: -3 }, { mor: -2 }] }, ok, ko },
+  { label: no, br: -3, fx: { mor: 6, rep: 0.3 } },
+];
+EVENTS.push(
+  { id: 'natale_scarpe', manual: true, ico: '🎄', title: '{B} vuole {P} sotto l\'albero', cond: { lg: true },
+    text: '{P} gioca il giorno di Natale e {B} gli ha preparato delle scarpe rosse e verdi, con i campanelli veri. Vuole anche un pomeriggio di foto, proprio la Vigilia. Se poi fa una gran partita, c\'è un premio in più.',
+    choices: XMAS_CHOICES('No: la Vigilia è della famiglia',
+      '{B} ha pagato senza fiatare e ha aggiunto un campanello per scarpa.',
+      '{B} ha dato le scarpe a un altro. {P} le ha viste in vetrina e ha sospirato.') },
+  { id: 'natale_spot', manual: true, ico: '🎄', title: 'Lo spot di Natale di {B}', cond: { lg: true },
+    text: '{B} vuole {P} nello spot che andrà in onda durante la sua partita del 25: scende dal camino con il pallone in mano e resta incastrato. Si gira la Vigilia. Se poi fa una gran partita, c\'è un premio in più.',
+    choices: XMAS_CHOICES('No: la Vigilia si sta a casa',
+      '{B} ha alzato la cifra e allargato il camino.',
+      '{B} ha preso un attore più basso, che dal camino ci passa.') },
+  { id: 'natale_canzone', manual: true, ico: '🎄', title: '{B} fa cantare {P}', cond: { lg: true },
+    text: '{B} vuole che {P} canti "Jingle Bells" in una pubblicità da mandare in onda prima della sua partita di Natale. Lui è convinto di essere intonato. Se poi fa una gran partita, c\'è un premio in più.',
+    choices: XMAS_CHOICES('No: canti solo in famiglia',
+      '{B} ha pagato di più. Il fonico ha chiesto l\'aumento anche lui.',
+      '{B} ha sentito il provino e ha scelto un coro di bambini.') },
+  { id: 'natale_babbo', manual: true, ico: '🎅', title: 'Babbo Natale in allenamento', cond: { play: true },
+    text: '{P} si è presentato in palestra vestito da Babbo Natale, barba compresa, e non vuole cambiarsi. Al fischio del coach ha risposto "oh oh oh".',
+    choices: [
+      { label: 'Portalo così dai bambini in ospedale, con i regali ($8k)', tr: -2, fx: { cash: -8, rep: 0.5, hype: 5 } },
+      { label: 'Digli di cambiarsi subito', tr: 4, fx: { mor: -3 } },
+      { label: 'Fagli distribuire i regali ai compagni', fx: { odds: [0.6, { mor: 5, hype: 3 }, { mor: -2, hype: -2 }] },
+        ok: 'Regali azzeccati e foto di gruppo: per un giorno anche il coach ha sorriso.',
+        ko: 'Ha regalato a tutti la sua autobiografia. Che non ha ancora scritto: erano quaderni.' },
+    ] },
+  { id: 'natale_aereo', manual: true, ico: '🎅', title: '{P} ha perso l\'aereo per il cenone', cond: { team: true, healthy: true },
+    text: '{P} doveva tornare a casa per la Vigilia, ma era puntualissimo nell\'aeroporto sbagliato. Sua madre ha già chiamato te.',
+    choices: [
+      { label: 'Trovagli un volo privato ($20k)', fx: { cash: -20, mor: 9 } },
+      { label: 'Invitalo a cena da te', fx: { odds: [0.65, { mor: 6 }, { mor: -3 }] },
+        ok: 'Ha mangiato per quattro e ha insegnato a tua zia il passo e tiro.',
+        ko: 'Tua zia gli ha chiesto per tre ore quando si trova un lavoro vero.' },
+      { label: 'Videochiamata con tutta la famiglia', fx: { mor: -2, hype: 4 } },
+    ] },
+  { id: 'natale_regalo', manual: true, ico: '🎅', title: 'Il regalo per il coach', cond: { play: true },
+    text: 'Nello spogliatoio si fanno i regali a sorteggio e {P} ha pescato il coach. Ha già incartato un libro: "Allenare per principianti".',
+    choices: [
+      { label: 'Lascialo fare', fx: { odds: [0.5, { hype: 8, mor: 4 }, { mor: -3, tr: -6 }] },
+        ok: 'Il coach ha riso fino alle lacrime e lo ha letto ad alta voce a tutta la squadra.',
+        ko: 'Il coach ha ringraziato, ha messo il libro in borsa e ha raddoppiato gli scatti.' },
+      { label: 'Compra tu un regalo serio ($4k)', fx: { cash: -4, tr: 5 } },
+      { label: 'Fagli scambiare il bigliettino con un compagno', fx: { mor: 2 } },
+    ] },
+  { id: 'natale_maglione', manual: true, ico: '🎅', title: 'Il maglione della nonna', cond: { play: true },
+    text: 'La nonna di {P} gli ha fatto un maglione con una renna che si illumina. Lui vuole entrarci al palazzetto, davanti a tutti i fotografi.',
+    choices: [
+      { label: 'Che entri a testa alta', fx: { odds: [0.6, { hype: 9, mor: 2 }, { hype: -4, mor: 2 }] },
+        ok: 'La foto con la renna accesa ha fatto il giro del mondo. La nonna ha chiesto i diritti.',
+        ko: 'La renna è andata in cortocircuito nel tunnel. I fotografi erano prontissimi.' },
+      { label: 'Meglio un abito elegante', tr: 2, fx: { mor: -3, rep: 0.4 } },
+      { label: 'Metti in vendita i maglioni ($10k)', fx: { cash: -10, odds: [0.55, { cash: 30, hype: 3 }, { mor: -2 }] },
+        ok: 'Esauriti in due giorni. La nonna adesso ha dodici dipendenti.',
+        ko: 'Ne avete venduti nove, tutti a parenti.' },
+    ] },
+);
