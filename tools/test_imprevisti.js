@@ -1,7 +1,7 @@
 // Prova che gli imprevisti facciano succedere davvero quello che raccontano. Uso: node tools/test_imprevisti.js [telefono] [cartella foto]
 // Controlla: lo scout che trova un ragazzo (in Europa e nella lega americana) e l'esito, scritto al posto dell'imprevisto, che porta alla sua scheda,
 // il gemello che diventa cliente, la cessione con la squadra nuova, il cambio di college, gli imprevisti sugli sponsor
-// solo per chi ne ha uno, e niente che esca dallo schermo.
+// solo per chi ne ha uno, il racconto di com'è andata per ogni scelta di ogni imprevisto, e niente che esca dallo schermo.
 const { chromium, devices } = require('playwright');
 const DEV = process.argv[2] || 'iPhone SE', DIR = process.argv[3];
 (async () => {
@@ -87,6 +87,36 @@ const DEV = process.argv[2] || 'iPhone SE', DIR = process.argv[3];
   });
   ok(!sp.cane, 'il cane non può mangiare un contratto di sponsor che non c\'è');
   ok(sp.txt.includes(Math.round(0.3 * 100) + '%'), 'il testo dello sponsor deve dire la quota vera: ' + sp.txt);
+
+  // 7. ogni scelta di ogni imprevisto racconta com'è andata a finire, anche un rifiuto
+  const end = await pg.evaluate(() => {
+    const out = [], base = clients().find(x => x.team != null && x.twin == null);
+    for (const e of EVENTS) e.choices.forEach((ch, i) => {
+      const w = `${e.id} ${i}`, sure = !ch.fx.odds && !ch.ask;
+      const txt = [].concat(ch.end || [], ch.endRisk || [], ch.ok || [], ch.ko || []);
+      if (sure ? !ch.end : !(ch.ok && ch.ko)) out.push(w + ': manca il racconto');
+      if (ch.risk && !ch.endRisk) out.push(w + ': manca il racconto del rischio');
+      if (!sure && ch.end) out.push(w + ': "end" non si legge mai, la scelta è incerta');
+      if (Array.isArray(ch.end) && ch.end.length !== 3) out.push(w + ': "end" deve essere [probabilità, frase, frase]');
+      if (txt.some(t => /—/.test(t))) out.push(w + ': lineetta lunga');
+      for (const r of [0.001, 0.999]) {
+        const keep = JSON.stringify(S), _r = Math.random;
+        S.cash = 5e6; const p = P(base.id);
+        if (!p.sponsors.length) p.sponsors.push({ brand: BRANDS[0], value: 1, years: 2 });
+        createEvent(e, p); const inst = S.inbox[S.inbox.length - 1];
+        Math.random = () => r; try { resolveEvent(inst.id, i); } finally { Math.random = _r; }
+        const d = S.evDone[S.evDone.length - 1];
+        if (!d || d.id !== inst.id) out.push(w + ': non si chiude');
+        else if (!d.story || /\{\w|\bundefined\b|\bnull\b/.test(d.story) || /^(Ha accettato!|È andata bene!)$|non ha accettato\.$|come speravi\.$/.test(d.story)) out.push(`${w}: racconto vuoto o generico (${d.story})`);
+        S = JSON.parse(keep);
+      }
+    });
+    UI.render(); return out;
+  });
+  ok(!end.length, 'racconti degli imprevisti:\n  ' + end.join('\n  '));
+  await pg.evaluate(() => { S.evDone = []; S.inbox = []; fire('cripto', clients()[0].id, 0); document.querySelector('.ev-res').scrollIntoView({ block: 'center' }); });
+  ok(!(await wide()), 'l\'esito di DunkCoin esce dallo schermo');
+  await shot('5-dunkcoin');
 
   ok(!errs.length, 'errori: ' + errs.join(' | '));
   console.log(bad.length ? 'PROBLEMI:\n- ' + bad.join('\n- ') : 'Imprevisti collegati: tutto a posto');
