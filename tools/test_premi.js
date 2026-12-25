@@ -10,6 +10,27 @@ const dev = process.argv[2] || 'iPhone 15', out = process.argv[3];
   pg.on('pageerror', e => bad.push('errore: ' + e.message));
   const shot = async n => { if (out) await pg.screenshot({ path: path.join(out, `${n}-${dev.replace(/ /g, '')}.png`) }); };
   const wide = () => pg.evaluate(() => { const p = document.querySelector('.aw-panel') || document.documentElement; return p.scrollWidth - p.clientWidth; });
+  // cambiando quintetto (o Lega/Europa) la pagina non si deve muovere: si guarda ogni fotogramma per mezzo secondo
+  const still = (sel, dove) => pg.evaluate(async ([sel, dove]) => {
+    const e = [], root = document.querySelector(sel), panel = root.closest('.aw-panel');
+    const pos = () => { const el = document.querySelector(sel), r = el.getBoundingClientRect(), c = document.querySelector('.aw-court').getBoundingClientRect();
+      return [r.left, r.top, r.width, r.height, c.top, c.height, panel ? el.scrollTop : 0, scrollY].map(x => Math.round(x * 10) / 10).join(); };
+    if (panel) panel.scrollTop = 200; else document.querySelector('.aw-chips').scrollIntoView();
+    const fig = document.querySelector('.aw-two');
+    for (const q of ['.aw-chips button', '.aw-seg button']) for (let i = 0, n = document.querySelectorAll(q).length; i < n; i++) {
+      const a = pos(), who = document.querySelector('.aw-court').innerText;
+      const b = document.querySelectorAll(q)[i], on = b.classList.contains('on'); b.click();
+      for (const t0 = performance.now(); performance.now() - t0 < 500;) {
+        const p = pos(); if (p !== a) { e.push(`${dove}: la pagina si muove toccando ${b.innerText} (${a} → ${p})`); break; }
+        await new Promise(requestAnimationFrame);
+      }
+      if (document.querySelector(sel) !== root) e.push(dove + ': la pagina viene ridisegnata da capo');
+      if (!document.querySelectorAll(q)[i].classList.contains('on')) e.push(dove + ': la scelta toccata non si accende');
+      if (!on && document.querySelector('.aw-court').innerText === who) e.push(dove + ': il quintetto non cambia');
+      if (q.startsWith('.aw-chips') && document.querySelector('.aw-two') !== fig) e.push(dove + ': MVP e difensore vengono ridisegnati');
+    }
+    return e;
+  }, [sel, dove]);
   await pg.goto('file://' + path.join(__dirname, '..', 'index.html'));
   await pg.evaluate(() => { try { localStorage.setItem('hoopAgent.benvenuto', '1'); } catch (e) {} }); await pg.reload();
   await pg.fill('#f-agent', 'T'); await pg.fill('#f-agency', 'Premi'); await pg.click('form button'); await pg.waitForTimeout(1200);
@@ -26,11 +47,11 @@ const dev = process.argv[2] || 'iPhone 15', out = process.argv[3];
     let cup = null; const sc = UI.showCup.bind(UI); UI.showCup = a => { sc(a); cup = document.querySelector('.cup-panel').innerText; document.getElementById('cup-go').click(); };
     go('po');
     window.before = l.map(p => ({ m: p.morale, h: p.hype }));
-    const won = l[0].team === S.cup.champ, cupPaid = S.awards && S.awards[0].mine.filter(m => m.k === 'cup').length;
+    const won = l.filter(p => p.team === S.cup.champ).length, cupPaid = S.awards && S.awards[0].mine.filter(m => m.k === 'cup').length;
     window.inc = S.seasonIncome; S.inbox = []; advance();
     return { won, cupPaid, cup };
   });
-  if (eu.won) { ok(eu.cupPaid >= 2, 'la Coppa deve pagare un premio a ogni cliente campione'); ok(/a te/.test(eu.cup), 'la festa della Coppa deve dire quanto arriva a te'); }
+  if (eu.won) { ok(eu.cupPaid === eu.won, 'la Coppa deve pagare un premio a ogni cliente campione'); ok(/a te/.test(eu.cup), 'la festa della Coppa deve dire quanto arriva a te'); }
   else ok(!eu.cupPaid, 'nessun premio di Coppa a chi non vince');
   await pg.waitForTimeout(300);
   ok(await pg.locator('.aw-panel').isVisible(), 'dopo la stagione si apre la serata dei premi');
@@ -81,12 +102,14 @@ const dev = process.argv[2] || 'iPhone 15', out = process.argv[3];
   ok(await pg.locator('.aw-seg button').count() === 2, 'con la lega aperta si vedono Lega americana ed Europa');
   ok(await wide() <= 0, 'la serata dei premi esce dai bordi (lega)');
   await pg.evaluate(() => { document.querySelector('.aw-panel').scrollTop = 0; }); await shot('3-serata-lega');
+  await pg.waitForTimeout(500); bad.push(...await still('.aw-panel', 'serata'));
   await pg.click('#aw-go'); await pg.waitForTimeout(200);
   await pg.evaluate(() => { document.querySelectorAll('#dn-go').forEach(x => x.click()); S.inbox = []; S.cash = 1e6; advance(); }); await pg.waitForTimeout(300);
   await pg.evaluate(() => { document.querySelectorAll('#dn-go').forEach(x => x.click()); hideToast(); UI.go('league'); }); await shot('4-lega-caselle');
   await pg.evaluate(() => { UI.awI = null; UI.open('league', 'aw'); }); await pg.waitForTimeout(200);
   ok(await pg.locator('.aw-page .aw-court').isVisible(), 'Lega → Premi mostra i premi'); ok(await wide() <= 0, 'Lega → Premi esce dai bordi');
   await shot('5-lega-premi');
+  bad.push(...await still('.aw-page', 'Lega → Premi'));  await shot('6-lega-quintetto');
   await pg.locator('.eu-tabs button').nth(1).click(); ok(await pg.locator('.aw-old').count() === 2, 'si rivedono i premi dell\'anno prima');
   // salvataggio vecchio, senza premi
   await pg.evaluate(() => { delete S.awards; for (const p of Object.values(S.players)) delete p.career.aw; UI.render(); for (const p of clients()) UI.player(p.id); UI.closeModal(); });
