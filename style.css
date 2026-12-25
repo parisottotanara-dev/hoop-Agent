@@ -1707,3 +1707,25 @@ body.pz nav.tabs button.on { border-bottom-color: #f2b705 !important; } body.pz 
 .cash-pill.club { display: grid; justify-items: center; line-height: 1.05; } .cash-pill.club::before { content: 'Cassa'; font-size: 11px; font-weight: 700; opacity: .8; }
 .pr button.ln { width: 100%; background: none; border: 0; padding: 4px 0; font: inherit; color: inherit; text-align: left; cursor: pointer; } .pr .ln .btn { flex: none; padding: 6px 12px; } .pr .ln small.mu { display: block; font-size: 12.5px; }
 .modal .pr .bx { box-shadow: none; }
+
+/* ---------- Natale: neve e colori delle feste, solo nella settimana del 25 ---------- */
+html:has(body.nat) { background: #17603f; } body.nat { background-color: #17603f; } body.nat::before { background: #a3182c !important; }
+body.nat header.top { background: radial-gradient(circle at 20px 26px, #fff9 1.8px, transparent 2.3px), radial-gradient(circle at 92px 70px, #fff9 1.4px, transparent 1.9px), radial-gradient(circle at 140px 14px, #fff9 1.2px, transparent 1.7px) 0 0 / 170px 90px, #a3182c !important; border-bottom-color: #fff !important; }
+body.nat #t-adv:not(.blocked) { background: #1d7f47 !important; }
+body.nat .cash-pill:not(.bad) { background: #ffe08a !important; }
+body.nat nav.tabs button.on { border-bottom-color: #ffe08a !important; } body.nat nav.tabs button.on .ic { color: #ffe08a !important; }
+body.nat main { position: relative; z-index: 1; } /* la neve cade sullo sfondo, dietro le caselle: davanti si leggeva male */
+body.nat::after { content: ''; position: fixed; z-index: 0; left: 0; right: 0; top: -240px; bottom: 0; pointer-events: none; opacity: .8;
+  background: radial-gradient(circle at 22px 30px, #fff 2.4px, transparent 2.9px), radial-gradient(circle at 96px 110px, #fff 1.6px, transparent 2.1px),
+    radial-gradient(circle at 150px 60px, #fff 2px, transparent 2.5px), radial-gradient(circle at 60px 190px, #fff 1.4px, transparent 1.9px), radial-gradient(circle at 170px 205px, #fff 2.6px, transparent 3.1px);
+  background-size: 190px 240px; animation: natSnow 11s linear infinite; }
+@keyframes natSnow { to { transform: translateY(240px); } }
+@media (prefers-reduced-motion: reduce) { body.nat::after { animation: none; } }
+.nat-box { margin-bottom: 14px; } .nat-box h2 .ic, .nat-wr .wr-title .ic { width: 1em; height: 1em; vertical-align: -.12em; color: #1d7f47; }
+.nat-box p { margin: 9px 0 0; font-size: 14px; color: var(--ink); }
+.nat-g { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 8px; min-height: 40px; padding: 4px 0; border-top: 1.5px solid var(--line); } .nat-g:first-child, .box-h + .nat-g { border-top: 0; }
+.nat-g i { font: italic 800 18px/1 var(--disp); color: #a3182c; white-space: nowrap; }
+.nat-t { display: flex; align-items: center; gap: 5px; min-width: 0; } .nat-t:first-child { flex-direction: row-reverse; text-align: right; }
+.nat-t b { font: italic 700 17px/1.05 var(--disp); color: var(--ink); min-width: 0; overflow-wrap: anywhere; } .nat-t svg { flex: none; }
+.nat-t.mine b { color: #a3182c; font-weight: 800; } .nat-t.w b { text-decoration: underline; text-underline-offset: 3px; }
+.nat-wr .wr-title { color: #a3182c !important; } .nat-res { background: var(--panel2); border: 1.5px solid var(--ink); border-radius: 6px; padding: 2px 10px; }

@@ -215,6 +215,7 @@ const ICON_PATHS = {
   sound: 'M3.5 9.5h3.5L11.5 5.5v13l-4.5-4H3.5ZM15 9a4 4 0 0 1 0 6M17.8 6.5a7.5 7.5 0 0 1 0 11',
   mute: 'M3.5 9.5h3.5L11.5 5.5v13l-4.5-4H3.5ZM15.5 9.5l5 5M20.5 9.5l-5 5',
   mail: 'M3.5 6h17v12h-17zM3.5 6.5 12 13l8.5-6.5',
+  tree: 'M12 3 7.5 9H10l-4 5h3l-4 5h14l-4-5h3l-4-5h2.5L12 3ZM12 19v2.5',
   google: 'M20 12.2h-8M20 12.2A8 8 0 1 1 17.6 6.4',
 };
 function ic(name, cls = '') {
@@ -223,6 +224,7 @@ function ic(name, cls = '') {
 }
 // Icone degli imprevisti e delle notizie: le emoji del testo diventano una famiglia di icone
 const EMO_CAT = [
+  ['tree', '🎄🎅'],
   ['mic', '🎤📺🎬🎙🗞🎥📱📸📲🖼🎨📖📢📣🗣🗯🪧©💻📜📰'],
   ['chart', '📈📉📊'],
   ['coin', '💼🪙💸💵🔐🎲🔨🍕💰🏦'],
