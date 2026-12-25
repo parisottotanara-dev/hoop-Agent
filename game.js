@@ -1799,6 +1799,7 @@ function condOk(e, p) {
   if (e.id === 'numero' && (rosterOf(p.team).some(x => x.num === 0 || x.num === 23))) return false; // i numeri proposti devono essere liberi
   if (!commOk(e, p)) return false;
   if (clubEvent(e) && t && presOn(t.id)) return false;
+  if (e.id === 'vacanza' && asLikely(p)) return false; // chi è in odore di convocazione gioca l'All-Star Game
   if (e.id === 'scambio' && (p.loan || (isEuT(t) ? !euMktOpen() : !tradeOpen() || p.tradeDone === S.season))) return false; // si cambia squadra solo a mercato aperto
   if (c.healthy && p.injury) return false;
   if (c.inj && !p.injury) return false;
@@ -1878,6 +1879,7 @@ function createEvent(e, p) {
   S.recentEv.push(e.id);
   if (S.recentEv.length > 45) S.recentEv.shift();
   if (p) { p.lastEv = S.turn; if (EVENT_ONCE.has(e.id)) p.evOnce = [...(p.evOnce || []), e.id]; }
+  if (e.id === 'vacanza' && p) p.asVac = S.season; // via per la pausa: niente gare
   if (e.id === 'assalto' || e.id === 'rivale') S.poachT = S.turn;
 }
 // Il carattere pesa sulla scelta: imprevisti "suoi" molto più probabili, altri più o meno probabili
@@ -1955,6 +1957,7 @@ function fxText(f, inst, now) {
   if (f.pot) o.push(`potenziale ${fxD('pot', f.pot, now, 99)}`);
   if (f.draftBoost) o.push(f.draftBoost > 0 ? 'sale nelle previsioni del Draft' : 'scende nelle previsioni del Draft');
   if (f.stayCollege) o.push('salta questo Draft');
+  if (f.as) { const t = asFxText(f.as, inst, now); if (t) o.push(t); }
   if (f.inj) o.push(`fermo ${f.inj} sett.`);
   if (f.comm) o.push(`commissione ${f.comm > 0 ? '+' : ''}${f.comm}%`);
   if (f.leave) o.push('lascia l\'agenzia');
@@ -2017,6 +2020,7 @@ function applyFx(f, inst, p) {
   if (f.twin) makeTwin(p);
   if (f.newSchool && isNcaa(p)) { p.school = pick(US_SCHOOLS.filter(s => s !== p.school && !/G-League/.test(s))); inst.data.newSchool = p.school; }
   if (f.gem) findGem();
+  if (f.as) asJoin(f.as[0], f.as[1], inst, p);
   if (f.leave && isClient(p)) lose(p);
 }
 // Quello che un imprevisto ha appena fatto succedere a un giocatore: dopo la scelta si apre una finestra che lo mostra
@@ -3372,7 +3376,7 @@ function advance() {
   S.turn++;
   UI.advancing = true; UI.goalQueue = [];
   expireOffers();
-  let played = false, draftNight = false, cupNight = false, awardsNight = false;
+  let played = false, draftNight = false, cupNight = false, awardsNight = false, starNight = false;
   spend(weeklyCost());
   payLoanWeek();
   S.rep = r1(S.rep * (0.9975 + sl('hq') * 0.0004)); // la fama va mantenuta (una bella sede aiuta)
@@ -3403,7 +3407,7 @@ function advance() {
     }
     moraleDrift();
     aiFreeAgency(0.04);
-    if (S.week === 12) allStar();
+    if (S.week === AS_WEEK) { allStar(); starNight = true; }
     if (S.week === 14) extensionOffers();
     if (S.week === 10 && S.first && !S.first.boom) firstBoom();
     rivalAssaultWeek();
@@ -3440,6 +3444,7 @@ function advance() {
   rivalDeadlines();
   sponsorWeek();
   rivalCourtWeek();
+  if (!S.over && S.phase === 'reg' && S.week === AS_WEEK) asCall(); // convocati e inviti: si gioca alla fine di questa settimana
   if (!S.over) genWeeklyEvents();
 
   // bancarotta
@@ -3472,7 +3477,7 @@ function advance() {
     } else if (UI.pendingToast) toast(...UI.pendingToast);
     UI.pendingToast = null;
   };
-  const next = cupNight ? () => S.watchCup === false ? UI.showCup(after) : UI.openCup(after) : after;
+  const next = starNight && !UI.autoPo ? () => UI.showAllStar(after) : cupNight ? () => S.watchCup === false ? UI.showCup(after) : UI.openCup(after) : after;
   // la serata del Draft si vede con la lega americana aperta, o quando c'è in gioco un tuo cliente (richiesta dell'utente del 21/12/2026)
   if (awardsNight && !UI.autoPo) UI.showAwards(after);
   else if (draftNight && S.lastDraft && (lgOpen() || S.lastDraft.picks.some(x => x.mine) || (S.lastDraft.undrafted || []).length)) UI.showDraft(after);
@@ -3506,17 +3511,6 @@ function firstBoom() {
   p.dev = { season: S.season, d }; p.hype = Math.min(100, (p.hype || 0) + 10);
   addNews(`🚀 <b>${esc(p.name)}</b> è esploso: ${p.school ? `${isEuYouth(p) ? 'nelle giovanili' : 'al college'} segna più di tutti e` : 'in allenamento è un altro giocatore e'} la sua valutazione sale a <b>${p.ovr}</b> (+${d}).${p.school ? ' Le squadre cominciano a parlare di lui per il Draft.' : ''}`, 'gold');
   UI.goalQueue.push([`${p.name} +${d}: ora vale ${p.ovr}${p.school ? ' e sale nelle previsioni del Draft' : ''}`, 'goal', `${p.name} è cresciuto!`]);
-}
-function allStar() {
-  const all = Object.values(S.players).filter(p => p.team != null && !p.retired && !isEuT(teamOf(p))).sort((a, b) => playerScore(b) - playerScore(a)).slice(0, 24);
-  const mine = all.filter(isClient);
-  for (const p of all) { p.career.allstar++; p.hype = clamp(p.hype + 12, 0, 100); }
-  mine.forEach(() => changeRep(1.2));
-  chalUpdate('allstar', mine.length, 'set');
-  addNews(`⭐ All-Star Game: ${mine.length ? 'tra i convocati i tuoi ' + mine.map(p => '<b>' + esc(p.name) + '</b>').join(', ') : 'nessun tuo cliente convocato'}.`, mine.length ? 'gold' : '');
-  if (mine.length) checkGoal('allstar', true);
-  ag().allstars = { season: S.season, n: mine.length };
-  checkGoal('allstar5', mine.length >= 5);
 }
 function extensionOffers() {
   for (const p of clients()) {
@@ -3849,6 +3843,8 @@ function awTxt(c) {
     if (q) o.push(`${q} ${q > 1 ? 'volte' : 'volta'} nei quintetti dell'anno${w}`);
     if (d) o.push(`${d} ${d > 1 ? 'volte' : 'volta'} nei quintetti difensivi${w}`);
   }
+  n('asm', 'volta MVP dell\'All-Star Game', 'volte MVP dell\'All-Star Game');
+  n('asd', 'gara delle schiacciate vinta', 'gare delle schiacciate vinte'); n('as3', 'gara del tiro da tre vinta', 'gare del tiro da tre vinte'); n('ass', 'gara di skill vinta', 'gare di skill vinte');
   return o.map(x => ' · ' + x).join('');
 }
 
@@ -5356,14 +5352,15 @@ const UI = {
   },
   // Lega → Premi: gli ultimi dieci anni
   lgAw() {
-    const L = (S.awards || []).filter(r => this.awZones(r).length);
+    const L = (S.awards || []).filter(r => this.awZones(r).length || this.asYear(r));
     if (!L.length) return '<h2>Premi di fine anno</h2><p class="muted">I primi premi si assegnano a fine stagione: MVP, miglior difensore, quintetti dell\'anno e quintetti difensivi.</p>';
     const R = L.find(r => r.season === this.awI) || L[L.length - 1];
     if (this.awI !== R.season) { this.awI = R.season; this.awStart(R); }
     if (!R[this.awZ]) this.awStart(R);
     return `<h2>Premi ${esc(R.season)}</h2>
       ${L.length > 1 ? `<div class="pv-chips eu-tabs">${[...L].reverse().map(r => `<button class="${r === R ? 'on' : ''}" onclick="UI.awI='${r.season}';UI.awStart(S.awards.find(r=>r.season==='${r.season}'));UI.render()">${esc(r.season)}</button>`).join('')}</div>` : ''}
-      <div class="aw-page">${this.awMine(R)}${this.awBody(R)}</div>
+      ${this.awZones(R).length ? `<div class="aw-page">${this.awMine(R)}${this.awBody(R)}</div>` : '<p class="muted">MVP, difensore e quintetti si assegnano a fine stagione.</p>'}
+      ${this.asYear(R)}
       ${qh(`Si assegnano dopo i playoff, nella lega americana e in Europa. Contano come ha giocato durante l'anno e i risultati della sua squadra; in difesa contano anche il carattere, i centimetri e quanta voglia ha di sbucciarsi le ginocchia. Se vince un tuo cliente il club gli paga un premio e una parte va a te, come per il titolo e per la ${EU_CUP}. In più diventa più famoso e il vostro rapporto migliora.`)}`;
   },
   showCup(after) {
@@ -5908,7 +5905,7 @@ const UI = {
         { ic: 'trophy', t: 'Classifiche', s: lgOpen() ? 'Est, Ovest e power ranking' : 'La lega americana, che ti aspetta', c: '#4b2c83', n: myPos ? myPos + 'ª' : null, on: "UI.open('league','cls')" },
         ...(lgOpen() ? [euBox] : []),
         { ic: 'star', t: 'Migliori giocatori', s: 'I 15 più forti della lega', c: '#ff5a36', on: "UI.open('league','top')" },
-        { ic: 'crown', t: 'Premi', s: 'MVP, difensore e quintetti dell\'anno', c: '#b3261e', on: "UI.awI=null;UI.open('league','aw')" },
+        { ic: 'crown', t: 'Premi', s: 'MVP, quintetti e All-Star Weekend', c: '#b3261e', on: "UI.awI=null;UI.open('league','aw')" },
         { ic: 'medal', t: 'Record', s: 'Partita, stagione e carriera', c: '#f2b705', on: "UI.open('league','rec')" },
         { ic: 'building', t: 'Agenzie', s: `Sei la ${agPos}ª per stipendi gestiti`, c: '#1d1530', on: "UI.open('league','ag')" },
         { ic: 'deal', t: 'Sponsor', s: 'Il tuo rapporto con i marchi', c: '#19a39b', on: "UI.open('league','sp')" }])}`
@@ -6909,6 +6906,7 @@ const Mission = {
 load();
 if (S && !S.staffV) { for (const k of Object.keys(S.staff || {})) S.staff[k] = Math.min(STAFF_MAX, (S.staff[k] || 0) * 2); S.staffV = 2; }
 Object.assign(UI, PresUI); // l'ufficio del presidente (president.js)
+Object.assign(UI, AsUI); // l'All-Star Weekend (allstar.js)
 if (S) for (const tid of presTeams()) pres(tid); // chi aveva già una squadra intera trova l'ufficio pronto
 if (S) { for (const p of Object.values(S.players)) { if (p.appeal == null) p.appeal = newAppeal(); if (!p.nat) p.nat = inferNat(p); } S.teamRel = S.teamRel || {}; S.brandRel = S.brandRel || {}; recInit(); S.staff.hq = S.staff.hq || 0; S.staff.academy = S.staff.academy || 0; if (!S.chal || S.chal.season !== S.season) newChallenges(); for (const p of Object.values(S.players)) capPot(p); S.goalRewards = S.goalRewards || {}; for (const k of Object.keys(S.goals || {})) if (!S.goalRewards[k]) { const t = giveReward(k); if (t) addNews(`🎁 Ricompensa per un obiettivo già raggiunto (${esc(GOALS.find(x => x[0] === k)[1])}): ${esc(t)}.`, 'gold'); } for (const p of Object.values(S.players)) if (!p.traits) p.traits = genTraits(); S.talks = S.talks || {}; S.staff.informer = S.staff.informer || 0; S.intel = S.intel || []; pruneIntel(); S.recentEv = S.recentEv || []; S.teamRel = S.teamRel || {}; S.brandRel = S.brandRel || {}; S.inbox = (S.inbox || []).filter(e => e.ev && e.data && e.data.mult); }
 // salvataggi di prima dell'Europa: arrivano i campionati europei, la lega americana resta aperta

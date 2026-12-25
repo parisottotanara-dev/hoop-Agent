@@ -239,7 +239,7 @@ EVENTS.push({ id: 'assalto', manual: true, ico: '🦈', title: '{R} punta {P}',
   ] });
 
 // Imprevisti che hanno senso solo per chi gioca in una squadra
-for (const id of ['vacanza', 'trasferta', 'immobili', 'allenamento_estivo', 'gara_schiacciate', 'tiro_da_tre', 'copertina']) {
+for (const id of ['vacanza', 'trasferta', 'immobili', 'allenamento_estivo', 'gara_schiacciate', 'tiro_da_tre', 'gara_skill', 'copertina']) {
   const e = EVENTS.find(x => x.id === id);
   if (e) e.cond = { ...(e.cond || {}), team: true };
 }

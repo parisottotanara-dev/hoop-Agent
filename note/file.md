@@ -14,6 +14,7 @@
 | `art.js` | Grafica in SVG: avatar, illustrazione della Home, icone (`ic(nome)`) |
 | `map_data.js` | Confini di paesi e Stati americani per la Mappa dei clienti (`MAP_WORLD`, `MAP_US`, `MAP_CITY`, `MAP_LBL`). Si rigenera con `tools/build_map.mjs`, che usa pacchetti npm installati a parte (vedi l'inizio del file) |
 | `president.js` | L'ufficio del presidente: regole (allenatori, cassa, tifosi, biglietti, mercato della squadra) e schermate (`PresUI`, unito a `UI` in fondo a `game.js`) |
+| `allstar.js` | L'All-Star Weekend: convocati, inviti, gare, partita e schermate (`AsUI`, unito a `UI` in fondo a `game.js`) |
 | `game.js` | Tutta la logica e l'interfaccia (oggetto `UI`, tutorial `Tutorial`) |
 | `sw.js` | Service worker: prima la rete, poi la copia salvata; l'app si aggiorna da sola |
 | `manifest.webmanifest`, `icons/` | Nome e icone dell'app. L'icona nei risultati di Google e nelle schede del browser è il solo pallone, senza scritta (`favicon.ico` nella cartella principale, `icons/favicon.svg`, `favicon-96.png`, `favicon-192.png`), perché a 16-48 px la scritta non si legge |
@@ -26,4 +27,4 @@
 | `.claude/skills/grill-me/` | La skill "grill me": domande una alla volta, ognuna con una risposta consigliata, finché la richiesta è chiara; poi un riepilogo da confermare prima di lavorare |
 | `.claude/settings.json` | Hook: aggiornano la mappa prima della compattazione e all'avvio ricordano come scaricarla |
 
-**Ordine degli script** in `index.html` e in `tools/build_artifact.py`: names, nations, events, events_extra, traits, tuning, records_data, art, map_data, president, game. Se aggiungi un file JS, mettilo in tutti e due i posti e anche nella lista `APP` di `sw.js`.
+**Ordine degli script** in `index.html` e in `tools/build_artifact.py`: names, nations, events, events_extra, traits, tuning, records_data, art, map_data, president, allstar, game. Se aggiungi un file JS, mettilo in tutti e due i posti e anche nella lista `APP` di `sw.js`.

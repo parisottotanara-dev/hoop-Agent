@@ -45,7 +45,6 @@ const EVENT_TUNE = {
   coach_lite: { ch: { 0: { ask: 'team', tr: 4 }, 1: { tr: -6 }, 2: { ask: 'player', tr: 3 } } },
   panchina: { cond: { max: 78 }, ch: { 0: { ask: 'team', tr: -2 }, 1: { ask: 'player' } } },
   scambio: { ch: { 0: { ask: 'team', tr: -6 }, 1: { ask: 'player' } } },
-  gara_schiacciate: { cond: { ovr: 68 } },
   rivalita: { cond: { ovr: 70 } },
   capitano: { ch: { 0: { ask: 'team', tr: -1 }, 1: { tr: 2 } } },
   spogliatoio: { ch: { 1: { tr: -3 } } },
@@ -99,7 +98,7 @@ const EVENT_WHEN = {
   reg: ['panchina', 'hater', 'figlio', 'treccine', 'cucina', 'sfilata', 'yoga', 'tifosi_casa', 'gaffe', 'scherzo_coach', 'chiede_camp',
     'antidoping', 'scambio', 'final_four', 'esami'],
   fa: ['nazionale', 'erede', 'olimpiadi'],
-  allstar: ['vacanza', 'gara_schiacciate', 'tiro_da_tre'],
+  allstar: ['vacanza', 'gara_schiacciate', 'tiro_da_tre', 'gara_skill'],
 };
 for (const [k, ids] of Object.entries(EVENT_WHEN)) for (const id of ids) {
   const e = EVENTS.find(x => x.id === id);
