@@ -5472,7 +5472,17 @@ const UI = {
   awSet(k, v) {
     this[k] = v;
     if (k === 'awZ') { const R = this.awCur; this.awQ = AW_TEAMS.find(q => R.mine.some(m => m.z === v && m.k === q)) || 'q1'; }
-    if (this.awOpen) this.awDraw(); else this.render();
+    this.awSwap(k === 'awQ');
+  },
+  // al tocco cambiano solo i pezzi diversi: la pagina resta ferma e l'animazione d'ingresso non riparte
+  awSwap(team) {
+    const box = document.querySelector(this.awOpen ? '#weekres .aw-body' : '.aw-page .aw-body');
+    if (!box) return this.awOpen ? this.awDraw() : this.render();
+    const t = document.createElement('template');
+    t.innerHTML = deEmo(this.awBody(this.awCur));
+    const now = [...box.children], next = [...t.content.firstElementChild.children];
+    if (now.length !== next.length) return box.replaceChildren(...next);
+    now.forEach((el, i) => { if (team && el.classList.contains('aw-two')) return; if (el.outerHTML !== next[i].outerHTML) el.replaceWith(next[i]); });
   },
   awBody(R) {
     this.awCur = R;
@@ -5487,10 +5497,10 @@ const UI = {
     const spot = x => { const p = S.players[x.id], me = isMine(x.id, this.awQ), [first, ...rest] = x.n.split(' ');
       return `<button class="aw-p p-${x.pos} ${me ? 'mine' : ''}" ${p ? `onclick="UI.player(${x.id})"` : 'disabled'}>
         <span class="aw-av">${p ? avatarSVG(p, 52) : ic('users')}</span><b>${esc(rest.join(' ') || first)}</b><small>${esc(S.teams[x.tid].abbr)} · ${x.pos}</small></button>`; };
-    return `${zs.length > 1 ? `<div class="seg aw-seg">${zs.map(k => `<button class="${z === k ? 'on' : ''}" onclick="UI.awSet('awZ','${k}')">${k === 'lg' ? 'Lega americana' : 'Europa'}</button>`).join('')}</div>` : ''}
+    return `<div class="aw-body">${zs.length > 1 ? `<div class="seg aw-seg">${zs.map(k => `<button class="${z === k ? 'on' : ''}" onclick="UI.awSet('awZ','${k}')">${k === 'lg' ? 'Lega americana' : 'Europa'}</button>`).join('')}</div>` : ''}
       <div class="aw-two">${big('mvp')}${big('def')}</div>
       <div class="pv-chips aw-chips">${AW_TEAMS.map(k => `<button class="${this.awQ === k ? 'on' : ''}" onclick="UI.awSet('awQ','${k}')">${AWARDS[k].t}${R.mine.some(m => m.z === z && m.k === k) ? ' <i class="po-dot"></i>' : ''}</button>`).join('')}</div>
-      <div class="aw-court"><svg viewBox="0 0 100 86" preserveAspectRatio="none" aria-hidden="true"><path d="M1 1H99V85H1ZM34 85V52H66V85M34 52a16 13 0 0 1 32 0M8 85V66C8 30 92 30 92 66V85M42 80H58"/></svg>${A[this.awQ].map(spot).join('')}</div>`;
+      <div class="aw-court"><svg viewBox="0 0 100 86" preserveAspectRatio="none" aria-hidden="true"><path d="M1 1H99V85H1ZM34 85V52H66V85M34 52a16 13 0 0 1 32 0M8 85V66C8 30 92 30 92 66V85M42 80H58"/></svg>${A[this.awQ].map(spot).join('')}</div></div>`;
   },
   awMine(R) {
     if (!R.mine.length) return '<div class="dn-sum">Nessun premio per i tuoi clienti quest\'anno. Ecco chi se li è portati a casa.</div>';
