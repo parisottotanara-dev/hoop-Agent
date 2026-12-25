@@ -3,7 +3,7 @@
 // Ogni riga: utile medio l'anno in % del valore del club (compreso quello che il proprietario mette e toglie),
 // titoli, vittorie, tifosi, stipendi rispetto alla norma, cassa più bassa, valore di vendita alla fine.
 const { chromium } = require('playwright');
-const ALL = ['normale', 'assente', 'altalena', 'furbo', 'commerciante', 'scadenze', 'debito', 'fuga', 'risparmio', 'cartellini', 'prestiti', 'paperone', 'giostra', 'caro', 'contropiede', 'estranei', 'casa', 'gonfia', 'sottopaga', 'giro', 'fallito'];
+const ALL = ['normale', 'assente', 'altalena', 'furbo', 'commerciante', 'scadenze', 'debito', 'fuga', 'risparmio', 'tirchio', 'prestiti', 'paperone', 'giostra', 'caro', 'contropiede', 'estranei', 'casa', 'gonfia', 'sottopaga', 'giro', 'fallito'];
 // estranei, casa, gonfia, sottopaga, giro, fallito: hai anche 6 clienti forti. Nel primo giocano altrove pagati il giusto (è il paragone),
 // negli altri li metti nella tua squadra: pagati il giusto, strapagati, sottopagati, venduti e ripresi ogni anno, strapagati senza mai rimettere soldi.
 const STR = !process.argv[2] || process.argv[2] === 'tutte' ? ALL : process.argv[2].split(',');
@@ -39,28 +39,36 @@ function run([STRA, A, YEARS]) {
         continue;
       }
       const k = STRA === 'sottopaga' ? 0.75 : STRA === 'giro' || STRA === 'casa' ? 1 : 3, top = p.team === id ? Math.max(p.salary, p.salary + presRoom(id)) : Math.max(presRoom(id), salMin(id));
-      presCliOffer(id, p.id, Math.min(top, salMax(id), presAsk(p, id) * k), STRA === 'giro' || STRA === 'casa' ? 2 : 3);
+      const o = presCliOffer(id, p.id, Math.min(top, salMax(id), presAsk(p, id) * k), STRA === 'giro' || STRA === 'casa' ? 2 : 3);
+      if (o.talk && STRA !== 'sottopaga') { const y = STRA === 'giro' || STRA === 'casa' ? 2 : 3, w = presAskAt(presTalk(id, p), id, y); if (w != null) presCliOffer(id, p.id, w, y); }
     }
   };
   const best = () => { let b = 0, bp = r.price; for (let k = 0.5; k < 1.7; k += 0.05) { const p = Math.round(presRef(t) * k), n = presNext(id, p), v = p * (n.lo + n.hi); if (v > b) { b = v; bp = p; } } return bp; };
   // chi si gestisce da solo la rosa: rinnova i migliori in scadenza e prende i più forti che può permettersi
   const sellAll = () => { for (const b of [...(r.bids || [])]) if (b.k === 'sell') { while (presBidOdds(b) > 0.5 && r.bids.includes(b)) if (presBidMore(id, b.id).type !== 'good') break; if (r.bids.includes(b)) { const f = b.fee; if (presBidYes(id, b.id).done) sold += f; } } };
-  const manage = (yrs, cap, haggle) => {
-    // cartellini: tratta sempre con il club, paga metà clausola e rivende l'anno dopo
-    if (haggle) for (const x of presTargets(id, true).slice(0, 6)) if (x.p.team != null && !presDeal(x.p, id) && !presClubWait(x.p, id)) presClubOffer(id, x.p.id, presRnd(presFee(x.p) * 0.7));
-    if (presRenewOpen()) for (const p of presExpiring(id).slice(0, 8)) if (presCanTry(p) && !isClient(p)) presOffer(id, p.id, presAsk(p, id), yrs || presYears(p));
+  // trattativa: normale offre un po' meno, sale a metà strada e poi accetta la richiesta; tirchio tira sempre al ribasso e non accetta mai
+  const talk = (p, yrs) => {
+    const y = yrs || presYears(p);
+    for (let g = 0; g < 4; g++) {
+      const t = presTalk(id, p), a = presAskAt(t, id, y), b = presBase(p, id), st = presStep(id);
+      const off = STRA === 'tirchio' ? (t.last == null ? rs(b * 0.8, id) : r2(t.last + st)) : g === 0 && t.last == null ? rs(b * 0.95, id) : t.pat > 1 && a - t.last > st * 2 ? rs((t.last + a) / 2, id) : a;
+      const o = presOffer(id, p.id, Math.max(salMin(id), off), y); if (!o.talk) return o;
+    }
+  };
+  const manage = (yrs, cap) => {
+    if (presRenewOpen()) for (const p of presExpiring(id).slice(0, 8)) if (presCanTry(p) && !isClient(p)) talk(p, yrs);
     for (let k = 0; k < 3; k++) {
       const ros = rosterOf(id).sort(rotCmp), low = ros[Math.min(ros.length - 1, 8)];
       const c = presTargets(id).find(x => presCanTry(x.p) && x.p.ovr > (low ? low.ovr : 0) && (cap == null || payroll(id) + x.ask <= cap)); if (!c) break;
       if (presWhyNot(id)) { const w = ros.reverse().find(x => !isClient(x) && x.ovr < c.p.ovr - 2); if (!w || !presLetGo(id, w.id).done) break; }
-      presOffer(id, c.p.id, c.ask, yrs || presYears(c.p));
+      talk(c.p, yrs);
     }
   };
   for (let y = 0; y < YEARS; y++) {
     const s0 = r.cash, o0 = out; let w = 0;
     for (let i = 0; i < TURNS_PER_YEAR; i++) {
       S.inbox = []; S.cash = 1e9; S.over = false;
-      const io = ['commerciante', 'cartellini', 'prestiti', 'debito', 'fuga', 'paperone', 'scadenze'].includes(STRA);
+      const io = ['commerciante', 'tirchio', 'prestiti', 'debito', 'fuga', 'paperone', 'scadenze'].includes(STRA);
       if (presOn(id)) {
         r.mode = io ? 'io' : 'ds';
         if (STRA !== 'assente' && STRA !== 'risparmio') for (const x of [...r.props]) presAnswer(id, x.id, true);
@@ -72,7 +80,8 @@ function run([STRA, A, YEARS]) {
         if (STRA === 'giostra') { presDirSet(id, teamDir(id) === 'titolo' ? 'alto' : 'titolo'); const c = r.cands[0]; if (c && r.cash > coachSev(r) * 1.5 && i % 4 === 0) presHire(id, c); }
         if (STRA === 'contropiede' && r.cands.includes('urlovic') && r.coach.k !== 'urlovic') presHire(id, 'urlovic');
         // chi vende tutti: mette tutti sul mercato, chiede di più finché conviene e ricompra
-        if (STRA === 'commerciante' || STRA === 'cartellini') { for (const p of rosterOf(id)) if (!presListed(id, p.id)) presList(id, p.id, 'sell'); sellAll(); manage(3, null, STRA === 'cartellini'); }
+        if (STRA === 'tirchio') manage();
+        if (STRA === 'commerciante') { for (const p of rosterOf(id)) if (!presListed(id, p.id)) presList(id, p.id, 'sell'); sellAll(); manage(3); }
         if (STRA === 'prestiti') { for (const p of rosterOf(id).sort((a, b) => a.age - b.age)) if (p.age <= LOAN_AGE && !presListed(id, p.id)) presList(id, p.id, 'loan'); for (const b of [...(r.bids || [])]) if (b.k === 'loan') presBidYes(id, b.id); manage(3); }
         for (const b of [...(r.bids || [])]) if (b.k === 'clause' && STRA !== 'assente') presBidKeep(id, b.id);
         if (STRA === 'debito' || STRA === 'fuga') manage(3);

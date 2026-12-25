@@ -1703,10 +1703,11 @@ body.pz nav.tabs button.on { border-bottom-color: #f2b705 !important; } body.pz 
 .pr .pr-warn { background: #ffd0c4; } .pr-off { opacity: .6; } .sv-own { width: 100%; margin-bottom: 8px; background: #f2b705; }
 @media (max-width: 374px) { body.pz nav.tabs button { font-size: 11.5px !important; letter-spacing: -.02em; padding-left: 1px; padding-right: 1px; } .hat button { font-size: 18px; } }
 
-/* presidente: le due tasche del club e il mercato europeo */
-.cash-pill.club { display: grid; justify-items: center; line-height: 1.05; } .cash-pill.club::before { content: 'Cassa'; font-size: 11px; font-weight: 700; opacity: .8; }
+/* presidente: lo spazio salariale e il mercato europeo */
+.cash-pill.club { display: grid; justify-items: center; line-height: 1.05; } .cash-pill.club::before { content: 'Spazio'; font-size: 11px; font-weight: 700; opacity: .8; }
 .pr button.ln { width: 100%; background: none; border: 0; padding: 4px 0; font: inherit; color: inherit; text-align: left; cursor: pointer; } .pr .ln .btn { flex: none; padding: 6px 12px; } .pr .ln small.mu { display: block; font-size: 12.5px; }
 .modal .pr .bx { box-shadow: none; }
+.pr #pr-accept { width: 100%; } .pr #pr-tb { display: grid; gap: 6px; } .pr #pr-tk:empty { display: none; }
 
 /* All-Star Weekend (allstar.js) */
 .as-panel { align-content: start; }

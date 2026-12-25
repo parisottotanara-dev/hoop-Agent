@@ -1234,7 +1234,7 @@ function signContract(p, teamId, salary, years) {
   const newcomer = p.team !== teamId, from = xferFrom(p);
   if (newcomer && p.team != null && isClient(p) && isEuT(S.teams[p.team])) {
     const old = S.teams[p.team], hit = mktHit(p), own = presOn(old.id);
-    if (own) pres(old.id).cash += presFee(p); else changeTeamRel(old.id, -hit);
+    if (own) presSale(old.id, presFee(p)); else changeTeamRel(old.id, -hit);
     if (!own) addNews(`💼 I ${esc(teamName(S.teams[teamId]))} pagano la clausola e portano via <b>${esc(p.name)}</b> ai ${esc(teamName(old))}, che non te lo perdonano facilmente.`, 'warn');
   }
   p.mkt = null; p.mktSay = null;
@@ -4655,7 +4655,7 @@ const UI = {
         <div class="top-row">
           <div class="brand">${ic('ball', 'logo')} <span>${esc(pz ? S.teams[this.presTid()].name : S.agency)}</span>${pz ? '' : `${S.legend ? ` <span class="legend" title="Agente leggendario">${ic('trophy')}</span>` : ''}${presTeams().length ? ` <span class="legend" title="Presidente">${ic('crown')}</span>` : ''}${S.talentScout ? ` <span class="legend" title="Scopritore di talenti">${ic('star')}</span>` : ''}${S.dynasty ? ` <span class="legend" title="Re delle dinastie">${ic('ring')}</span>` : ''}${S.hofBadge ? ` <span class="legend" title="Casa dei campioni">${ic('medal')}</span>` : ''}`}</div>
           <div class="spacer"></div>
-          <div class="cash-pill ${pz ? 'club ' : ''}${(pz ? pres(this.presTid()).cash : S.cash) < 0 ? 'bad' : ''}" id="t-cash2" title="${pz ? 'Cassa del club' : 'Cassa dell\'agenzia'}">${fmt$(pz ? pres(this.presTid()).cash : S.cash)}</div>
+          <div class="cash-pill ${pz ? 'club ' : ''}${(pz ? pres(this.presTid()).cash : S.cash) < 0 ? 'bad' : ''}" id="t-cash2" title="${pz ? 'Spazio salariale libero' : 'Cassa dell\'agenzia'}">${pz ? fmtM(presRoom(this.presTid())) : fmt$(S.cash)}</div>
           <button class="btn help" id="t-feedback" onclick="openFeedback()" aria-label="Dai un parere">${ic('chat')}</button>
           <button class="btn help" id="t-help" onclick="Tutorial.start()" aria-label="Rivedi il tutorial">?</button>
           <button class="btn primary big ${inbox ? 'blocked' : ''}" id="t-adv" onclick="advance()" ${S.over ? 'disabled' : ''}>${inbox ? `Decidi ${inbox === 1 ? 'l\'imprevisto' : 'gli ' + inbox + ' imprevisti'}` : advLabel}</button>
