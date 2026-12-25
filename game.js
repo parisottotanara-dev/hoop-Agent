@@ -4645,10 +4645,13 @@ const UI = {
     const pz = this.tab === 'pres';
     document.body.classList.toggle('pz', pz);
     document.body.classList.toggle('nat', !pz && isXmas()); // neve e colori delle feste solo in quella settimana
+    const hm = !!S && this.tab === 'home'; // la home è un menu: niente schede in alto, il pulsante per andare avanti sta in fondo
+    document.body.classList.toggle('hm-on', hm);
     if (!S) { app.innerHTML = Acct.showWelcome() ? this.welcomeScreen() : this.startScreen(); return; }
     const inbox = S.inbox.length;
     const nOffers = S.offers.length;
     const advLabel = { fa: 'Avanza settimana ▶', reg: 'Gioca settimana ▶', po: !lgOpen() || S.po && S.po.champ != null && S.po.season === seasonLabel() ? 'Chiudi la stagione ▶' : 'Vai ai playoff ▶', draft: lgOpen() ? 'Vai al Draft ▶' : 'Vai all\'estate ▶' }[S.phase];
+    const adv = `<button class="btn primary big ${inbox ? 'blocked' : ''}" id="t-adv" onclick="advance()" ${S.over ? 'disabled' : ''}>${inbox ? `Decidi ${inbox === 1 ? 'l\'imprevisto' : 'gli ' + inbox + ' imprevisti'}` : advLabel}</button>`;
     app.innerHTML = deEmo(`
       <header class="top">
         ${this.hat(pz)}
@@ -4656,17 +4659,17 @@ const UI = {
           <div class="brand">${ic('ball', 'logo')} <span>${esc(pz ? S.teams[this.presTid()].name : S.agency)}</span>${pz ? '' : `${S.legend ? ` <span class="legend" title="Agente leggendario">${ic('trophy')}</span>` : ''}${presTeams().length ? ` <span class="legend" title="Presidente">${ic('crown')}</span>` : ''}${S.talentScout ? ` <span class="legend" title="Scopritore di talenti">${ic('star')}</span>` : ''}${S.dynasty ? ` <span class="legend" title="Re delle dinastie">${ic('ring')}</span>` : ''}${S.hofBadge ? ` <span class="legend" title="Casa dei campioni">${ic('medal')}</span>` : ''}`}</div>
           <div class="spacer"></div>
           <div class="cash-pill ${pz ? 'club ' : ''}${(pz ? pres(this.presTid()).cash : S.cash) < 0 ? 'bad' : ''}" id="t-cash2" title="${pz ? 'Cassa del club' : 'Cassa dell\'agenzia'}">${fmt$(pz ? pres(this.presTid()).cash : S.cash)}</div>
-          <button class="btn help" id="t-feedback" onclick="openFeedback()" aria-label="Dai un parere">${ic('chat')}</button>
+          ${hm ? '' : `<button class="btn help" id="t-feedback" onclick="openFeedback()" aria-label="Dai un parere">${ic('chat')}</button>`}
           <button class="btn help" id="t-help" onclick="Tutorial.start()" aria-label="Rivedi il tutorial">?</button>
-          <button class="btn primary big ${inbox ? 'blocked' : ''}" id="t-adv" onclick="advance()" ${S.over ? 'disabled' : ''}>${inbox ? `Decidi ${inbox === 1 ? 'l\'imprevisto' : 'gli ' + inbox + ' imprevisti'}` : advLabel}</button>
+          ${hm ? `<button class="btn help" id="t-gear" onclick="UI.settingsModal()" aria-label="Impostazioni">${ic('gear')}</button>` : adv}
         </div>
-        <nav class="tabs">
+        ${hm ? '' : `<nav class="tabs">
           ${pz ? this.presTabs() : [['home', 'Home', inbox, 'home'], ['clients', 'Clienti', nOffers, 'users'], ['market', 'Mercato', this.chasedN(), 'search'], ['league', 'Lega', 0, 'trophy'], ['staff', 'Staff', 0, 'building']]
-            .map(([k, l, b, i]) => `<button id="tab-${k}" class="${this.tab === k ? 'on' : ''}" onclick="UI.go('${k}')">${ic(i)}<span>${l}</span>${b ? `<span class="badge">${b}</span>` : ''}</button>`).join('')}
-        </nav>
+            .map(([k, l, b, i]) => `<button id="tab-${k}" class="${this.tab === k || k === 'home' && this.tab === 'week' ? 'on' : ''}" onclick="UI.go('${k}')">${ic(i)}<span>${l}</span>${b ? `<span class="badge">${b}</span>` : ''}</button>`).join('')}
+        </nav>`}
         ${pz ? '' : this.chasePill()}
       </header>
-      <main>${this['v_' + this.tab]()}</main>`);
+      <main${hm ? ' class="hm"' : ''}>${hm ? this.v_home(adv) : this['v_' + this.tab]()}</main>`);
   },
   chasedN: () => Object.values(S.players).filter(p => p.school && (p.bond || 0) >= 30 && p.rivalDeadline != null && !p.agency && !isClient(p)).length,
   // l'interruttore tra i due lavori: c'è solo se possiedi una squadra intera
@@ -4693,7 +4696,7 @@ const UI = {
   setGames(on) { S.showGames = on; save(); toast(on ? 'Dopo ogni settimana vedrai i risultati delle partite.' : 'I risultati delle partite non verranno più mostrati.', 'info', on ? 'Risultati accesi' : 'Risultati spenti'); },
   focusEvents(blocked) {
     this.closeModal();
-    if (this.tab !== 'home') { this.tab = 'home'; this.render(); }
+    if (this.tab !== 'week') { this.tab = 'week'; this.render(); }
     const el = document.getElementById('t-ev'); if (!el) return;
     const head = document.querySelector('header.top'), hb = head ? head.getBoundingClientRect().bottom : 0;
     const smooth = !matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -4838,26 +4841,68 @@ const UI = {
     const cl = clients().filter(p => !p.retired);
     return cl.filter(p => p.team != null).sort((a, b) => b.salary - a.salary)[0] || cl.sort((a, b) => b.ovr - a.ovr)[0] || null;
   },
-  v_home() {
+  // la home: il giocatore che schiaccia e sei caselle che portano dappertutto (scelta dell'utente del 26/12/2026)
+  v_home(adv) {
+    const cl = [...clients()].sort((a, b) => b.ovr - a.ovr), hp = this.heroPlayer(), hpT = hp && teamOf(hp);
+    const net = weeklyNetIn(S.phase), pos = this.agencyRanking().findIndex(r => r.mine) + 1;
+    const m = this.nextPick(), todo = S.inbox.length + S.offers.length + ((S.unlNew || []).length ? 1 : 0) + (S.spRes || []).length;
+    const tile = (id, on, art, t, s, n, cls = '') => `<button class="hm-t ${cls}" id="${id}" onclick="${on}"><span class="hm-a">${art}</span><span class="hm-l"><b>${t}</b>${s ? `<small>${s}</small>` : ''}</span>${n ? `<span class="hm-pip">${n}</span>` : ''}</button>`;
+    return `<div class="hm-in">
+      <div class="hero hm-hero">${heroSVG(hp).replace('<svg ', '<svg preserveAspectRatio="xMidYMin slice" ')}
+        <div class="hero-txt" id="t-cash"><h1>${S.phase === 'reg' ? `${seasonLabel()} · sett. ${S.week}/${REG_WEEKS}` : phaseLabel()}</h1>
+          <p>Reputazione ${repShow()}<span class="hm-w"> · ${pos}ª agenzia</span></p><p>Clienti ${cl.length}/${capacity()}<span class="hm-w"> · ${net >= 0 ? '+' : ''}${fmt$(net)} a sett.</span></p></div>
+        ${hp ? `<button class="hero-tag" onclick="UI.player(${hp.id})"><b>${esc(hp.name)}</b>${hpT ? ` ${esc(hpT.name)}` : ''} ›</button>` : ''}
+      </div>
+      <div class="hm-2">
+        ${tile('tab-clients', "UI.go('clients')", [0, 1].map(i => this.hmFig(cl[i])).join(''), 'Clienti', `${cl.length} su ${capacity()} posti`)}
+        ${tile('tab-week', "UI.go('week')", this.hmNotes().map(([i, t, s, c]) => `<span class="hm-n"><i class="${c}">${ic(i)}</i><span><b>${t}</b><small>${s}</small></span></span>`).join(''), 'Settimana', S.phase === 'reg' ? `${S.week} di ${REG_WEEKS}` : phaseShort(), todo, 'ph')}
+      </div>
+      <div class="hm-4">
+        ${tile('tab-market', "UI.go('market')", homeArt('cartella'), 'Mercato', '', this.chasedN())}
+        ${tile('tab-league', "UI.go('league')", homeArt('coppa'), 'Lega')}
+        ${tile('tab-staff', "UI.go('staff')", homeArt('chiavi'), 'Staff')}
+        ${tile('t-goals', 'UI.goalsModal()', homeArt('medaglia'), 'Obiettivi')}
+      </div></div>
+      <div class="hm-bar"><div>
+        <button class="next-move" id="t-next" onclick="${m[3]}"><span class="nm-ic">${ic(m[0])}</span><span class="nm-t"><small>Cosa fare ora</small><b>${m[3] === 'advance()' ? 'Tutto in ordine, vai avanti' : m[1]}</b></span><span class="go">›</span></button>
+        ${adv}</div></div>`;
+  },
+  // figurina grande di un cliente sulla casella; senza cliente, il posto vuoto dell'album
+  hmFig(p) {
+    if (!p) return '<span class="hm-f no"><b>+</b><u>Libero</u></span>';
+    const t = teamOf(p), last = p.name.split(' ').slice(1).filter(x => !/^(Jr\.?|Sr\.?|I{2,3}|IV)$/.test(x)).pop() || p.name;
+    return `<span class="hm-f" style="--t1:${t ? t.color : p.school ? '#2f4a8a' : '#8b8778'}"><i class="t-${rarity(shownOvr(p))}">${shownOvr(p)}</i><span class="hm-v">${avatarSVG(p, 96)}</span><u${last.length > 9 ? ' class="lg"' : ''}>${esc(last)}</u></span>`;
+  },
+  // le due notifiche più importanti sul telefono della casella Settimana
+  hmNotes() {
+    const L = [], cl = clients(), n = S.inbox.length, o = S.offers[0] && P(S.offers[0].pid), last = p => esc(p.name.split(' ').slice(1).join(' ') || p.name);
+    const mood = cl.filter(p => p.tradeReq || p.team != null && moodTip(p)), play = cl.filter(p => p.team != null && !p.injury);
+    if (n) L.push(['alert', n > 1 ? `${n} imprevisti` : 'Imprevisto', 'da decidere', 'r']);
+    if (S.cash < 0) L.push(['coin', 'In rosso', 'rientra presto', 'r']);
+    if (o) L.push(['deal', S.offers.length > 1 ? `${S.offers.length} offerte` : 'Offerta', S.offers.length > 1 ? 'da leggere' : `per ${last(o)}`, 'r']);
+    if ((S.spRes || []).length) L.push(['coin', 'Sponsor', 'ti ha risposto', 'r']);
+    if ((S.unlNew || []).length) L.push(['star', 'Novità', 'da Coach Gigi', 'v']);
+    if (poOn() && lgOpen()) L.push(['trophy', 'Playoff', S.po.champ != null ? 'finiti' : 'si gioca', 'v']);
+    if (isXmas() && xmasOn()) L.push(['tree', 'Natale', 'si gioca', 'v']);
+    if (mood.length) L.push(['heart', mood.length > 1 ? `${mood.length} scontenti` : 'Scontento', mood.length > 1 ? 'tra i clienti' : last(mood[0]), 'r']);
+    if (S.phase === 'reg') L.push(['ball', 'Partite', play.length ? `${play.length} in campo` : 'nessuno gioca', 'g']);
+    if (L.length < 2) L.push(['news', 'Notizie', 'dalla lega', 'g']);
+    return L.slice(0, 2);
+  },
+  // tutto quello che succede: imprevisti, offerte, giocatori e notizie (era la Home fino alla v121)
+  v_week() {
     const cl = clients();
-    const hp = this.heroPlayer();
     const stars = Math.round(S.rep / 20);
     const ranking = this.agencyRanking();
     const myPos = ranking.findIndex(r => r.mine) + 1;
-    const netNow = weeklyNetIn(S.phase), netSeason = weeklyNetIn('reg');
-    const net = weeklyIncomeEstimate() - weeklyCost() - loanRate();
-    const hpT = hp && teamOf(hp);
+    const netNow = weeklyNetIn(S.phase);
     const feed3 = S.news.slice(0, 3).map(n => this.newsItem(n)).join('');
     return `
-      <div class="hero">
-        ${heroSVG(hp)}
-        <div class="hero-txt"><h1>${esc(S.agency)}</h1><p>${seasonLabel()} · ${phaseLabel()}</p></div>
-        ${hp ? `<button class="hero-tag" onclick="UI.player(${hp.id})">⭐ ${esc(hp.name)} · #${hp.num}${hpT ? ` · ${esc(hpT.name)}` : ''}${hp.team != null ? ` · ${fmtM(hp.salary)}` : ''}</button>` : ''}
-      </div>
+      <button class="pv-back" onclick="UI.go('home')">‹ Home</button><h2 class="pg">Settimana</h2><p class="pg-sub">${seasonLabel()} · ${phaseLabel()}</p>
       <div class="chips">
-        <div class="chip" id="t-cash"><small>💰 Cassa</small><b class="${S.cash < 0 ? 'bad' : ''}">${fmt$(S.cash)}</b><span class="${netNow >= 0 ? 'good' : 'bad'}">${netNow >= 0 ? '+' : ''}${fmt$(netNow)}/sett.</span></div>
-        <div class="chip" id="t-rep"><small>Reputazione</small><b>${repShow()}</b><span class="stars">${'★'.repeat(stars)}${'☆'.repeat(5 - stars)}</span></div>
-        <div class="chip" id="t-cl"><small>👥 Clienti</small><b>${cl.length} / ${capacity()}</b><span class="muted">${myPos}ª agenzia</span></div>
+        <div class="chip"><small>💰 Cassa</small><b class="${S.cash < 0 ? 'bad' : ''}">${fmt$(S.cash)}</b><span class="${netNow >= 0 ? 'good' : 'bad'}">${netNow >= 0 ? '+' : ''}${fmt$(netNow)}/sett.</span></div>
+        <div class="chip"><small>Reputazione</small><b>${repShow()}</b><span class="stars">${'★'.repeat(stars)}${'☆'.repeat(5 - stars)}</span></div>
+        <div class="chip"><small>👥 Clienti</small><b>${cl.length} / ${capacity()}</b><span class="muted">${myPos}ª agenzia</span></div>
       </div>
 
       ${S.cash < 0 ? `<div class="debt-box">${ic('alert')}<div><b>Sei in rosso di ${fmt$(-S.cash)}</b>
@@ -5071,7 +5116,8 @@ const UI = {
   },
   unlSeen() { S.unlNew = []; save(); this.render(); },
   // la prossima mossa sensata, per chi non sa da dove cominciare
-  nextMove() {
+  nextMove() { const m = this.nextPick(); return `<button class="next-move" id="t-next" onclick="${m[3]}"><span class="nm-ic">${ic(m[0])}</span><span class="nm-t"><small>Cosa fare ora</small><b>${m[1]}</b><span>${m[2]}</span></span><span class="go">›</span></button>`; },
+  nextPick() {
     const cl = clients(), adv = { fa: 'Avanza settimana', reg: 'Gioca settimana', po: lgOpen() ? 'Vai ai playoff' : 'Chiudi la stagione', draft: lgOpen() ? 'Vai al Draft' : 'Vai all\'estate' }[S.phase];
     const offer = S.offers[0] && P(S.offers[0].pid), unhappy = cl.find(p => p.tradeReq);
     const all = Object.values(S.players).filter(p => !p.retired && !isClient(p));
@@ -5095,7 +5141,7 @@ const UI = {
     else if (cl.length < capacity()) m = ['users', 'Hai ancora posti in agenzia', 'Cerca un cliente nel Mercato', "UI.go('market')"];
     else if (officeTip()) m = ['building', 'Amplia gli uffici', `L'agenzia è piena: più posti per nuovi clienti (${fmt$(upgradeCost(S.staff.office, 'office'))})`, "UI.go('staff');UI.open('staff','str')"];
     else m = ['play', adv, 'Tutto in ordine: fai passare la settimana', 'advance()'];
-    return `<button class="next-move" id="t-next" onclick="${m[3]}"><span class="nm-ic">${ic(m[0])}</span><span class="nm-t"><small>Cosa fare ora</small><b>${m[1]}</b><span>${m[2]}</span></span><span class="go">›</span></button>`;
+    return m;
   },
   // ordine dei clienti, scelto da chi gioca e ricordato nella partita
   CL_SORT: {
@@ -6825,7 +6871,7 @@ const Tutorial = {
   steps: [
     { t: null, h: 'Benvenuto, procuratore!', x: 'Sono <b>Coach Gigi</b> e ti do una mano a partire. Il tuo mestiere è scoprire giocatori bravi, convincerli a firmare con te e trovargli la squadra giusta. In cambio prendi una fetta dei loro <b>stipendi</b> e dei loro <b>sponsor</b>. Si parte dall\'<b>Europa</b>, ma il sogno è l\'America.' },
     { t: 't-adv', h: 'Fai passare la settimana', x: 'Ogni volta che tocchi qui passa una settimana: si giocano le partite, entrano i soldi ed esce lo stipendio dello staff. Se uno dei tuoi ne combina una, prima decidi tu: sotto ogni scelta c\'è scritto cosa può succedere.' },
-    { t: 't-cash', h: 'Soldi e reputazione', x: 'Qui vedi i soldi in cassa, la tua <b>reputazione</b> e quanti clienti puoi ancora seguire. La tua parte sugli stipendi entra ogni settimana, anche d\'estate. E ricorda: i campioni parlano solo con chi si è fatto un nome.' },
+    { t: 't-cash', t2: 't-cash2', h: 'Soldi e reputazione', x: 'Qui vedi i soldi in cassa, la tua <b>reputazione</b> e quanti clienti puoi ancora seguire. La tua parte sugli stipendi entra ogni settimana, anche d\'estate. E ricorda: i campioni parlano solo con chi si è fatto un nome.' },
     { t: 't-next', h: 'Cosa fare ora', x: 'Non sai da dove partire? Qui ti dico io la prossima mossa: tocchi e ti ci porto.' },
     { t: 'tab-market', h: 'Mercato', x: 'Qui cerchi nuovi clienti. Tocca una casella e poi una figurina: il numero dice quanto è forte, il colore va dal bronzo all\'opale. Nella sua scheda puoi <b>osservarlo</b>, <b>coltivarlo</b> per farti conoscere o <b>proporgli</b> di firmare con te.' },
     { t: 'tab-clients', h: 'Clienti', x: 'Questi sono i tuoi giocatori. Quando una squadra ne vuole uno ti arriva un\'<b>offerta</b>: tratti stipendio e anni prima che scada. Tienili contenti, se no ti chiedono di cambiare aria.' },
@@ -6874,7 +6920,8 @@ const Tutorial = {
     const spot = document.getElementById('tut-spot'), coach = document.getElementById('tut-coach');
     const tg = st.t && document.getElementById(st.t);
     if (!tg) { Object.assign(spot.style, { left: '50%', top: '40%', width: '0px', height: '0px' }); spot.classList.add('none'); coach.className = 'coach mid'; return; }
-    const r = tg.getBoundingClientRect(), pad = 6;
+    let r = tg.getBoundingClientRect(); const pad = 6, tg2 = st.t2 && document.getElementById(st.t2);
+    if (tg2) { const q = tg2.getBoundingClientRect(), x = Math.min(r.left, q.left), y = Math.min(r.top, q.top); r = new DOMRect(x, y, Math.max(r.right, q.right) - x, Math.max(r.bottom, q.bottom) - y); }
     spot.classList.remove('none');
     const bh = coach.getBoundingClientRect().height || 240;
     const below = innerHeight - r.bottom, above = r.top;
