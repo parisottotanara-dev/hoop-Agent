@@ -35,3 +35,4 @@ Servono Node e Playwright (`require('playwright')`). Ogni script si lancia da so
 - `tools/semplicita.js [file.json] [telefono]`: misura la semplicità.
   - Conta i tocchi veri per le azioni principali, i pulsanti e le parole di ogni schermata e le cose nuove da capire nelle prime 3 settimane.
   - Controlla che il fumetto di Gigi non copra il pulsante da toccare. Da provare con "iPhone SE" e "iPhone 15".
+- `tools/test_allstar.js [telefono] [cartella foto]`: All-Star Weekend: inviti con probabilità vere, rinuncia, gare, partita, premi, infortunato sostituito, Lega → Premi, salvataggio vecchio, lega chiusa.
