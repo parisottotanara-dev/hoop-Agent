@@ -35,7 +35,7 @@ Questo file si legge a ogni sessione, quindi resta sotto le 200 righe. I dettagl
 - Quando: ogni generazione oltre una prova singola. Perché: è già successo di spendere circa 1.700 crediti senza chiedere.
 
 **Messaggi e post**
-- Post social, email e caricamenti su itch.io escono solo con l'ok dell'utente. Ai tester si dà il link del sito, mai la copia nella chat.
+- Post social ed email escono solo con l'ok dell'utente. Ai tester si dà il link del sito, mai la copia nella chat.
 - Quando: ogni volta che qualcosa esce dal progetto. Perché: parla a nome suo e non si ritira.
 
 ## Memoria delle chat (chatmap)
@@ -96,7 +96,7 @@ Servono Node e Playwright. L'elenco completo, con quando usare ogni prova, è in
 1. Nella PR: alza il numero di `CACHE` in `sw.js`. Perché: senza, i telefoni restano alla versione vecchia.
 2. Dopo "Pubblica": unisci la PR e controlla che il sito sia aggiornato.
 3. Copia nella chat: `python3 tools/build_artifact.py <file.html>`, poi ripubblica su https://claude.ai/artifact/HK9QifuLeLSMqDC6nJ3BWB.
-4. itch.io: `python3 tools/build_itch.py <file.zip>` e dai lo zip all'utente, che lo carica lui.
+4. Niente itch.io (scelta dell'utente del 25/12/2026): non preparare lo zip e non proporlo, finché non lo chiede lui.
 
 ## Ancora da fare
 - Leggere pareri (https://tally.so/r/GezAle) e statistiche (GoatCounter), soprattutto chi torna il giorno dopo.
@@ -109,7 +109,7 @@ Prima di toccare una parte leggi la sua nota in `note/`. Contiene funzioni, nume
 | Nota | Quando leggerla |
 |---|---|
 | `file.md` | cerchi in quale file sta qualcosa |
-| `pubblicazione.md` | sito, DNS, itch.io, Google, store |
+| `pubblicazione.md` | sito, DNS, Google, store |
 | `account-e-statistiche.md` | accesso, partita online, sicurezza, contatore |
 | `testi.md` | scrivi testi o nomi |
 | `grafica.md` | schermate, figurine, giocatore della Home, tabelloni, mappa |
