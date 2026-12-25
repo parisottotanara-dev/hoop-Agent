@@ -4134,10 +4134,10 @@ function developPlayer(p) {
   if (amb && p.age <= 30 && chance(0.5)) d += 1;
   if (sat) d = d > 0 ? d * 0.6 : d * 1.3;
   if (hasTrait(p, 'festaiolo') && chance(0.3)) d -= 1;
-  d += presGrow(p); // l'allenatore scelto dal presidente
+  d += presGrow(p) + staffGrow(p); // l'allenatore e il preparatore scelti dal presidente
   // il camp estivo, il centro di allenamento e lo staff personale frenano il declino (ma nessuno ferma il tempo)
   if (p.loan && d > 0) d *= 1.3; // un anno in prestito a giocare davvero
-  if (d < 0) d *= Math.max(0.35, careFactor(p) * (p.campBoost ? (p.campBoost === true ? 0.5 : p.campBoost) : 1));
+  if (d < 0) d *= Math.max(0.35, careFactor(p) * staffCare(p) * (p.campBoost ? (p.campBoost === true ? 0.5 : p.campBoost) : 1));
   p.campBoost = false;
   p.ovr = clamp(Math.round(p.ovr + d), 35, 99);
   p.potNote = null;

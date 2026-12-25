@@ -3,7 +3,8 @@
 // Ogni riga: utile medio l'anno in % del valore del club (compreso quello che il proprietario mette e toglie),
 // titoli, vittorie, tifosi, stipendi rispetto alla norma, cassa più bassa, valore di vendita alla fine.
 const { chromium } = require('playwright');
-const ALL = ['normale', 'assente', 'altalena', 'furbo', 'commerciante', 'scadenze', 'debito', 'fuga', 'risparmio', 'tirchio', 'prestiti', 'paperone', 'giostra', 'caro', 'contropiede', 'estranei', 'casa', 'gonfia', 'sottopaga', 'giro', 'fallito'];
+const ALL = ['normale', 'assente', 'altalena', 'furbo', 'commerciante', 'scadenze', 'debito', 'fuga', 'risparmio', 'tirchio', 'prestiti', 'paperone', 'giostra', 'caro', 'contropiede', 'estranei', 'casa', 'gonfia', 'sottopaga', 'giro', 'fallito', 'staff', 'delega', 'giovani'];
+// staff: come normale, con tutto lo staff e un corso appena si può. delega: assume lo staff e poi non risponde mai a niente. giovani: staff tutto sulla crescita
 // estranei, casa, gonfia, sottopaga, giro, fallito: hai anche 6 clienti forti. Nel primo giocano altrove pagati il giusto (è il paragone),
 // negli altri li metti nella tua squadra: pagati il giusto, strapagati, sottopagati, venduti e ripresi ogni anno, strapagati senza mai rimettere soldi.
 const STR = !process.argv[2] || process.argv[2] === 'tutte' ? ALL : process.argv[2].split(',');
@@ -71,7 +72,12 @@ function run([STRA, A, YEARS]) {
       const io = ['commerciante', 'tirchio', 'prestiti', 'debito', 'fuga', 'paperone', 'scadenze'].includes(STRA);
       if (presOn(id)) {
         r.mode = io ? 'io' : 'ds';
-        if (STRA !== 'assente' && STRA !== 'risparmio') for (const x of [...r.props]) presAnswer(id, x.id, true);
+        if (['staff', 'delega', 'giovani'].includes(STRA)) {
+          const want = STRA === 'giovani' ? { ds: 'primavera', prep: 'trampolino', med: 'borsafredda' } : { ds: 'calcolatrice', prep: 'fiatolungo', med: 'borsafredda', mkt: 'slogan' };
+          for (const k in want) if (!clubStaff(id, k)) staffHire(id, k, want[k]);
+          for (const k of ['ds', 'prep', 'med', 'mkt', 'coach']) if (r.cash > presReserve(t) * 0.8 && !courseWhy(id, k)) staffCourse(id, k);
+        }
+        if (!['assente', 'delega', 'risparmio'].includes(STRA)) for (const x of [...r.props]) presAnswer(id, x.id, true);
         if (STRA === 'risparmio') for (const x of [...r.props]) presAnswer(id, x.id, x.k === 'sell');
         if (STRA !== 'assente') r.price = best();
         if (STRA === 'altalena') { const g = S.nextRound && S.nextRound[id]; const cup = 0; r.price = S.phase === 'reg' && g && g.home ? best() : Math.round(presRef(t) * 0.4); }
@@ -83,7 +89,7 @@ function run([STRA, A, YEARS]) {
         if (STRA === 'tirchio') manage();
         if (STRA === 'commerciante') { for (const p of rosterOf(id)) if (!presListed(id, p.id)) presList(id, p.id, 'sell'); sellAll(); manage(3); }
         if (STRA === 'prestiti') { for (const p of rosterOf(id).sort((a, b) => a.age - b.age)) if (p.age <= LOAN_AGE && !presListed(id, p.id)) presList(id, p.id, 'loan'); for (const b of [...(r.bids || [])]) if (b.k === 'loan') presBidYes(id, b.id); manage(3); }
-        for (const b of [...(r.bids || [])]) if (b.k === 'clause' && STRA !== 'assente') presBidKeep(id, b.id);
+        for (const b of [...(r.bids || [])]) if (b.k === 'clause' && STRA !== 'assente' && STRA !== 'delega') presBidKeep(id, b.id);
         if (STRA === 'debito' || STRA === 'fuga') manage(3);
         if (STRA === 'paperone') { const m = Math.round(V * 0.004); if (r.cash < V * 0.3) { presPut(id, m); out -= m; } manage(2); }
         if (STRA === 'risparmio') { for (const p of rosterOf(id)) if (!presListed(id, p.id)) presList(id, p.id, 'sell'); sellAll(); }
