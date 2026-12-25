@@ -20,14 +20,14 @@ const dev = process.argv[2] || 'iPhone 15', out = process.argv[3];
     go('reg', 11);
     // quattro clienti fatti apposta: una stella, un tiratore, uno schiacciatore e un play
     const best = k => asPool().filter(p => !isClient(p) && p.ovr >= 74 && !p.injury).sort((a, b) => asGift(b, k) - asGift(a, k))[0];
-    window.star = take(asTop('E').find(p => !isClient(p))).id;
+    window.star = take(asTop('U').find(p => !isClient(p))).id;
     for (const k of AS_ORDER) take(best(k)).hype = 100;
     S.inbox = []; S.cash = 1e6; advance();
   });
   const inv = await pg.evaluate(() => {
     const A = S.asg, e = [];
     if (S.week !== 12) e.push('settimana ' + S.week);
-    if (A.E.length !== 12 || A.W.length !== 12) e.push('dodici convocati per conference');
+    if (A.U.length !== 12 || A.M.length !== 12 || A.U.some(i => P(i).nat !== 'USA') || A.M.some(i => P(i).nat === 'USA')) e.push('dodici americani e dodici dal resto del mondo');
     for (const k of AS_ORDER) { if (A[k].L.length !== AS_C[k].n) e.push('partecipanti ' + k); if (A[k].L.filter(x => S.clients.includes(x.id)).length > 1) e.push('più di un cliente in ' + k); }
     const ids = AS_ORDER.flatMap(k => A[k].L.map(x => x.id)); if (new Set(ids).size !== ids.length) e.push('lo stesso giocatore in due gare');
     if (S.inbox.length !== 3) e.push('tre inviti attesi, arrivati ' + S.inbox.map(x => x.ev));
@@ -52,15 +52,16 @@ const dev = process.argv[2] || 'iPhone 15', out = process.argv[3];
   const res = await pg.evaluate(() => {
     const A = S.asg, G = A.gm, e = [];
     if (P(star).career.allstar !== before.a + 1) e.push('un infortunato resta All-Star');
-    if ([...G.E, ...G.W].some(x => x.id === star)) e.push('un infortunato non gioca la partita');
-    if (G.E.length !== 12 || G.W.length !== 12) e.push('dodici in campo per parte');
-    if (G.E.reduce((t, x) => t + x.p, 0) !== G.e || G.W.reduce((t, x) => t + x.p, 0) !== G.w) e.push('i punti non tornano');
-    if (G.e === G.w || (G.e > G.w ? 'E' : 'W') !== G.win || !G[G.win].some(x => x.id === G.mvp)) e.push('vincitore o MVP sbagliato');
+    if ([...G.U, ...G.M].some(x => x.id === star)) e.push('un infortunato non gioca la partita');
+    if (G.U.length !== 12 || G.M.length !== 12) e.push('dodici in campo per parte');
+    if (G.U.reduce((t, x) => t + x.p, 0) !== G.u || G.M.reduce((t, x) => t + x.p, 0) !== G.m) e.push('i punti non tornano');
+    if (G.u === G.m || (G.u > G.m ? 'U' : 'M') !== G.win || !G[G.win].some(x => x.id === G.mvp)) e.push('vincitore o MVP sbagliato');
     for (const k of AS_ORDER) { const s = [...A[k].r2].sort((a, b) => k === 'sk' ? a.v - b.v : b.v - a.v); if (s[0].id !== A[k].win || (s[1] && s[1].v === s[0].v)) e.push('vincitore ' + k); }
     for (const r of [...A.t3.r1, ...A.t3.r2]) if ([...r.s].reduce((t, c, i) => t + (+c ? asBall(i) : 0), 0) !== r.v || r.v > 40) e.push('punti da tre');
     if ([...'1'.repeat(27)].reduce((t, c, i) => t + asBall(i), 0) !== 40) e.push('il massimo da tre è 40');
     for (const r of A.dk.r1) if (r.d[0].v + r.d[1].v !== r.v || r.d[0].n === r.d[1].n) e.push('schiacciate');
     if (A.dk.r1.find(x => x.id === dunk).d[0].n !== AS_CAR) e.push('l\'auto promessa');
+    { const c = P(three).career.asr.t3, b = Math.max(...[...A.t3.r1, ...A.t3.r2].filter(x => x.id === three).map(x => x.v)); if (c.n !== 1 || c.b !== b) e.push('statistiche delle gare'); }
     for (const m of A.mine) if (m.me <= 0 || !P(m.pid).career.aw) e.push('premio');
     return e;
   });
@@ -82,6 +83,10 @@ const dev = process.argv[2] || 'iPhone 15', out = process.argv[3];
   await pg.click('#as-close'); ok(await pg.locator('#weekres').isHidden(), 'Continua chiude'); ok(!(await pg.evaluate(() => UI.advancing)), 'il gioco riprende');
   await pg.evaluate(() => { UI.go('league'); UI.awI = null; UI.open('league', 'aw'); }); await pg.waitForTimeout(200);
   ok(await pg.locator('.as-hist').isVisible(), 'Lega → Premi mostra il weekend'); await fits('premi'); await shot('12-lega-premi');
+  await pg.evaluate(() => { UI.player(three, 'car'); document.querySelector('.modal-box dl')?.scrollIntoView(); }); await pg.waitForTimeout(200);
+  ok(/record \d+ punti su 40/.test(await pg.locator('.modal-box').innerText()), 'le gare nella scheda'); await shot('13-scheda'); await pg.evaluate(() => UI.closeModal());
+  // gli stranieri nella lega devono restare circa uno su quattro
+  const fs = await pg.evaluate(() => foreignShare()); ok(fs > 0.16 && fs < 0.35, 'stranieri nella lega: ' + fs);
   await pg.click('#as-again'); ok(await pg.locator('#as-res').isVisible(), 'si può riguardare'); await pg.click('#as-res'); await pg.click('#as-close');
   // salvataggio vecchio, fermo alla 12ª settimana senza convocati; poi lega chiusa senza clienti in America
   const old = await pg.evaluate(() => {

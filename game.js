@@ -130,8 +130,26 @@ const capacity = () => 4 + Math.floor((S.staff.office || 0) * 1.5);
 // quanto piace alle squadre al di là dei numeri: fisso per ogni giocatore
 const newAppeal = () => Math.round((Math.random() + Math.random() - 1) * 12) / 100;
 /* ---------- Nazionalità ---------- */
-function pickNat() {
-  const list = Object.entries(NATIONS).filter(([, n]) => n.w > 0), tot = list.reduce((s, [, n]) => s + n.w, 0);
+// Nella realtà gli stranieri sono circa uno su quattro (125 a inizio 2026-27), e qui deve restare così anche dopo tanti anni
+const FOREIGN = 0.25;
+const isWorld = p => p.nat !== 'USA'; // gioca per il Mondo all'All-Star Game
+// Quanti stranieri nella classe del college: meno quando nella lega sono già troppi, di più quando mancano
+function foreignShare() {
+  const l = Object.values(S.players).filter(p => p.team != null && !p.retired && !isEuT(teamOf(p)));
+  return l.length ? l.filter(isWorld).length / l.length : FOREIGN;
+}
+const foreignCollege = () => clamp(0.08 + (FOREIGN - foreignShare()) * 2, 0.03, 0.4);
+// i ragazzi delle giovanili europee: la prima classe è piena, poi ne nascono meno se in giro ce ne sono già
+// (l'anno dopo la partenza arriverebbero al Draft due classi insieme) o se nella lega gli stranieri sono tanti
+function euKids() {
+  if (!S.turn) return 18;
+  const now = Object.values(S.players).filter(p => p.school && !p.retired && isEuYouth(p)).length;
+  return Math.round(clamp(Math.min(13 + (FOREIGN - foreignShare()) * 100, 26 - now), 5, 18));
+}
+// foreign: la parte di stranieri voluta; senza, valgono i pesi di NATIONS
+function pickNat(foreign) {
+  if (foreign != null && !chance(foreign)) return 'USA';
+  const list = Object.entries(NATIONS).filter(([k, n]) => n.w > 0 && (foreign == null || k !== 'USA')), tot = list.reduce((s, [, n]) => s + n.w, 0);
   let x = Math.random() * tot;
   for (const [k, n] of list) { x -= n.w; if (x <= 0) return k; }
   return 'USA';
@@ -351,8 +369,9 @@ function newGame(agencyName, agentName) {
 }
 
 function genDraftClass() {
+  const foreign = foreignCollege();
   for (let i = 0; i < 72; i++) {
-    const p = newPlayer('prospect');
+    const p = newPlayer('prospect'); setNat(p, pickNat(foreign));
     const tier = Math.random();
     p.ovr = clamp(Math.round((tier < 0.08 ? 66 : tier < 0.3 ? 60 : 54) + gauss() * 4), 42, 74);
     p.pot = clamp(Math.round(p.ovr + rand(6, 28) - (p.age - 19) * 2), p.ovr + 3, 99);
@@ -361,7 +380,7 @@ function genDraftClass() {
     S.players[p.id] = p;
   }
   // ragazzi delle giovanili europee: i più piccoli arrivano al Draft solo a 19 anni
-  if (S.teams.some(t => t.lg)) for (let i = 0; i < 18; i++) {
+  if (S.teams.some(t => t.lg)) for (let i = euKids(); i > 0; i--) {
     const p = newPlayer('prospect');
     setNat(p, pick(EU_FOREIGN.filter(n => n !== 'USA')));
     p.age = randi(16, 20);
@@ -3932,7 +3951,6 @@ function awTxt(c) {
     if (d) o.push(`${d} ${d > 1 ? 'volte' : 'volta'} nei quintetti difensivi${w}`);
   }
   n('asm', 'volta MVP dell\'All-Star Game', 'volte MVP dell\'All-Star Game');
-  n('asd', 'gara delle schiacciate vinta', 'gare delle schiacciate vinte'); n('as3', 'gara del tiro da tre vinta', 'gare del tiro da tre vinte'); n('ass', 'gara di skill vinta', 'gare di skill vinte');
   return o.map(x => ' · ' + x).join('');
 }
 
@@ -4223,6 +4241,8 @@ function offseason() {
   // promemoria: copia la partita ogni tanto
   if (played >= 2 && (S.lastExport == null || S.lastExport < S.season - 1)) addNews('💾 Hai giocato tante stagioni: in Home, sezione Impostazioni, puoi <b>esportare il salvataggio</b>. Se il telefono cancella i dati del sito, con quello riprendi da dove eri.', 'warn');
   const retiredNow = [], dev = [];
+  // se nella lega gli stranieri sono già tanti, quelli forti dei club europei più spesso restano a casa
+  const home = foreignShare() > FOREIGN - 0.02 ? clamp(0.7 + (foreignShare() - FOREIGN) * 3, 0.6, 0.9) : 0;
   for (const p of Object.values(S.players)) {
     if (p.retired) continue;
     p.age++;
@@ -4251,7 +4271,7 @@ function offseason() {
         // chi è da lega americana prova il salto quando scade il contratto
         const own = presOn(t.id);
         if (own && !isClient(p) && !isEuT(t) && presKeeps(p) && p.age < 34 && chance(0.6)) { p.years = randi(1, 3); p.salary = clamp(rs(lgValue(p) * rand(0.95, 1.1), t.id), MIN_SAL, MAX_SAL); }
-        else if (isEuT(t) && !isClient(p) && p.age < 33 && (!own || presKeeps(p)) && chance(p.euLoyal ? 0.95 : p.ovr >= 70 ? 0.2 : 0.6)) { p.years = randi(1, 3); p.salary = clamp(rs(euValue(p) * rand(0.9, 1.1), t.id), EU_MIN, EU_MAX); }
+        else if (isEuT(t) && !isClient(p) && p.age < 33 && (!own || presKeeps(p)) && chance(p.euLoyal ? 0.95 : p.ovr >= 80 ? 0.2 : home && isWorld(p) && p.ovr >= JUMP_MIN ? home : p.ovr >= 70 ? 0.2 : 0.6)) { p.years = randi(1, 3); p.salary = clamp(rs(euValue(p) * rand(0.9, 1.1), t.id), EU_MIN, EU_MAX); }
         else toFA(p);
       }
     }
@@ -5898,6 +5918,7 @@ const UI = {
         ${p.cgp ? `<dt>In carriera</dt><dd>${p.cgp} gare · ${(p.cpts || 0).toLocaleString('it-IT')} pt · ${(p.creb || 0).toLocaleString('it-IT')} rb · ${(p.cast || 0).toLocaleString('it-IT')} as</dd>` : ''}
         ${p.hi && p.hi.pts ? `<dt>Massimi in una partita</dt><dd>${p.hi.pts} pt · ${p.hi.reb || 0} rb · ${p.hi.ast || 0} as</dd>` : ''}
         <dt>Palmarès</dt><dd>${c.seasons} stag. · ${c.titles} titoli · ${c.allstar} All-Star · ${c.mvp} MVP${c.eutitles ? ` · ${c.eutitles} ${c.eutitles > 1 ? 'titoli nazionali' : 'titolo nazionale'} in Europa` : ''}${c.cups ? ` · ${c.cups} ${EU_CUP}` : ''}${awTxt(c)}</dd>
+        ${asCareer(c)}
         ${p.school ? '' : `<dt>In difesa</dt><dd>${defWord(p)}</dd>`}
         ${p.draftPick ? `<dt>Draft</dt><dd>scelta #${p.draftPick}</dd>` : ''}
         <dt>Valore di mercato</dt><dd>${ex ? '' : '~'}${fmtM(shownValue(p))}</dd>

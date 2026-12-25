@@ -1,7 +1,7 @@
 /* Hoop Agent: il weekend dell'All-Star (richiesta dell'utente del 25/12/2026).
-   A metà stagione si decidono convocati (12 per conference) e invitati alle tre gare. Se un tuo cliente è invitato
+   A metà stagione si decidono convocati (12 americani e 12 dal resto del mondo) e invitati alle tre gare. Se un tuo cliente è invitato
    arriva un imprevisto e scegli tu se e come partecipa; a fine settimana si vede il weekend: gara di skill,
-   tiro da tre, schiacciate e la partita Est contro Ovest. I risultati si decidono tutti in allStar(), le schermate
+   tiro da tre, schiacciate e la partita America contro Mondo. I risultati si decidono tutti in allStar(), le schermate
    (AsUI, unito a UI in fondo a game.js) li raccontano soltanto. Tutto sta in S.asg; il riassunto resta in S.awards. */
 'use strict';
 
@@ -11,13 +11,13 @@ const AS_ORDER = ['sk', 't3', 'dk'];
    win: cosa prende chi vince · lose: cosa succede a chi non vince, per ognuno dei due modi di partecipare */
 const AS_C = {
   sk: { t: 'Gara di skill', s: 'Skill', ic: 'target', aw: 'ass', n: 6, fin: 2, low: true, ev: 'gara_skill',
-    win: { hype: 12, rep: 0.8, mor: 4, cash: 15 }, lose: [{ hype: 3 }, { hype: -2, mor: -2 }] },
+    win: { hype: 12, rep: 0.8, mor: 4, cash: 15 }, lose: [{ hype: 3 }, { hype: -1 }] },
   t3: { t: 'Gara del tiro da tre', s: 'Da tre', ic: 'ball', aw: 'as3', n: 8, fin: 3, ev: 'tiro_da_tre',
-    win: { hype: 15, rep: 1, mor: 4, cash: 20 }, lose: [{ hype: 3 }, { hype: -3, mor: -3 }] },
+    win: { hype: 15, rep: 1, mor: 4, cash: 20 }, lose: [{ hype: 3 }, { hype: -1 }] },
   dk: { t: 'Gara delle schiacciate', s: 'Schiacciate', ic: 'flame', aw: 'asd', n: 4, fin: 2, ev: 'gara_schiacciate',
-    win: { hype: 20, rep: 1.5, mor: 4, cash: 25 }, lose: [{ hype: 5 }, { hype: -2 }] },
+    win: { hype: 20, rep: 1.5, mor: 4, cash: 25 }, lose: [{ hype: 5 }, { hype: 1 }] },
 };
-const AS_HURT = { p: 0.1, inj: 2 }; // chi salta sopra l'auto può farsi male, dopo la gara
+const AS_HURT = { p: 0.005, inj: 2 }; // saltando sopra l'auto non si fa male quasi mai nessuno, come nella realtà (scelta dell'utente del 25/12/2026)
 const AS_MVP = { hype: 15, rep: 1.5, mor: 4, cash: 30 };
 const AS_SAFE = ['Bimane all\'indietro', 'Giro completo a una mano', 'Mulino a vento', 'Autopassaggio contro il tabellone', 'Palla sotto le gambe', 'Gomito dentro il ferro', 'Schiacciata a due mani dal fondo'];
 const AS_WILD = ['Salto sopra la mascotte', 'Bendato, e la benda è vera', 'Stacco dalla linea del tiro libero', 'Salto sopra due compagni in piedi', 'Giro completo con palla sotto le gambe', 'Salto sopra un frigorifero'];
@@ -34,10 +34,12 @@ const AS_END = 'Ultimi minuti: adesso difendono tutti, e {A} si è perfino tolto
 
 const asSum = l => l.reduce((a, b) => a + b, 0);
 const asPool = () => Object.values(S.players).filter(p => p.team != null && !p.retired && !isEuT(teamOf(p)));
-// i dodici migliori di ogni conference
-const asTop = c => asPool().filter(p => confOf(teamOf(p)) === c).sort((a, b) => playerScore(b) - playerScore(a));
+// America contro Mondo (scelta dell'utente del 25/12/2026): i dodici migliori di ogni parte
+const AS_SIDE = { U: 'America', M: 'Mondo' };
+const asSide = p => isWorld(p) ? 'M' : 'U';
+const asTop = c => asPool().filter(p => asSide(p) === c).sort((a, b) => playerScore(b) - playerScore(a));
 // in odore di convocazione: non ha senso che chieda di andare in vacanza
-const asLikely = p => { const t = teamOf(p); return !!t && !isEuT(t) && asTop(confOf(t)).slice(0, 12).some(x => x.id === p.id); };
+const asLikely = p => { const t = teamOf(p); return !!t && !isEuT(t) && asTop(asSide(p)).slice(0, 12).some(x => x.id === p.id); };
 
 // Quanto è portato per una gara, da 0 a 1: talento suo (fisso, dall'id), ruolo, età e valutazione
 function asGift(p, k) {
@@ -107,7 +109,7 @@ function asCands(k, out) {
 // quiet: senza inviti (partite salvate a metà settimana, o recupero)
 function asCall(quiet) {
   const host = LT().sort((a, b) => a.id - b.id), A = S.asg = { season: S.season, host: host[(S.season * 7) % host.length].id };
-  for (const c of ['E', 'W']) A[c] = asTop(c).slice(0, 12).map(p => p.id);
+  for (const c of ['U', 'M']) A[c] = asTop(c).slice(0, 12).map(p => p.id);
   const used = new Set();
   for (const k of AS_ORDER) {
     const L = []; let mine = false;
@@ -119,7 +121,7 @@ function asCall(quiet) {
     A[k] = { L };
   }
   if (quiet) return;
-  const stars = [...A.E, ...A.W].map(P).filter(isClient);
+  const stars = [...A.U, ...A.M].map(P).filter(isClient);
   if (stars.length) addNews(`⭐ Convocati per l'All-Star Game: ${stars.map(p => '<b>' + esc(p.name) + '</b>').join(', ')}. Si gioca a fine settimana.`, 'gold');
   for (const k of AS_ORDER) {
     const x = A[k].L.find(e => isClient(P(e.id))), e = EVENTS.find(v => v.id === AS_C[k].ev);
@@ -146,21 +148,21 @@ function asFxText([k, st], inst, now) {
   if (st < 0) return '';
   if (!now) return 'Si gareggia a fine settimana';
   const C = AS_C[k], pr = inst && inst.data.asp ? inst.data.asp[st] : null;
-  return `${pr == null ? 'se vince' : `circa ${Math.round(pr * 100)}% di vincere`}: ${fxText(C.win, inst, now)} · altrimenti: ${fxText(C.lose[st], inst, now)}${k === 'dk' && st ? ` · ⚠️ ${Math.round(AS_HURT.p * 100)}%: si fa male saltando e sta fermo ${AS_HURT.inj} settimane` : ''}`;
+  return `${pr == null ? 'se vince' : `circa ${Math.round(pr * 100)}% di vincere`}: ${fxText(C.win, inst, now)} · altrimenti: ${fxText(C.lose[st], inst, now)}`;
 }
 
 /* ---------- Il weekend ---------- */
 function asGame(A) {
   const lineup = c => {
     const l = A[c].map(P).filter(p => p && !p.retired && p.team != null && !isEuT(teamOf(p))), hurt = l.filter(p => p.injury), ok = l.filter(p => !p.injury);
-    // chi è infortunato resta All-Star ma non gioca: al suo posto un'altra stella della conference
-    const subs = asTop(c).filter(p => !p.injury && !A.E.includes(p.id) && !A.W.includes(p.id)).slice(0, 12 - ok.length);
+    // chi è infortunato resta All-Star ma non gioca: al suo posto un'altra stella della sua parte
+    const subs = asTop(c).filter(p => !p.injury && !A.U.includes(p.id) && !A.M.includes(p.id)).slice(0, 12 - ok.length);
     return { ok: [...ok, ...subs], hurt, all: [...l, ...subs] };
   };
-  const T = { E: lineup('E'), W: lineup('W') }, pts = {}, G = { q: [], hurt: [...T.E.hurt, ...T.W.hurt].map(p => p.id), all: [...T.E.all, ...T.W.all].map(p => p.id) };
-  const str = c => asSum(T[c].ok.map(p => p.ovr)) / Math.max(1, T[c].ok.length), diff = str('E') - str('W');
+  const T = { U: lineup('U'), M: lineup('M') }, pts = {}, G = { q: [], hurt: [...T.U.hurt, ...T.M.hurt].map(p => p.id), all: [...T.U.all, ...T.M.all].map(p => p.id) };
+  const str = c => asSum(T[c].ok.map(p => p.ovr)) / Math.max(1, T[c].ok.length), diff = str('U') - str('M');
   // quanto è in serata: stanotte può esplodere chiunque
-  const heat = {}; for (const c of ['E', 'W']) T[c].ok.forEach((p, i) => { heat[p.id] = Math.pow(Math.max(4, p.ovr - 68), 1.1) * (i < 5 ? 1.5 : 1) * rand(.45, 1.6); pts[p.id] = 0; });
+  const heat = {}; for (const c of ['U', 'M']) T[c].ok.forEach((p, i) => { heat[p.id] = Math.pow(Math.max(4, p.ovr - 68), 1.1) * (i < 5 ? 1.5 : 1) * rand(.45, 1.6); pts[p.id] = 0; });
   const score = (c, n) => {
     const l = T[c].ok, w = asSum(l.map(p => heat[p.id])); let left = n;
     while (left > 0) {
@@ -171,17 +173,30 @@ function asGame(A) {
   };
   const lines = shuffle([...AS_LINES]);
   for (let i = 0; i < 4; i++) {
-    const s = { e: Math.round(clamp(43 + diff * .3 + gauss() * 3.5, 30, 58)), w: Math.round(clamp(43 - diff * .3 + gauss() * 3.5, 30, 58)) };
-    if (i === 3 && asSum(G.q.map(x => x.e)) + s.e === asSum(G.q.map(x => x.w)) + s.w) s[chance(.5) ? 'e' : 'w'] += 2;
-    score('E', s.e); score('W', s.w);
-    const c = chance(.5) ? 'E' : 'W', [a, b] = shuffle([...T[c].ok]);
+    const s = { u: Math.round(clamp(43 + diff * .15 + gauss() * 3.5, 30, 58)), m: Math.round(clamp(43 - diff * .15 + gauss() * 3.5, 30, 58)) };
+    if (i === 3 && asSum(G.q.map(x => x.u)) + s.u === asSum(G.q.map(x => x.m)) + s.m) s[chance(.5) ? 'u' : 'm'] += 2;
+    score('U', s.u); score('M', s.m);
+    const c = chance(.5) ? 'U' : 'M', [a, b] = shuffle([...T[c].ok]);
     s.x = (i === 3 ? AS_END : lines[i]).replace('{A}', a ? a.name : 'Uno').replace('{B}', b ? b.name : 'un compagno');
     G.q.push(s);
   }
-  G.e = asSum(G.q.map(x => x.e)); G.w = asSum(G.q.map(x => x.w)); G.win = G.e > G.w ? 'E' : 'W';
-  for (const c of ['E', 'W']) G[c] = T[c].ok.map(p => ({ id: p.id, n: p.name, tid: p.team, p: pts[p.id] })).sort((a, b) => b.p - a.p);
+  G.u = asSum(G.q.map(x => x.u)); G.m = asSum(G.q.map(x => x.m)); G.win = G.u > G.m ? 'U' : 'M';
+  for (const c of ['U', 'M']) G[c] = T[c].ok.map(p => ({ id: p.id, n: p.name, tid: p.team, p: pts[p.id] })).sort((a, b) => b.p - a.p);
   G.mvp = G[G.win][0].id;
   return G;
+}
+// Le gare nelle statistiche del giocatore: quante ne ha fatte e la prova migliore (career.asr)
+function asStat(k, r, first) {
+  const c = P(r.id).career, o = ((c.asr = c.asr || {})[k] = c.asr[k] || { n: 0, b: null });
+  const v = k === 'dk' ? Math.max(...r.d.map(d => d.v)) : r.v;
+  if (first) o.n++;
+  if (o.b == null || (k === 'sk' ? v < o.b : v > o.b)) o.b = v;
+}
+const AS_BEST = { sk: b => `miglior tempo ${asVal('sk', b)}`, t3: b => `record ${b} punti su 40`, dk: b => `miglior voto ${b} su 50` };
+// le righe nella scheda, in Statistiche
+function asCareer(c) {
+  const a = c.asr || {}, w = c.aw || {}, L = AS_ORDER.filter(k => a[k]).reverse(); if (!L.length) return '';
+  return L.map(k => `<dt>${AS_C[k].t}</dt><dd>${a[k].n} volt${a[k].n > 1 ? 'e' : 'a'}${w[AS_C[k].aw] ? `, ${w[AS_C[k].aw]} vint${w[AS_C[k].aw] > 1 ? 'e' : 'a'}` : ''} · ${AS_BEST[k](a[k].b)}</dd>`).join('');
 }
 // Fine della settimana dell'All-Star: si gioca tutto e si danno i premi
 function allStar() {
@@ -210,6 +225,7 @@ function allStar() {
       }
     }
     Object.assign(A[k], R);
+    for (const r of [...R.r1, ...R.r2]) asStat(k, r, R.r1.includes(r));
     for (const e of L) {
       const p = P(e.id); e.tid = p.team;
       if (e.id === R.win) prize(p, k, AS_C[k].win, e.cash);
@@ -226,14 +242,14 @@ function allStar() {
   for (const p of all) { p.career.allstar++; p.hype = clamp(p.hype + 12, 0, 100); }
   mine.forEach(() => changeRep(1.2));
   chalUpdate('allstar', mine.length, 'set');
-  addNews(`⭐ All-Star Game: ${mine.length ? 'tra i convocati i tuoi ' + mine.map(p => '<b>' + esc(p.name) + '</b>').join(', ') : 'nessun tuo cliente convocato'}. ${G.win === 'E' ? 'Est' : 'Ovest'} batte ${G.win === 'E' ? 'Ovest' : 'Est'} ${Math.max(G.e, G.w)}-${Math.min(G.e, G.w)}.`, mine.length ? 'gold' : '');
+  addNews(`⭐ All-Star Game: ${mine.length ? 'tra i convocati i tuoi ' + mine.map(p => '<b>' + esc(p.name) + '</b>').join(', ') : 'nessun tuo cliente convocato'}. ${G.win === 'U' ? 'L\'America batte il Mondo' : 'Il Mondo batte l\'America'} ${Math.max(G.u, G.m)}-${Math.min(G.u, G.m)}.`, mine.length ? 'gold' : '');
   prize(P(G.mvp), 'gm', AS_MVP);
   if (mine.length) checkGoal('allstar', true);
   ag().allstars = { season: S.season, n: mine.length };
   checkGoal('allstar5', mine.length >= 5);
   A.done = true;
   // il riassunto resta tra i premi dell'anno
-  const W = id => { const p = P(id); return { id, n: p.name, tid: p.team, me: isClient(p) }; }, H = awRec().as = { e: G.e, w: G.w, mvp: W(G.mvp) };
+  const W = id => { const p = P(id); return { id, n: p.name, tid: p.team, me: isClient(p) }; }, H = awRec().as = { u: G.u, m: G.m, mvp: W(G.mvp) };
   for (const k of AS_ORDER) if (A[k]) H[k] = W(A[k].win);
 }
 // si vede con la lega americana aperta, o se c'è di mezzo un tuo cliente
@@ -345,7 +361,7 @@ const AsUI = {
   },
   asScore(G, n) {
     const s = c => asSum(G.q.slice(0, n).map(x => x[c]));
-    return `<div class="as-sb"><div class="${n === 4 && G.win === 'E' ? 'w' : ''}"><small>Est</small><b>${s('e')}</b></div><span>${n === 4 ? 'Finale' : n ? `${n}º quarto` : 'Si comincia'}</span><div class="${n === 4 && G.win === 'W' ? 'w' : ''}"><small>Ovest</small><b>${s('w')}</b></div></div>`;
+    return `<div class="as-sb"><div class="${n === 4 && G.win === 'U' ? 'w' : ''}"><small>America</small><b>${s('u')}</b></div><span>${n === 4 ? 'Finale' : n ? `${n}º quarto` : 'Si comincia'}</span><div class="${n === 4 && G.win === 'M' ? 'w' : ''}"><small>Mondo</small><b>${s('m')}</b></div></div>`;
   },
   asGameStep(n) {
     const a = this.as; if (!a) return; clearTimeout(a.t);
@@ -353,19 +369,19 @@ const AsUI = {
     const five = c => S.asg[c].filter(id => G[c].some(x => x.id === id)).slice(0, 5);
     if (n < 4) {
       this.asBox(`${this.asChips('gm')}<div class="wr-title">All-Star Game</div>${this.asScore(G, n)}
-        <div class="as-five">${['E', 'W'].map(c => `<div>${five(c).map(id => `<span class="${S.clients.includes(id) ? 'mine' : ''}">${avatarSVG(P(id), 40)}</span>`).join('')}</div>`).join('')}</div>
-        <div class="as-feed">${n ? G.q.slice(0, n).map((q, i) => `<p><b>${i + 1}º quarto, ${q.e}-${q.w}.</b> ${esc(q.x)}</p>`).reverse().join('') : '<p>Palla a due. Qualcuno sta ancora firmando autografi.</p>'}</div>
+        <div class="as-five">${['U', 'M'].map(c => `<div>${five(c).map(id => `<span class="${S.clients.includes(id) ? 'mine' : ''}">${avatarSVG(P(id), 40)}</span>`).join('')}</div>`).join('')}</div>
+        <div class="as-feed">${n ? G.q.slice(0, n).map((q, i) => `<p><b>${i + 1}º quarto, ${q.u}-${q.m}.</b> ${esc(q.x)}</p>`).reverse().join('') : '<p>Palla a due. Qualcuno sta ancora firmando autografi.</p>'}</div>
         <div class="wr-foot as-foot"><button class="btn primary wr-go" id="as-go" onclick="UI.asGameStep(${n + 1})">Avanti ▶</button>
         <button class="btn" id="as-end" onclick="UI.asGameStep(4)">Vai al finale</button></div>`);
       a.t = setTimeout(() => { if (this.as === a && document.querySelector('.as-sb')) this.asGameStep(n + 1); }, n ? 4200 : 2200);
       return;
     }
-    const m = G[G.win][0], sh = this.asSh || (this.asSh = 'E');
-    const mine = ['E', 'W'].flatMap(c => G[c].filter(x => S.clients.includes(x.id)));
+    const m = G[G.win][0], sh = this.asSh || (this.asSh = 'U');
+    const mine = ['U', 'M'].flatMap(c => G[c].filter(x => S.clients.includes(x.id)));
     this.asBox(`${this.asChips('gm')}<div class="wr-title">All-Star Game</div>${this.asScore(G, 4)}
       <div class="cup-champ as-champ">${avatarSVG(P(m.id), 62)}<div><small>MVP della partita</small><b class="tap" role="button" onclick="UI.player(${m.id})">${esc(m.n)}</b><span>${m.p} punti</span>${this.asMoney('gm', m.id)}</div>${ic('crown')}</div>
       ${mine.length ? `<div class="dn-head">I tuoi</div><div class="dn-list">${mine.map(x => this.asPt(x)).join('')}</div>` : ''}
-      <div class="seg aw-seg">${['E', 'W'].map(c => `<button class="${sh === c ? 'on' : ''}" onclick="UI.asSh='${c}';UI.asKeep(()=>UI.asGameStep(4))">${CONF_NAME[c]}</button>`).join('')}</div>
+      <div class="seg aw-seg">${['U', 'M'].map(c => `<button class="${sh === c ? 'on' : ''}" onclick="UI.asSh='${c}';UI.asKeep(()=>UI.asGameStep(4))">${AS_SIDE[c]}</button>`).join('')}</div>
       <div class="dn-list">${G[sh].map(x => this.asPt(x)).join('')}</div>
       <div class="wr-foot"><button class="btn primary wr-go" id="as-go" onclick="UI.asRecap()">Riassunto ▶</button></div>`);
   },
@@ -384,7 +400,7 @@ const AsUI = {
   // i vincitori di un anno: nel riassunto e in Lega → Premi
   asHist(H) {
     const row = (l, w, icn) => w ? `<div class="as-row ${w.me ? 'mine' : ''}"><span class="as-ic">${ic(icn)}</span><span class="as-n"><small>${l}</small><b ${S.players[w.id] ? `class="tap" role="button" onclick="UI.player(${w.id})"` : ''}>${esc(w.n)}</b></span><span class="as-t">${esc(S.teams[w.tid] ? S.teams[w.tid].abbr : '')}</span></div>` : '';
-    return `<div class="dn-list as-hist">${AS_ORDER.map(k => row(AS_C[k].t, H[k], AS_C[k].ic)).join('')}${row(`All-Star Game, ${H.e > H.w ? `Est ${H.e}, Ovest ${H.w}` : `Ovest ${H.w}, Est ${H.e}`}. MVP`, H.mvp, 'crown')}</div>`;
+    return `<div class="dn-list as-hist">${AS_ORDER.map(k => row(AS_C[k].t, H[k], AS_C[k].ic)).join('')}${row(`All-Star Game, ${H.u > H.m ? `America ${H.u}, Mondo ${H.m}` : `Mondo ${H.m}, America ${H.u}`}. MVP`, H.mvp, 'crown')}</div>`;
   },
   // il riquadro in Lega → Premi
   asYear(R) {
