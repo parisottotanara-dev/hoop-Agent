@@ -1,0 +1,35 @@
+# Nota: prove
+
+Servono Node e Playwright (`require('playwright')`). Ogni script si lancia da solo, per esempio `node tools/test_phases.js`.
+- `tools/test_phases.js`: apre tutte le schermate per 2 stagioni e carica un salvataggio vecchio. **Da lanciare sempre.**
+- `tools/test_tutorial.js [telefono]`: ogni passo del tutorial e delle missioni deve indicare qualcosa di visibile, senza che il fumetto lo copra. Da provare anche con "iPhone SE".
+- `tools/test_novita.js`: novità che si sbloccano, prima stagione (esplosione del ragazzo, colpo di scena, sfida facile), Mercato con i lucchetti in fondo, riga delle spese nello Staff, consiglio che vale una volta, assalto dei rivali, traguardi da leggenda, Hall of Fame e record, salvataggio vecchio con tutto visibile.
+- `tools/test_overflow.js`: nessuna schermata deve uscire dai bordi.
+- `tools/test_save.js`: esporta e reimporta il salvataggio.
+- `tools/test_trade.js`: lista delle squadre con i bisogni, proposta di scambio, rose aggiornate e giudizio dopo 8 settimane.
+- `tools/test_scelte.js`: scambio a pacchetto con scelte al Draft, scelta usata da chi la possiede, scambi tra squadre da sole.
+- `tools/test_svincolati.js`: sondaggio di 5 squadre, giudizio del giocatore, proposta di contratto, firma, mercato aperto nelle prime settimane di stagione.
+- `tools/test_logica.js [stagioni]`: i 23 errori di logica corretti il 23/12/2026 (nomi e numeri doppi, imprevisti fuori stagione, infortunati in campo, offerte e cessioni a mercato chiuso, promesse, presidente, salvataggio vecchio). **Da lanciare quando si toccano imprevisti, infortuni, mercato o nomi.**
+- `tools/test_offerte.js [partite] [stagioni]`: tante settimane con tanti clienti: ogni offerta aperta è coperta dai soldi della squadra, accettata si firma sempre, e gli altri "sì" (agenzia piena, presidente senza soldi, rinnovo dopo uno scambio) non finiscono nel nulla. **Da lanciare quando si toccano offerte, mercato o scambi.**
+- `tools/test_europa.js [telefono]`: partenza in Europa con la lega chiusa, 5 campionati da 12, giocatori della lega che non rispondono, stagione con Coppa e Final Four, porta che si apre con la reputazione, Mappa dei clienti (mondo, Italia ingrandita, Stati Uniti, origini) e niente fuori dallo schermo.
+- `tools/test_torna_europa.js [telefono] [cartella foto]`: un americano da 84 che vuole l'Europa: pulsante nella scheda e nel riquadro rosso, penale, offerte dei club europei, firma; mercato chiuso con il motivo; chi non vuole l'Europa ha solo lo scambio.
+- `tools/test_finalfour.js [telefono] [cartella foto]`: con la lega chiusa niente schermata dei playoff né serata del Draft ("Fine stagione" ed "Estate"); Final Four da guardare (diretta con il punteggio giusto, "Solo il risultato", campione, "Rivedi" dalla Lega), interruttore nelle Impostazioni, salvataggio vecchio.
+- `tools/test_voce.js [telefono] [cartella foto]`: ogni fumetto del tutorial e delle missioni fa partire la sua frase, c'è un file per ognuno, l'altoparlante spegne la voce e il gioco se lo ricorda.
+- `tools/test_imprevisti.js [telefono] [cartella foto]`: lo scout che trova un ragazzo e l'esito in Home con "Vai al giocatore", il gemello, la cessione, il cambio di college, gli imprevisti sugli sponsor.
+- `tools/test_account.js [telefono] [cartella foto]`: account con Firebase finto e due telefoni: benvenuto, errori dell'email, partita che va online da sola, ritrovata sull'altro telefono, presa da sola se più nuova, scelta tra due partite diverse, uscita e cancellazione, gioco senza account.
+- `tools/test_contatore.js`: il contatore delle visite (apertura da icona o browser, chi gioca davvero, chi torna, provenienza dai link dei social), con sito e GoatCounter finti.
+- `tools/test_premi.js [telefono] [cartella foto]`: premi di fine anno: quintetti giusti, soldi a cliente e agente, serata dei premi con lega chiusa e aperta, Lega → Premi, salvataggio vecchio.
+- `tools/test_presidente.js [telefono] [cartella foto]`: compra il 100% di un club, apre l'ufficio e prova allenatore, mercato (da solo e col direttore sportivo), biglietti, tifosi, cassa, una stagione intera e il salvataggio.
+- `tools/test_interruttore.js [telefono] [cartella foto]`: interruttore procuratore e presidente, offerta a un cliente (sì, no, strapagato), clausola, mandarlo via, debiti, squadra venduta.
+- `tools/test_rosa.js [telefono] [cartella foto]`: rosa sul campo (cinque titolari al loro posto, panchina, infortunati, posto vuoto) e ordine dei clienti.
+- `tools/test_rookie.js [telefono] [cartella foto]`: un rookie pagato poco non si intristisce e non chiede la cessione, dice una volta sola che a fine contratto prova il mercato, e alla scadenza diventa svincolato; salvataggio vecchio con la richiesta "per i soldi".
+- `tools/test_playoff.js`: tabellone, partita in diretta (il risultato della telecronaca deve tornare con il tabellino), simulazioni e campioni.
+- `tools/audit.js 50`: simula 50 stagioni e controlla che la lega resti sana (stipendi, rose, talento, promesse mantenibili). **Da lanciare dopo ogni cambio di bilanciamento.**
+- `tools/exploit.js 12 [strategia]`: 11 bot con strategie diverse (camp, accademia, prestiti, bluff, avidità, investimenti, spendaccione…) cercano meccaniche troppo forti. I risultati cambiano molto da una partita all'altra: guarda le tendenze, non il singolo numero.
+- `tools/simula.js <profilo> [partite] [stagioni] [file.json]`: tante partite con un tipo di giocatore. I profili sono `principiante` (segue "Cosa fare ora"), `impaziente` (compra subito tutto lo staff) ed `esperto`, più 15 cercatori di trucchi (affondo, sondaggio, scambi, camp, accademia, prestiti, avido, bonus, bluff, consigli, quote, imprevisti, lusso, presidente, favori).
+  - Misura quando arriva il primo cliente da 80, 85 e 90+, i fallimenti, cassa e reputazione per stagione, le settimane senza niente da fare, i momenti forti, da dove arrivano soldi e reputazione.
+  - Non disegna la pagina e non salva a ogni settimana: 20 stagioni durano 10-20 secondi. Per tante partite lancia più processi in parallelo, con 4 alla volta.
+- `tools/severo_presidente.js <strategie|tutte> [stagioni] [club] [ripetizioni]`: 19 modi di sfruttare l'ufficio del presidente, compresi quelli con i propri clienti (strapagati, sottopagati, venduti e ripresi), (non fare niente, svuotare la rosa, debiti, fuga vendendo quote, trucchi sui biglietti, compravendite…) con utile, titoli, tifosi e cassa. Da lanciare quando cambiano i conti del club.
+- `tools/semplicita.js [file.json] [telefono]`: misura la semplicità.
+  - Conta i tocchi veri per le azioni principali, i pulsanti e le parole di ogni schermata e le cose nuove da capire nelle prime 3 settimane.
+  - Controlla che il fumetto di Gigi non copra il pulsante da toccare. Da provare con "iPhone SE" e "iPhone 15".

@@ -173,7 +173,7 @@ def private_url(root):
 
 CM_REL = os.path.join('.claude', 'skills', 'chatmap', 'scripts', 'chatmap.py')
 PRIV_MISSING = ("La mappa delle chat è privata e su questo computer non c'è ancora. Prima di tutto scaricala: "
-                "strumento Artifact, action read, url {url}, path mappa.json; poi "
+                "con lo strumento per gli artifact che hai (il nome cambia da una sessione all'altra), url {url}, file mappa.json; poi "
                 "`python3 {cm} privata --importa <file scaricato>`. "
                 "Solo per ricominciare da zero, perdendo la storia, usa --fresh.")
 
@@ -606,8 +606,14 @@ def merge_notes(n, frag, known_ids=None):
         by_id = {x.get('id'): x for x in items if x.get('id')}
         nums = [int(re.sub(r'\D', '', x['id']) or 0) for x in items if x.get('id')]
         nxt = max(nums or [0])
+        same = lambda t: ' '.join((t or '').lower().split()).rstrip('.')
+        texts = {same(x.get('testo')): x['id'] for x in items if x.get('id') and x.get('testo')}
         for x in frag.get(key) or []:
             x = dict(x)
+            # stesse note unite due volte: la regola c'è già, non se ne crea un'altra
+            if x.get('id') not in by_id and same(x.get('testo')) in texts:
+                warn.append(f"già presente, non aggiunta: {texts[same(x['testo'])]}")
+                continue
             if x.get('id') in by_id:
                 by_id[x['id']].update({k: v for k, v in x.items() if v is not None})
             else:
@@ -615,6 +621,8 @@ def merge_notes(n, frag, known_ids=None):
                 x['id'] = x.get('id') or f'{prefix}{nxt:02d}'
                 items.append(x)
                 by_id[x['id']] = x
+                if x.get('testo'):
+                    texts[same(x['testo'])] = x['id']
     for tid in {t for r in n['richieste'].values() for t in r.get('temi', [])} - set(n['temi']):
         warn.append(f'tema senza definizione: {tid}')
     return warn
@@ -1672,7 +1680,7 @@ def cmd_privata(a):
             with open(os.path.join(pub, 'prove.json'), 'w', encoding='utf-8') as fh:
                 json.dump({'tipo': 'chatmap-prove', 'file': prove}, fh, ensure_ascii=False, indent=1)
             files['prove.json'] = os.path.join(pub, 'prove.json')
-        print('Pronta da pubblicare. Strumento Artifact, action publish:')
+        print('Pronta da ripubblicare sullo stesso indirizzo, con lo strumento per gli artifact che hai (la pagina come index.html):')
         print(f"  url: {url}" if url and url.startswith('http') else
               '  url: nessuno, è la prima volta (aggiungi icon "map" e una description; poi scrivi l\'indirizzo in .claude/chatmap.json)')
         print(f"  file_path: {os.path.join(pub, 'pagina.html')}")
@@ -1686,7 +1694,7 @@ def cmd_privata(a):
         return 0
     print(f'La mappa è privata, nell\'artifact {url}; qui è ' +
           ('scaricata.' if os.path.exists(gpath) else 'ancora da scaricare.'))
-    print(f'Inizio sessione: strumento Artifact, action read, url {url}, path mappa.json; '
+    print(f'Inizio sessione: con lo strumento per gli artifact che hai scarica mappa.json da {url}; '
           f'poi `python3 {CM_REL} privata --importa <file scaricato>`.')
     print(f'Fine lavoro: `python3 {CM_REL} update`, le note con digest e annotate, poi '
           f'`python3 {CM_REL} privata --esporta` e pubblica come dice.')

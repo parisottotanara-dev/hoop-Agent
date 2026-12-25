@@ -28,7 +28,7 @@ Ogni richiesta ha un id stabile (`R001`, `R002`…), le regole `D01`…, le cose
 
 All'inizio di una sessione, dopo una compattazione, o appena ti serve sapere cosa è successo prima:
 
-0. Se `.claude/chatmap/` non c'è ma il progetto ha `.claude/chatmap.json` con `privata`, la mappa è privata e va scaricata: strumento Artifact, `action: read`, l'url scritto lì e `path: mappa.json`, poi `python3 $CM privata --importa <file scaricato>`. L'hook di avvio lo ricorda con l'indirizzo giusto.
+0. Se `.claude/chatmap/` non c'è ma il progetto ha `.claude/chatmap.json` con `privata`, la mappa è privata e va scaricata: con lo strumento per gli artifact che hai in questa sessione (si può chiamare `Artifact` con `action: read`, oppure `read_file` di un connettore, chiedendo il file salvato con `paths`) scarica `mappa.json` dall'url scritto lì, poi `python3 $CM privata --importa <file scaricato>`. L'hook di avvio lo ricorda con l'indirizzo giusto.
 1. Leggi `.claude/chatmap/CHAT_MAP.md`. Le regole in cima valgono come istruzioni dell'utente: rispettale.
 2. Per i dettagli usa i comandi, che stampano solo ciò che serve entro un budget di token:
 
@@ -90,11 +90,12 @@ Come scrivere note utili:
 - **esito**: una o due frasi su cosa è cambiato davvero, con i numeri importanti. È ciò che leggerà la sessione futura.
 - **corregge / riprende**: quando una richiesta cambia o completa una precedente. Così si vede la storia di una scelta.
 - **decisioni**: solo regole o preferenze che l'utente ha espresso e che devono guidare il lavoro futuro ("niente spiegazioni tecniche nel gioco", "premi non troppo alti"), con il `perche` se c'è. Se una regola nuova ne annulla una vecchia, metti `"stato": "superata"` sulla vecchia e `"sostituisce": "D15"` sulla nuova.
+- **niente doppioni**: una regola o una cosa da fare con lo stesso testo di una già presente non viene aggiunta. Per cambiarne una, passa il suo `id`.
 - **aperti**: cose da fare rimaste in sospeso, anche quelle che toccano all'utente. Quando sono fatte, chiudile con `"stato": "chiuso"`.
 
 Poi salvala fuori dal container, che prima o poi sparisce insieme alla trascrizione:
 
-- **mappa privata** (c'è `.claude/chatmap.json` con `privata`): `python3 $CM privata --esporta`, poi pubblica con lo strumento Artifact i file che indica, sullo stesso url. Mai il commit di `.claude/chatmap/`.
+- **mappa privata** (c'è `.claude/chatmap.json` con `privata`): `python3 $CM privata --esporta`, poi ripubblica i file che indica sullo stesso url, con lo strumento per gli artifact che hai (`Artifact` con `action: publish`, oppure `publish_files`: la pagina va come `index.html`). Mai il commit di `.claude/chatmap/`.
 - **mappa nel repository** (nessuna impostazione): fai il commit di `.claude/chatmap/` insieme al resto del lavoro.
 
 ## 3. Sempre attiva (hook)
@@ -131,7 +132,7 @@ Per tenerla privata: `privata --esporta` e pubblica i file in un artifact (priva
 | `explain X` | Un nodo per id (`R052`, `D16`, `T:playoff`) o per nome (`happiness`). |
 | `path A B` | Il percorso più corto tra due nodi, con l'anello più debole. |
 | `stats` | Numeri della mappa e quanti token risparmia. |
-| `privata` | Mappa privata: senza opzioni dice dove sta; `--importa FILE` unisce il pacchetto scaricato (`mappa.json`, oppure `prove.json` per rimettere i casi di prova); `--esporta` prepara i file da ripubblicare e stampa i parametri per lo strumento Artifact. |
+| `privata` | Mappa privata: senza opzioni dice dove sta; `--importa FILE` unisce il pacchetto scaricato (`mappa.json`, oppure `prove.json` per rimettere i casi di prova); `--esporta` prepara i file da ripubblicare e stampa i parametri per lo strumento degli artifact. |
 | `hook pre-compact` / `hook session-start` | Per gli hook di Claude Code. Non falliscono mai. |
 
 Se una trascrizione non viene trovata (sessione aperta in una cartella lontana dal progetto), passala con `--transcript`. Se il repository è stato clonato senza tutta la storia, i commit vecchi restano comunque in `graph.json` dall'analisi precedente.
