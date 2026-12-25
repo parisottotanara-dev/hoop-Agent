@@ -1874,6 +1874,8 @@ const WHO_TXT = { player: 'il giocatore', team: 'la squadra', brand: 'lo sponsor
 // Probabilità che la controparte accetti: base della scelta, corretta dal rapporto (±35 punti).
 function askProb(base, who, inst, p) { return clamp(base + (relOf(who, inst, p) - 50) / 100 * 0.7, 0.05, 0.95); }
 
+// i ragazzi delle giovanili europee non vanno al college
+const youthText = (x, p) => p && p.school && isEuYouth(p) ? x.replace(/\bal college\b/g, 'nelle giovanili').replace(/\b([iI]l|[dD]el) college\b/g, (m, a) => a + ' club').replace(/\bcollege\b/g, 'club') : x;
 function createEvent(e, p) {
   const leagueNames = new Set(Object.values(S.players).map(x => x.name));
   // l'avversario gioca nella sua stessa lega, in un'altra squadra: in Europa i più forti stanno sotto gli 80
@@ -1894,8 +1896,7 @@ function createEvent(e, p) {
   if (e.cond && e.cond.sponsor && p) d.b = pick(p.sponsors).brand;
   // il valore dello sponsor dipende dal livello del giocatore e dal rapporto col marchio
   if (p) { d.value = spRound(sponsorValue(p) * (0.8 + brandRel(d.b) / 250)); d.years = randi(1, 3); }
-  // i ragazzi delle giovanili europee non vanno al college
-  const yt = x => p && p.school && isEuYouth(p) ? x.replace(/\bal college\b/g, 'nelle giovanili').replace(/\b([iI]l|[dD]el) college\b/g, (m, a) => a + ' club').replace(/\bcollege\b/g, 'club') : x;
+  const yt = x => youthText(x, p);
   S.inbox.push({ id: S.nextEv++, ev: e.id, rare: !!e.rare, pid: p ? p.id : null, ico: e.ico, title: yt(fillText(e.title, d)), text: yt(fillText(e.text, d)), data: d });
   S.recentEv.push(e.id);
   if (S.recentEv.length > 45) S.recentEv.shift();
@@ -2140,14 +2141,22 @@ function resolveEvent(instId, idx) {
     if (ch.ask) good = true;
     fx = fxText(f, inst);
   }
-  // com'è andata, raccontato: la frase dell'esito se c'è, altrimenti quella di sempre
-  const story = good == null ? '' : fillText((good ? ch.ok : inst.data.sp === 0 && ch.koNo || ch.ko) || '', inst.data)
-    || (ch.ask && !ch.fx.odds ? (good ? 'Ha accettato!' : `${WHO_TXT[ch.ask].replace(/^./, c => c.toUpperCase())} non ha accettato.`)
+  // com'è andata, raccontato: ogni scelta ha la sua frase (end se era sicura, ok/ko se era incerta, endRisk se il rischio si avvera)
+  const tell = t => youthText(fillText((Array.isArray(t) ? t[chance(t[0]) ? 1 : 2] : t) || '', inst.data), p);
+  let story = tell(good == null ? ch.end : good ? ch.ok : inst.data.sp === 0 && ch.koNo || ch.ko)
+    || (good == null ? '' : ch.ask && !ch.fx.odds ? (good ? 'Ha accettato!' : `${WHO_TXT[ch.ask].replace(/^./, c => c.toUpperCase())} non ha accettato.`)
       : good ? 'È andata bene!' : 'Non è andata come speravi.');
   let risk = '';
   if (ch.risk && p && !(ch.risk.fx.dropSponsor && !p.sponsors.length) && chance(ch.risk.p)) {
     applyFx(ch.risk.fx, inst, p);
-    risk = `${ch.risk.note.replace(/^./, c => c.toUpperCase())}: ${fxText(ch.risk.fx, inst)}`;
+    risk = fxText(ch.risk.fx, inst);
+    if (good == null) {
+      story = tell(ch.endRisk);
+      // a volte la sorpresa è bella (il pubblico che apprezza): allora gli effetti stanno con gli altri, non in rosso
+      good = !ch.risk.fx.inj && !ch.risk.fx.dropSponsor && Object.values(ch.risk.fx).every(v => v > 0);
+      if (good) { fx = [fx, risk].filter(Boolean).join(' · '); risk = ''; }
+    }
+    else story += ' ' + tell(ch.endRisk);
   }
   S.inbox = S.inbox.filter(x => x.id !== instId);
   const label = chLabel(ch, inst);
