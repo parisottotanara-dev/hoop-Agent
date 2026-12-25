@@ -55,16 +55,16 @@ const DEV = process.argv[2] || 'iPhone 15', SHOTS = process.argv[3];
 
   // mandarlo via
   const out = await pg.evaluate(() => {
-    const p = P(C); p.presIn = null; p.presOut = null; p.salary = Math.min(p.salary, marketValue(p, TID)); p.years = 2; for (const t of euTeams()) if (t.id !== TID) t.budget += 4;
+    const p = P(C); p.presIn = null; p.presOut = null; p.morale = 90; p.salary = Math.min(p.salary, marketValue(p, TID)); p.years = 2; for (const t of euTeams()) if (t.id !== TID) t.budget += 4;
     for (const t of euTeams().filter(t => t.id !== TID).slice(0, 40)) { const l = rosterOf(t.id).filter(x => !isClient(x)).sort((a, b) => a.ovr - b.ovr); if (l.length >= 13) toFA(l[0]); }
     while (rosterOf(TID).length <= presMin(TID)) Object.values(S.players).filter(q => q.team == null && !q.school && !q.retired && !isClient(q) && q.ovr < 60)[0].team = TID;
-    const f = [1, 0.3, 0, -1, null].map(x => presSendHit(p, x)); return { n: presSendTeams(p, TID).length, f };
+    const f = [1, 0.3, 0, -1, null].map(x => presSendHit(p, x)); pres(TID).cash = 2e6; const l = presList(TID, C, 'sell'); let g = 0; while ((pres(TID).bids || []).filter(b => b.pid === C).length < 2 && g++ < 60) presMarketWeek(TID); return { n: pres(TID).bids.filter(b => b.pid === C).length, f, l: l.msg };
   });
   ok(out.n > 1 && out.f.every((v, i) => v > 0 && (!i || v > out.f[i - 1])), 'il danno deve crescere se la squadra non gli piace: ' + JSON.stringify(out));
-  await pg.evaluate(() => UI.presOut(C)); await see('i7-via');
-  const o1 = await pg.evaluate(() => { window.O = presSendTeams(P(C), TID)[0]; return { m: P(C).morale, cash: pres(TID).cash }; });
-  await pg.click('.pr-to .btn >> nth=0'); await pg.click('#pr-ok');
-  ok(await pg.evaluate(o => P(C).team === O.t.id && pres(TID).cash === o.cash + O.fee && P(C).morale < o.m, o1), 'mandarlo via: squadra nuova, soldi al club, rapporto giù');
+  await pg.evaluate(() => UI.presOut(C)); await see('i7-via'); await pg.evaluate(() => UI.presGo('mkt')); await see('i7b-offerte');
+  const o1 = await pg.evaluate(() => { window.O = pres(TID).bids[0]; return { m: P(C).morale, cash: pres(TID).cash }; });
+  await pg.click('.pr-bid .pr-yes >> nth=0');
+  ok(await pg.evaluate(o => P(C).team === O.to && pres(TID).cash === o.cash + O.fee && P(C).morale < o.m, o1), 'mandarlo via: squadra nuova, soldi al club, rapporto giù');
   ok(await pg.evaluate(() => /mandato via/.test(presCliWhy(P(C), TID))), 'chi è stato mandato via non torna subito');
   const free = await pg.evaluate(() => { const p = P(A), m = p.morale; const x = Object.values(S.players).filter(q => q.team == null && !q.school && !q.retired && !isClient(q) && q.ovr < 60).slice(0, 2); for (const q of x) q.team = TID; pres(TID).cash = 9e6; const r = presSend(TID, A, null); return { r: r.done, via: p.team == null, giu: m - p.morale }; });
   ok(free.r && free.via && free.giu >= 20, 'lasciarlo libero è il danno più grande: ' + JSON.stringify(free));
