@@ -117,7 +117,7 @@ function staffWeek(tid) {
 function clubFx(tid, role) {
   const n = v => stepTxt(Math.round(v * 10) / 10), pc = v => n(v * 100) + '%', sg = v => (v < 0 ? '−' : '+') + n(Math.abs(v));
   if (role === 'coach') { const v = coachV(pres(tid)), g = coachKids(v); return [`Forza della squadra ${sg(coachWin(v))}`, Math.abs(g) < 0.02 ? 'I ragazzi crescono come al solito' : `D'estate, fino a 23 anni: ${pc(Math.abs(g))} di probabilità di ${g < 0 ? 'perdere un punto' : 'un punto in più'}`, `Umore dei tuoi clienti ${sg(coachMood(v))} a settimana`]; }
-  if (role === 'ds') return [staffWide(tid) === 1 ? 'Vi propone sempre il migliore disponibile' : `Vi propone uno dei primi ${staffWide(tid)} disponibili, non sempre il migliore`, `Stipendi più bassi del ${pc(staffSave(tid))}`, `Convince a restare chi volete tenere ${pc(staffKeep(tid))} delle volte`];
+  if (role === 'ds') return [staffWide(tid) === 1 ? 'Vi propone sempre il migliore disponibile' : `Vi propone uno dei primi ${staffWide(tid)} disponibili, non sempre il migliore`, `Stipendi più bassi del ${pc(staffSave(tid))}`, `Convince a restare chi volete tenere il ${pc(staffKeep(tid))} delle volte`];
   if (role === 'prep') return [`D'estate, fino a 23 anni: ${pc(growOdds(tid, true))} di probabilità di un punto in più`, `D'estate, dai 24 ai 30: ${pc(growOdds(tid, false))} di probabilità di un punto in più`, `Forza della squadra ${sg(LEGS * staffK(tid, 'prep', 2))} da metà stagione`];
   if (role === 'med') return [`Infortuni dei tuoi clienti più corti del ${pc(1 - staffSafe({ team: tid }))}`, `${pc(healOdds(tid))} di probabilità a settimana di accorciare uno stop`, `Il calo dell'età rallenta del ${pc(1 - staffCare({ team: tid }))}`];
   return [`Spettatori: ${pc(staffFill(tid))} di posti pieni in più`, `Tv, sponsor e magliette: +${pc(staffGain(tid))}`, `Umore dei tifosi +${staffFans(tid)}`];
@@ -206,8 +206,8 @@ Object.assign(PresUI, {
   // le tre voci: per chi lavora già da voi anche l'effetto e il corso
   stVoci(role, v, tid) {
     const fx = tid != null ? clubFx(tid, role) : null, up = fx && !courseWhy(tid, role);
-    return `<div class="st-vv">${v.map((x, i) => `<div class="st-v"><span>${VOCI[role][i]}</span><i class="st-b"><i class="${x >= 80 ? 'hi' : x < 60 ? 'lo' : ''}" style="width:${x}%"></i></i><b>${x}</b>${up ? `<button type="button" class="st-up" ${x >= VOCE_MAX ? 'disabled' : ''} onclick="UI.presAskCourse(${tid},'${role}',${i})" aria-label="Corso di ${VOCI[role][i]}">+${CORSO_UP}</button>` : ''}${fx ? `<small>${fx[i]}</small>` : ''}</div>`).join('')}</div>
-      ${fx ? `<p class="mu">${courseWhy(tid, role) || `Puoi mandarlo a un corso: scegli la voce con +${CORSO_UP}. Uno a stagione, ${fmt$(courseCost(tid, role))}.`}</p>` : ''}`;
+    return `<div class="st-vv">${v.map((x, i) => `<div class="st-v"><span>${VOCI[role][i]}</span><i class="st-b"><i class="${x >= 80 ? 'hi' : x < 60 ? 'lo' : ''}" style="width:${x}%"></i></i><b>${x}</b>${up ? `<button type="button" class="st-up" ${x >= VOCE_MAX ? 'disabled' : ''} onclick="UI.presAskCourse(${tid},'${role}',${i})" aria-label="Corso di ${VOCI[role][i]}">+${Math.max(0, courseTo(x) - x)}</button>` : ''}${fx ? `<small>${fx[i]}</small>` : ''}</div>`).join('')}</div>
+      ${fx ? `<p class="mu">${courseWhy(tid, role) || `Puoi mandarlo a un corso: tocca il + della voce che vuoi. Uno a stagione, ${fmt$(courseCost(tid, role))}.`}</p>` : ''}`;
   },
   presAskCourse(tid, role, i) {
     const v = staffV(tid, role), to = v.map((x, j) => j === i ? courseTo(x) : x), t = S.teams[tid], old = role === 'coach' ? pres(tid).coach.sal : clubStaff(tid, role).sal, sal = role === 'coach' ? Math.max(old, coachSal(t, pres(tid).coach.k, to)) : staffSal(t, to);
