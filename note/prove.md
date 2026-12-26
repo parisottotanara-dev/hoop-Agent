@@ -3,6 +3,7 @@
 Servono Node e Playwright (`require('playwright')`). Ogni script si lancia da solo, per esempio `node tools/test_phases.js`.
 - `tools/test_phases.js`: apre tutte le schermate per 2 stagioni e carica un salvataggio vecchio. **Da lanciare sempre.**
 - `tools/test_tutorial.js [telefono]`: ogni passo del tutorial e delle missioni deve indicare qualcosa di visibile, senza che il fumetto lo copra. Da provare anche con "iPhone SE".
+- `tools/test_home.js [telefono] [cartella foto]`: la home a caselle: ogni casella porta al suo posto, tutto in uno schermo per 64 settimane, scritte non tagliate, imprevisto segnalato, due mestieri, nessun cliente. **Da lanciare quando si tocca la home**, anche con "iPhone SE".
 - `tools/test_novita.js`: novità che si sbloccano, prima stagione (esplosione del ragazzo, colpo di scena, sfida facile), Mercato con i lucchetti in fondo, riga delle spese nello Staff, consiglio che vale una volta, assalto dei rivali, traguardi da leggenda, Hall of Fame e record, salvataggio vecchio con tutto visibile.
 - `tools/test_overflow.js`: nessuna schermata deve uscire dai bordi.
 - `tools/test_save.js`: esporta e reimporta il salvataggio.
@@ -15,10 +16,10 @@ Servono Node e Playwright (`require('playwright')`). Ogni script si lancia da so
 - `tools/test_torna_europa.js [telefono] [cartella foto]`: un americano da 84 che vuole l'Europa: pulsante nella scheda e nel riquadro rosso, penale, offerte dei club europei, firma; mercato chiuso con il motivo; chi non vuole l'Europa ha solo lo scambio.
 - `tools/test_finalfour.js [telefono] [cartella foto]`: con la lega chiusa niente schermata dei playoff né serata del Draft ("Fine stagione" ed "Estate"); Final Four da guardare (diretta con il punteggio giusto, "Solo il risultato", campione, "Rivedi" dalla Lega), interruttore nelle Impostazioni, salvataggio vecchio.
 - `tools/test_voce.js [telefono] [cartella foto]`: ogni fumetto del tutorial e delle missioni fa partire la sua frase, c'è un file per ognuno, l'altoparlante spegne la voce e il gioco se lo ricorda.
-- `tools/test_imprevisti.js [telefono] [cartella foto]`: lo scout che trova un ragazzo e l'esito in Home con "Vai al giocatore", il gemello, la cessione, il cambio di college, gli imprevisti sugli sponsor.
+- `tools/test_imprevisti.js [telefono] [cartella foto]`: lo scout che trova un ragazzo e l'esito in Home con "Vai al giocatore", il gemello, la cessione, il cambio di college, gli imprevisti sugli sponsor, il racconto di com'è andata per ogni scelta di ogni imprevisto. **Da lanciare quando si aggiunge o si cambia un imprevisto.**
 - `tools/test_account.js [telefono] [cartella foto]`: account con Firebase finto e due telefoni: benvenuto, errori dell'email, partita che va online da sola, ritrovata sull'altro telefono, presa da sola se più nuova, scelta tra due partite diverse, uscita e cancellazione, gioco senza account.
 - `tools/test_contatore.js`: il contatore delle visite (apertura da icona o browser, chi gioca davvero, chi torna, provenienza dai link dei social), con sito e GoatCounter finti.
-- `tools/test_premi.js [telefono] [cartella foto]`: premi di fine anno: quintetti giusti, soldi a cliente e agente, serata dei premi con lega chiusa e aperta, Lega → Premi, salvataggio vecchio.
+- `tools/test_premi.js [telefono] [cartella foto]`: premi di fine anno: quintetti giusti, soldi a cliente e agente, serata dei premi con lega chiusa e aperta, Lega → Premi, pagina ferma quando si cambia quintetto, salvataggio vecchio.
 - `tools/test_consigli.js [telefono] [cartella foto]`: "Cosa fare ora" indica solo giocatori che accetterebbero di trattare: chi osservare a varie reputazioni, con la lega chiusa e aperta, senza soldi, rivali e stella europea.
 - `tools/test_natale.js [telefono] [cartella foto]`: settimana di Natale: calendario, sponsor e compenso, premio, imprevisti, colori e neve, lega chiusa, salvataggio vecchio.
 - `tools/test_presidente.js [telefono] [cartella foto]`: compra il 100% di un club, apre l'ufficio e prova allenatore, mercato (da solo e col direttore sportivo), biglietti, tifosi, cassa, una stagione intera e il salvataggio.

@@ -114,7 +114,7 @@ const SEASONS = +process.argv[2] || 50;
       const ui = await pg.evaluate(() => {
         const bad = [];
         const tryIt = (lab, f) => { try { f(); } catch (e) { bad.push(lab + ': ' + e.message); } };
-        for (const t of ['home', 'clients', 'market', 'league', 'staff']) tryIt('scheda ' + t, () => { UI.tab = t; UI.render(); });
+        for (const t of ['home', 'week', 'clients', 'market', 'league', 'staff']) tryIt('scheda ' + t, () => { UI.tab = t; UI.render(); });
         for (const m of ['prospect', 'fa', 'pro']) tryIt('mercato ' + m, () => { UI.tab = 'market'; UI.sub.market = m; UI.render(); });
         const ps = shuffle(Object.values(S.players)).slice(0, 25);
         for (const p of ps) { tryIt('scheda giocatore', () => UI.player(p.id)); tryIt('consiglia', () => UI.recModal(p.id)); }

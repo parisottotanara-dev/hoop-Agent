@@ -34,7 +34,7 @@ const dev = process.argv[2] || 'iPhone 15', out = process.argv[3];
     // la percentuale scritta è quella vera
     for (const x of S.inbox) { const k = AS_ORDER.find(c => AS_C[c].ev === x.ev); for (const st of [0, 1]) { let w = 0; const L = A[k].L.map(q => q.id === x.pid ? { ...q, st } : q); for (let i = 0; i < 4000; i++) if (asRun(k, L).win === x.pid) w++; if (Math.abs(w / 4000 - x.data.asp[st]) > 0.05) e.push(`probabilità ${k} ${w / 4000} ${x.data.asp[st]}`); } }
     if (condOk(EVENTS.find(x => x.id === 'vacanza'), P(star))) e.push('una stella non va alle Maldive durante l\'All-Star');
-    UI.go('home'); return { e, asp: S.inbox.map(x => [x.ev, ...x.data.asp]) };
+    UI.go('week'); return { e, asp: S.inbox.map(x => [x.ev, ...x.data.asp]) };
   });
   bad.push(...inv.e); console.log(JSON.stringify(inv.asp));
   await pg.waitForTimeout(300); await pg.evaluate(() => { hideToast(); document.querySelector('.ev').scrollIntoView(); }); await shot('1-inviti'); await fits('inviti');
