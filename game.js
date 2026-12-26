@@ -4861,7 +4861,7 @@ const UI = {
   v_home(adv) {
     const cl = [...clients()].sort((a, b) => b.ovr - a.ovr), hp = this.heroPlayer(), hpT = hp && teamOf(hp);
     const net = weeklyNetIn(S.phase), pos = this.agencyRanking().findIndex(r => r.mine) + 1;
-    const m = this.nextPick(), todo = S.inbox.length + S.offers.length + ((S.unlNew || []).length ? 1 : 0) + (S.spRes || []).length;
+    const m = this.nextPick(), todo = S.inbox.length + S.offers.length + ((S.unlNew || []).length ? 1 : 0) + (S.spRes || []).length + this.hmTales().length;
     const tile = (id, on, art, t, s, n, cls = '') => `<button class="hm-t ${cls}" id="${id}" onclick="${on}"><span class="hm-a">${art}</span><span class="hm-l"><b>${t}</b>${s ? `<small>${s}</small>` : ''}</span>${n ? `<span class="hm-pip">${n}</span>` : ''}</button>`;
     return `<div class="hm-in">
       <div class="hero hm-hero">${heroSVG(hp).replace('<svg ', '<svg preserveAspectRatio="xMidYMin slice" ')}
@@ -4889,12 +4889,15 @@ const UI = {
     const t = teamOf(p), last = p.name.split(' ').slice(1).filter(x => !/^(Jr\.?|Sr\.?|I{2,3}|IV)$/.test(x)).pop() || p.name;
     return `<span class="hm-f" style="--t1:${t ? t.color : p.school ? '#2f4a8a' : '#8b8778'}"><i class="t-${rarity(shownOvr(p))}">${shownOvr(p)}</i><span class="hm-v">${avatarSVG(p, 96)}</span><u${last.length > 9 ? ' class="lg"' : ''}>${esc(last)}</u></span>`;
   },
+  // racconti arrivati da soli dopo una partita (Il Natale di...), non ancora letti: spariscono alla settimana dopo, quindi la home li segnala
+  hmTales: () => (S.evDone || []).filter(d => !d.label),
   // le due notifiche più importanti sul telefono della casella Settimana
   hmNotes() {
     const L = [], cl = clients(), n = S.inbox.length, o = S.offers[0] && P(S.offers[0].pid), last = p => esc(p.name.split(' ').slice(1).join(' ') || p.name);
     const mood = cl.filter(p => p.tradeReq || p.team != null && moodTip(p)), play = cl.filter(p => p.team != null && !p.injury);
     if (n) L.push(['alert', n > 1 ? `${n} imprevisti` : 'Imprevisto', 'da decidere', 'r']);
     if (S.cash < 0) L.push(['coin', 'In rosso', 'rientra presto', 'r']);
+    if (this.hmTales().length) L.push(['tree', 'Natale', 'com\'è andato', 'r']);
     if (o) L.push(['deal', S.offers.length > 1 ? `${S.offers.length} offerte` : 'Offerta', S.offers.length > 1 ? 'da leggere' : `per ${last(o)}`, 'r']);
     if ((S.spRes || []).length) L.push(['coin', 'Sponsor', 'ti ha risposto', 'r']);
     if ((S.unlNew || []).length) L.push(['star', 'Novità', 'da Coach Gigi', 'v']);
