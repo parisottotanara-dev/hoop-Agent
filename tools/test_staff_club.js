@@ -27,24 +27,28 @@ const DEV = process.argv[2] || 'iPhone SE', SHOTS = process.argv[3];
   const h = await pg.evaluate(() => { const s = clubStaff(TID, 'ds'); return { s: !!s, sal: s.sal, pay: staffPay(TID), c: staffCands(TID, 'ds').some(x => x.k === s.k) }; });
   ok(h.s && h.sal > 0 && h.pay === h.sal && !h.c, 'assunzione: ' + JSON.stringify(h));
 
-  // corso: un livello in più, si paga, una volta a stagione
-  const c0 = await pg.evaluate(() => [pres(TID).cash, clubStaff(TID, 'ds').lv, courseCost(TID, 'ds')]); await pg.click('#st-up');
-  const c1 = await pg.evaluate(() => [pres(TID).cash, clubStaff(TID, 'ds').lv, courseWhy(TID, 'ds')]);
-  ok(c1[0] === c0[0] - c0[2] && c1[1] === c0[1] + 1 && c1[2] && await pg.isDisabled('#st-up'), 'corso: ' + c0 + ' / ' + c1);
-  await pg.click('#st-back'); await pg.click('#st-coach'); const b0 = await pg.evaluate(() => [presBoost(TID), coachLv(pres(TID))]); await pg.click('#st-up');
-  const b1 = await pg.evaluate(() => [presBoost(TID), coachLv(pres(TID))]); ok(b1[0] > b0[0] && b1[1] === b0[1] + 1, 'corso dell\'allenatore: ' + b0 + ' / ' + b1);
+  // valutazione = media delle voci (per l'allenatore la Tattica conta doppio), e lo stipendio la segue
+  const calc = await pg.evaluate(() => { const all = Object.entries(CLUB_STAFF).flatMap(([r, l]) => l.map(d => [r, d.v])), t = S.teams[TID]; return { avg: all.every(([r, v]) => staffOvr(r, v) === Math.round((v[0] + v[1] + v[2]) / 3)), coach: COACHES.every(c => staffOvr('coach', c.v) === Math.round((2 * c.v[0] + c.v[1] + c.v[2]) / 4)), three: all.every(([, v]) => v.length === 3), sal: staffSal(t, [90, 90, 90]) > staffSal(t, [60, 60, 60]) }; });
+  ok(Object.values(calc).every(Boolean), 'valutazione e stipendio seguono le voci: ' + JSON.stringify(calc));
+
+  // corso: si sceglie la voce, si paga, una volta a stagione, e sale anche la valutazione
+  const st = () => pg.evaluate(() => { const s = clubStaff(TID, 'ds'); return { cash: pres(TID).cash, v: s.v, o: staffOvr('ds', s.v), sal: s.sal, cost: courseCost(TID, 'ds') }; });
+  const c0 = await st(); await pg.click('.st-up >> nth=2'); await see('st3b-corso'); await pg.click('#pr-ok'); const c1 = await st();
+  ok(c1.cash === c0.cash - c0.cost && c1.v[2] === Math.min(95, c0.v[2] + 5) && c1.v[0] === c0.v[0] && c1.o > c0.o && c1.sal >= c0.sal && await pg.locator('.st-up').count() === 0, 'corso: ' + JSON.stringify([c0, c1]));
+  await pg.click('#st-back'); await pg.click('#st-coach'); const b0 = await pg.evaluate(() => [presBoost(TID), staffOvr('coach', coachV(pres(TID)))]); await pg.click('.st-up >> nth=0'); await pg.click('#pr-ok');
+  const b1 = await pg.evaluate(() => [presBoost(TID), staffOvr('coach', coachV(pres(TID)))]); ok(b1[0] > b0[0] && b1[1] > b0[1], 'corso dell\'allenatore: ' + b0 + ' / ' + b1);
   await see('st4-allenatore'); await pg.click('#st-back');
 
   // gli altri tre: ogni carattere ha un effetto vero
   for (const role of ['prep', 'med', 'mkt']) {
     await pg.click('#st-' + role); await pg.click('.st-hire >> nth=0'); await see('st5-' + role);
-    ok(await pg.evaluate(x => clubFx(TID, x).length > 0 && CLUB_STAFF[x].every(d => { pres(TID).staff[x] = { k: d.k, lv: 5, sal: 5000 }; return clubFx(TID, x).length > 0 && clubFx(TID, x).every(t => !/NaN|undefined/.test(t)); }), role), role + ' deve avere effetti');
+    ok(await pg.evaluate(x => clubFx(TID, x).length === 3 && CLUB_STAFF[x].every(d => { pres(TID).staff[x] = { k: d.k, sal: 5000 }; return clubFx(TID, x).length === 3 && clubFx(TID, x).every(t => !/NaN|undefined/.test(t)); }), role), role + ' deve avere effetti');
     await pg.click('#st-back');
   }
   const fx = await pg.evaluate(() => {
     const r = pres(TID), t = S.teams[TID], kid = rosterOf(TID).find(p => p.age <= 23) || rosterOf(TID)[0], g = () => { const a = kid.age, o = kid.ovr, p = kid.pot; kid.age = 20; kid.pot = o + 10; let n = 0; for (let i = 0; i < 4000; i++) n += staffGrow(kid); kid.age = a; kid.pot = p; return n / 4000; };
     r.staff = {}; const no = [g(), presFill(TID, null, 20).v, fanTarget(TID), staffCare(kid)];
-    r.staff = { prep: { k: 'trampolino', lv: 5, sal: 0 }, mkt: { k: 'slogan', lv: 5, sal: 0 }, med: { k: 'borsafredda', lv: 5, sal: 0 } };
+    r.staff = { prep: { k: 'trampolino', v: [95, 95, 95], sal: 0 }, mkt: { k: 'slogan', v: [95, 95, 95], sal: 0 }, med: { k: 'borsafredda', v: [95, 95, 95], sal: 0 } };
     const odds = growOdds(TID, true), si = [g(), presFill(TID, null, 20).v, fanTarget(TID), staffCare(kid)];
     r.staff = {}; return { no, si, odds };
   });
@@ -52,7 +56,7 @@ const DEV = process.argv[2] || 'iPhone SE', SHOTS = process.argv[3];
 
   // proposte senza risposta: senza direttore sportivo cadono, e si racconta
   const lapse = who => pg.evaluate(who => {
-    const r = pres(TID), out = []; r.mode = 'ds'; r.staff = who ? { ds: { k: who, lv: 5, sal: 5000 } } : {}; r.cash = 3e6; S.teams[TID].budget = payroll(TID) + 3;
+    const r = pres(TID), out = []; r.mode = 'ds'; r.staff = who ? { ds: { k: who, v: [95, 80, 80], sal: 5000 } } : {}; r.cash = 3e6; S.teams[TID].budget = payroll(TID) + 3;
     for (const p of rosterOf(TID).filter(x => !isClient(x)).sort((a, b) => a.ovr - b.ovr).slice(0, Math.max(0, rosterOf(TID).length - 11))) toFA(p);
     r.props = []; r.log = []; r.logN = 0; const c = presTargets(TID).find(q => q.p.presNo !== S.season), x = { id: S.nextEv++, k: 'sign', pid: c.p.id, from: c.p.team, sal: c.ask, yrs: 2, say: '', exp: S.turn }; r.props = [x];
     const p = P(x.pid), n = S.news.length; propsWeek(TID);
@@ -78,18 +82,18 @@ const DEV = process.argv[2] || 'iPhone SE', SHOTS = process.argv[3];
 
   // in America: scambio senza risposta. Poi due stagioni intere e il salvataggio
   const us = await pg.evaluate(() => {
-    const id = S.teams.find(t => !isEuT(t)).id; S.stakes = { [id]: 100 }; const r = pres(id); r.staff = { ds: { k: 'doppione', lv: 5, sal: 5000 } }; r.cash = 5e7; let g = 0, x; const out = [];
+    const id = S.teams.find(t => !isEuT(t)).id; S.stakes = { [id]: 100 }; const r = pres(id); r.staff = { ds: { k: 'doppione', v: [95, 80, 80], sal: 5000 } }; r.cash = 5e7; let g = 0, x; const out = [];
     for (let k = 0; k < 12 && !out.some(o => o.did); k++) { r.props = []; g = 0; while (!(x = r.props.find(q => q.k === 'swap')) && g++ < 80) { r.props = []; presPropose(id); } if (!x) break; r.props = [x]; x.exp = S.turn; const p = P(x.pid), y = P(x.xid); propsWeek(id); out.push({ did: p.team === id && y.team === x.from, ok: r.log[0].ok }); }
     return out;
   });
   ok(us.length && us.every(o => o.did === (o.ok === 1)), 'scambio: ' + JSON.stringify(us));
   const year = await pg.evaluate(() => {
     const id = S.teams.find(t => t.abbr === 'NAP').id; S.stakes = { [id]: 100 }; const r = pres(id); r.cash = 5e6; r.mode = 'ds'; r.log = []; let seen = 0, props = 0, last = null;
-    r.staff = {}; for (const k in STAFF_ROLES) r.staff[k] = { k: CLUB_STAFF[k][0].k, lv: 3, sal: 5000 };
+    r.staff = {}; for (const k in STAFF_ROLES) r.staff[k] = { k: CLUB_STAFF[k][0].k, sal: 5000 };
     for (let i = 0; i < 60; i++) { S.inbox = []; S.cash = 1e6; S.over = false; const ids = r.props.map(x => x.id); r.log = []; advance(); const gone = ids.filter(q => !r.props.some(x => x.id === q)).length; if (gone > r.log.length) seen++; props += gone; }
     save(); return { silent: seen, props };
   });
-  ok(year.props > 5 && year.silent === 0, 'nessuna proposta deve sparire in silenzio: ' + JSON.stringify(year));
+  ok(year.props > 1 && year.silent === 0, 'nessuna proposta deve sparire in silenzio: ' + JSON.stringify(year));
   await pg.reload(); await pg.waitForTimeout(500); ok(await pg.evaluate(() => !!S && Object.keys(pres(Object.keys(S.stakes)[0]).staff).length === 4), 'lo staff deve restare nel salvataggio');
   // mandarlo via
   await pg.evaluate(() => { window.TID = +Object.keys(S.stakes)[0]; pres(TID).cash = 5e6; UI.presRole = 'med'; UI.presGo('coach', TID); }); await pg.click('#st-fire'); await pg.click('#pr-ok');

@@ -21,34 +21,35 @@ const presRef = t => Math.round(isEuT(t) ? 10 + t.market * 22 : 50 + t.market * 
 const presPayRef = t => isEuT(t) ? 2.6 + t.market * 2.4 : 135; // stipendi di una squadra normale, in milioni
 const presRnd = v => Math.round(v / 5000) * 5000;
 
-/* Gli allenatori. win: quanto migliora la squadra; young: fa crescere i ragazzi (o li frena); bias: a chi dà i minuti;
-   mood: come sta con lui lo spogliatoio; fans: quanto piace ai tifosi; cost: stipendio rispetto alla media */
+/* Gli allenatori. v: le tre voci [Tattica, Giovani, Gruppo] da 0 a 99, da cui nascono valutazione, stipendio ed effetti (club_staff.js);
+   tag: il carattere, uno solo; bias: a chi dà i minuti (più di zero ai ragazzi, meno ai veterani); fans: quanto piace ai tifosi */
 const COACHES = [
-  { k: 'lavagnetta', n: 'Ettore Lavagnetta', win: 0.3, young: 0, bias: 0, mood: 0.2, fans: 0, cost: 1, tags: [['g', 'Uomo d\'ordine'], ['', 'Niente sorprese']], x: 'Disegna schemi anche sul tovagliolo del ristorante. Il cameriere ormai difende a zona.', look: ['#d9a878', 'short', 'mustache', '#8d8d8d'] },
-  { k: 'vivaio', n: 'Pino Vivaio', win: -0.4, young: 1, bias: 1, mood: 0.3, fans: 2, cost: 0.95, tags: [['g', 'Fa crescere i giovani'], ['r', 'Lento a vincere']], x: 'Se hai meno di 23 anni giochi. Se ne hai 34, porti le borracce.', look: ['#e8bd96', 'short', 'none', '#bdbdbd'] },
-  { k: 'urlovic', n: 'Dragan Urlovic', win: 1.6, young: 0, bias: 0, mood: -1.2, fans: 1, cost: 1.6, tags: [['g', 'Vince subito'], ['r', 'Litiga con tutti']], x: 'Ha portato tre squadre al titolo e quattro giocatori dallo psicologo.', look: ['#d9a878', 'buzz', 'full', '#cfcfcf'] },
-  { k: 'usato', n: 'Sandro Usatosicuro', win: 0.4, young: -1, bias: -1, mood: 1, fans: 0, cost: 0.8, tags: [['g', 'Spogliatoio unito'], ['r', 'Solo veterani']], x: 'I ragazzi li fa giocare volentieri. Al torneo di briscola.', look: ['#c68642', 'bald', 'goatee', '#9a9a9a'] },
-  { k: 'zona', n: 'Gino Zonamista', win: 1, young: 0, bias: 0, mood: 0, fans: -5, cost: 1.1, tags: [['g', 'Difesa di ferro'], ['r', 'Partite noiose']], x: 'Il suo capolavoro è un 48 a 45. In curva qualcuno ha portato un libro.', look: ['#e8bd96', 'bald', 'mustache', '#7d7d7d'] },
-  { k: 'contropiede', n: 'Mike Contropiede', win: -0.1, young: 0.4, bias: 0, mood: 0.5, fans: 7, cost: 1.05, tags: [['g', 'Partite spettacolari'], ['r', 'Difesa facoltativa']], x: 'Per lui la difesa è il tempo che passa tra due attacchi.', look: ['#7a4a2a', 'short', 'goatee', '#5a5a5a'] },
-  { k: 'cronometro', n: 'Aleksandar Cronometrov', win: 1.1, young: 0, bias: 0, mood: -0.6, fans: 0, cost: 1.2, tags: [['g', 'Preciso al secondo'], ['r', 'Sveglia alle cinque']], x: 'L\'allenamento comincia alle sette. Chi arriva alle sette è in ritardo.', look: ['#e8bd96', 'short', 'full', '#a8a8a8'] },
-  { k: 'pacca', n: 'Tonino Pacca', win: -0.3, young: 0.3, bias: 0, mood: 1.6, fans: 3, cost: 0.75, tags: [['g', 'Lo adorano tutti'], ['r', 'Non sgrida nessuno']], x: 'Dopo ogni sconfitta offre il gelato. Ultimamente ne mangiano parecchio.', look: ['#d9a878', 'wavy', 'full', '#c9c9c9'] },
-  { k: 'bozza', n: 'Luca Primabozza', win: -0.5, young: 0.7, bias: 0.5, mood: 0.4, fans: 0, cost: 0.45, tags: [['g', 'Costa poco'], ['r', 'Prima esperienza']], x: 'Ha 31 anni, un portatile pieno di statistiche e la cravatta di suo padre.', look: ['#e8bd96', 'wavy', 'stubble', '#3b2a1a'] },
-  { k: 'gloria', n: 'Rocco Bacheca', win: 0.1, young: 0, bias: -0.4, mood: 0.2, fans: 6, cost: 1, tags: [['g', 'Idolo della curva'], ['', 'Ex campione']], x: 'Racconta sempre la stessa finale. A ogni racconto segna due punti in più.', look: ['#8d5524', 'buzz', 'goatee', '#8a8a8a'] },
+  { k: 'lavagnetta', n: 'Ettore Lavagnetta', v: [74, 65, 73], bias: 0, fans: 0, tag: ['', 'Niente sorprese'], x: 'Disegna schemi anche sul tovagliolo del ristorante. Il cameriere ormai difende a zona.', look: ['#d9a878', 'short', 'mustache', '#8d8d8d'] },
+  { k: 'vivaio', n: 'Pino Vivaio', v: [64, 94, 75], bias: 1, fans: 0, tag: ['g', 'Fa giocare i ragazzi'], x: 'Se hai meno di 23 anni giochi. Se ne hai 34, porti le borracce.', look: ['#e8bd96', 'short', 'none', '#bdbdbd'] },
+  { k: 'urlovic', n: 'Dragan Urlovic', v: [94, 65, 51], bias: 0, fans: 0, tag: ['r', 'Urla anche a cena'], x: 'Ha portato tre squadre al titolo e quattro giocatori dallo psicologo.', look: ['#d9a878', 'buzz', 'full', '#cfcfcf'] },
+  { k: 'usato', n: 'Sandro Usatosicuro', v: [76, 38, 86], bias: -1, fans: 0, tag: ['', 'Fa giocare i veterani'], x: 'I ragazzi li fa giocare volentieri. Al torneo di briscola.', look: ['#c68642', 'bald', 'goatee', '#9a9a9a'] },
+  { k: 'zona', n: 'Gino Zonamista', v: [85, 60, 68], bias: 0, fans: -5, tag: ['r', 'Partite noiose'], x: 'Il suo capolavoro è un 48 a 45. In curva qualcuno ha portato un libro.', look: ['#e8bd96', 'bald', 'mustache', '#7d7d7d'] },
+  { k: 'contropiede', n: 'Mike Contropiede', v: [68, 77, 76], bias: 0, fans: 7, tag: ['g', 'Partite spettacolari'], x: 'Per lui la difesa è il tempo che passa tra due attacchi.', look: ['#7a4a2a', 'short', 'goatee', '#5a5a5a'] },
+  { k: 'cronometro', n: 'Aleksandar Cronometrov', v: [87, 64, 58], bias: 0, fans: 0, tag: ['', 'Sveglia alle cinque'], x: 'L\'allenamento comincia alle sette. Chi arriva alle sette è in ritardo.', look: ['#e8bd96', 'short', 'full', '#a8a8a8'] },
+  { k: 'pacca', n: 'Tonino Pacca', v: [64, 70, 94], bias: 0, fans: 3, tag: ['g', 'Simpatico alla curva'], x: 'Dopo ogni sconfitta offre il gelato. Ultimamente ne mangiano parecchio.', look: ['#d9a878', 'wavy', 'full', '#c9c9c9'] },
+  { k: 'bozza', n: 'Luca Primabozza', v: [60, 78, 70], bias: 0.5, fans: 0, tag: ['g', 'Fa giocare i ragazzi'], x: 'Ha 31 anni, un portatile pieno di statistiche e la cravatta di suo padre.', look: ['#e8bd96', 'wavy', 'stubble', '#3b2a1a'] },
+  { k: 'gloria', n: 'Rocco Bacheca', v: [71, 63, 72], bias: 0, fans: 6, tag: ['g', 'Idolo della curva'], x: 'Racconta sempre la stessa finale. A ogni racconto segna due punti in più.', look: ['#8d5524', 'buzz', 'goatee', '#8a8a8a'] },
 ];
-const COACH_VICE = { k: 'vice', n: 'Il vice allenatore', win: -0.8, young: 0, bias: 0, mood: 0, fans: -2, cost: 0.2, tags: [['r', 'Solo per ora']], x: 'Fino a ieri portava i coni. Oggi porta la squadra, e i coni.', look: ['#c68642', 'short', 'stubble', '#2a2a2a'] };
+const COACH_VICE = { k: 'vice', n: 'Il vice allenatore', v: [58, 60, 64], bias: 0, fans: -2, tag: ['r', 'Solo per ora'], x: 'Fino a ieri portava i coni. Oggi porta la squadra, e i coni.', look: ['#c68642', 'short', 'stubble', '#2a2a2a'] };
 const coachDef = k => COACHES.find(c => c.k === k) || COACH_VICE;
-const coachSal = (t, k) => presRnd(presVal(t) * PRES_COACH * coachDef(k).cost);
+const coachV = r => r.coach.v || coachDef(r.coach.k).v; // i corsi cambiano le voci solo finché resta con voi
+const coachSal = (t, k, v) => presRnd(presVal(t) * PRES_COACH * Math.exp((staffOvr('coach', v || coachDef(k).v) - 72) / 18));
 // settimane passate dall'inizio dell'annata (30 in tutto)
 const yearWeek = () => S.phase === 'fa' ? S.week : S.phase === 'reg' ? FA_WEEKS + S.week : S.phase === 'po' ? TURNS_PER_YEAR - 1 : TURNS_PER_YEAR;
 const presCoach = tid => tid != null && presOn(tid) && S.pres && S.pres[tid] ? coachDef(S.pres[tid].coach.k) : null;
-const presBoost = tid => { const c = presCoach(tid); return c ? c.win + COACH_STEP * (S.pres[tid].coach.up || 0) : 0; };
+const presBoost = tid => presCoach(tid) ? coachWin(coachV(S.pres[tid])) + staffLegs(tid) : 0;
 // a chi dà i minuti l'allenatore: null se come tutti, cioè al più forte
 function presCmp(tid) {
   const c = presCoach(tid); if (!c || !c.bias) return null;
   const v = p => p.ovr + (p.age <= 23 ? 4 * c.bias : p.age >= 31 ? -3 * c.bias : 0);
   return (a, b) => v(b) - v(a) || a.id - b.id;
 }
-const presGrow = p => { const c = presCoach(p.team); return !c || !c.young || p.age > 23 ? 0 : chance(Math.abs(c.young) * 0.6) ? Math.sign(c.young) : 0; };
+const presGrow = p => { if (p.age > 23 || !presCoach(p.team)) return 0; const g = coachKids(coachV(S.pres[p.team])); return chance(Math.abs(g)) ? Math.sign(g) : 0; };
 
 function pres(tid) {
   S.pres = S.pres || {};
@@ -186,8 +187,8 @@ function presWeek() {
     r.fans = clamp(r1(r.fans + (fanTarget(tid) - r.fans) * 0.1), 0, 100);
     r.acts = (r.acts || []).filter(a => S.turn - a.turn < 6);
     r.day = pick(PRES_DAYS);
-    const mood = coachDef(r.coach.k).mood;
-    if (mood) for (const p of clients()) if (p.team === tid) p.morale = clamp(Math.round(p.morale + mood), 0, 100);
+    const mood = coachMood(coachV(r)), rest = Math.abs(mood) % 1;
+    if (mood) for (const p of clients()) if (p.team === tid) p.morale = clamp(Math.round(p.morale) + Math.sign(mood) * (Math.floor(Math.abs(mood)) + (chance(rest) ? 1 : 0)), 0, 100);
     if (r.fans < 20 && S.phase === 'reg') { changeRep(-0.2); if (chance(0.25)) addNews(`📢 Striscione in curva dei ${esc(teamName(t))}: "Presidente, vendi e vattene".`, 'bad'); }
     // il contratto dell'allenatore scade con la stagione: se non decidi, resta un altro anno
     if (S.phase === 'fa' && r.coach.k !== 'vice' && r.coach.until < S.season) { r.coach.until = S.season; addNews(`📋 ${esc(coachDef(r.coach.k).n)} resta sulla panchina dei ${esc(teamName(t))} per un altro anno.`); }
@@ -283,7 +284,7 @@ function presAsk(p, tid) {
   if (pr === 'soldi') k += 0.06;
   if (r.fans >= 70) k -= 0.04; else if (r.fans < 35) k += 0.06;
   if (p.team != null && p.team !== tid) k += 0.08;
-  if (p.team === tid && coachDef(r.coach.k).mood > 0.8) k -= 0.04;
+  if (p.team === tid && coachV(r)[2] >= 83) k -= 0.04;
   return clamp(rs(marketValue(p, tid) * k + presExit(p, tid), tid), salMin(tid), salMax(tid));
 }
 const presYears = p => p.age >= 33 ? 1 : p.age >= 30 ? 2 : p.age <= 23 ? 3 : 2;
@@ -662,7 +663,7 @@ function presPropose(tid) {
   const deal = v => Math.max(salMin(tid), rs(v * (1 - staffSave(tid)), tid)); // un direttore sportivo bravo strappa stipendi più bassi
   if (!has('sign') && left('sign') > 0 && !presWhyNot(tid) && chance(0.75)) {
     const ros = rosterOf(tid).sort(rotCmp), low = ros[Math.min(ros.length - 1, 8)];
-    const c = presTargets(tid).find(x => !no(x.p) && x.ask <= Math.max(presDsRoom(tid), salMin(tid)) + 0.001 && x.f > -0.2 && (x.p.ovr > (low ? low.ovr : 0) || (x.p.age <= 23 && x.p.pot >= (low ? low.ovr + 6 : 0))));
+    const c = pick(presTargets(tid).filter(x => !no(x.p) && x.ask <= Math.max(presDsRoom(tid), salMin(tid)) + 0.001 && x.f > -0.2 && (x.p.ovr > (low ? low.ovr : 0) || (x.p.age <= 23 && x.p.pot >= (low ? low.ovr + 6 : 0)))).slice(0, staffWide(tid)));
     if (c) add({ k: 'sign', pid: c.p.id, from: c.p.team, sal: deal(c.ask), yrs: presYears(c.p) });
   }
   if (!has('renew') && S.phase === 'reg' && S.week >= 6 && chance(0.6)) {
@@ -792,14 +793,14 @@ const PresUI = {
   // lo spazio salariale prima e dopo una decisione
   prRoomTo: (tid, to, l) => `<div class="ln"><span>${l}, spazio libero</span><b>${fmtM(presRoom(tid))} → ${fmtM(to)}</b></div>`,
   prCoach(tid) {
-    const r = pres(tid), t = S.teams[tid], c = coachDef(r.coach.k), sev = coachSev(r), vice = r.coach.k === 'vice', tg = l => l.map(([k, x]) => `<span class="ptag ${k}">${x}</span>`).join('');
-    const end = !vice && r.coach.until <= S.season;
+    const r = pres(tid), t = S.teams[tid], c = coachDef(r.coach.k), sev = coachSev(r), vice = r.coach.k === 'vice', end = !vice && r.coach.until <= S.season;
     return `<h2 class="pg">Allenatore</h2><p class="pg-sub">Cambia la squadra, i minuti e l'umore di tutti.</p>
-      <div class="bx"><div class="rowp">${coachAv(c)}<div><span class="ptag v">In panchina oggi</span><h3>${esc(c.n)}</h3><p class="mu">${r.coach.w + r.coach.l ? `${r.coach.w} vinte e ${r.coach.l} perse · ` : ''}${vice ? 'finché non scegli qualcuno' : `${fmt$(r.coach.sal)} l'anno · ${end ? 'contratto in scadenza' : `fino all'estate ${r.coach.until + 1}`}`}</p></div></div>
-        <div class="ptags">${tg(c.tags)}</div><p class="mu">${c.x}</p>${this.stLv(coachLv(r))}${vice ? '' : this.prCourse(tid, 'coach')}
+      <div class="bx"><div class="rowp">${coachAv(c)}<div><h3>${esc(c.n)}</h3><p class="mu">${r.coach.w + r.coach.l ? `${r.coach.w} vinte e ${r.coach.l} perse · ` : ''}${vice ? 'finché non scegli qualcuno' : `${fmt$(r.coach.sal)} l'anno · ${end ? 'contratto in scadenza' : `fino all'estate ${r.coach.until + 1}`}`}</p>${this.stTag(c)}</div>${this.stOvr('coach', coachV(r))}</div>
+        ${this.stVoci('coach', coachV(r), tid)}<p class="mu">${c.x}</p>
         ${vice ? '' : `<div class="two">${end ? `<button class="btn primary" onclick="UI.presDo(presRenewCoach(${tid}))">Rinnova 2 anni</button>` : ''}<button class="btn bad" id="pr-fire" onclick="UI.presAskFire(${tid})">Esoneralo${sev ? ` · ${fmt$(sev)}` : ''}</button></div>`}</div>
+      ${this.stHelp('coach')}
       <h3 class="tt">${vice ? 'Chi vuole la panchina' : 'Se lo cambi'}</h3>
-      ${r.cands.map(k => { const x = coachDef(k); return `<div class="bx"><div class="rowp">${coachAv(x)}<div><h3>${esc(x.n)}</h3>${this.stLv(COACH_LV[k])}<div class="ptags">${tg(x.tags)}</div></div></div><p class="mu">${x.x}</p>
+      ${r.cands.map(k => { const x = coachDef(k); return `<div class="bx"><div class="rowp">${coachAv(x)}<div><h3>${esc(x.n)}</h3>${this.stTag(x)}</div>${this.stOvr('coach', x.v)}</div>${this.stVoci('coach', x.v)}<p class="mu">${x.x}</p>
         <button class="btn primary pr-hire" onclick="UI.presAskHire(${tid},'${k}')">Ingaggialo · ${fmt$(coachSal(t, k))} l'anno</button></div>`; }).join('')}`;
   },
   presAskFire(tid) {

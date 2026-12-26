@@ -2015,7 +2015,7 @@ function applyFx(f, inst, p) {
   if (f.draftBoost) p.draftBoost = (p.draftBoost || 0) + f.draftBoost;
   if (f.stayCollege && p.school) p.skipDraft = S.season;
   if (f.inj) {
-    const k = careFactor(p);
+    const k = careFactor(p) * staffSafe(p); // anche il medico del club, se gioca da te
     if (k < 1 && chance((1 - k) * 0.5)) { /* i medici lo hanno fermato in tempo */ }
     else { const w = Math.max(1, Math.round(f.inj * k)); p.injury = Math.max(p.injury, w); injuryHit(p, w); }
   }

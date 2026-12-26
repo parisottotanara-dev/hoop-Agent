@@ -1,59 +1,62 @@
 'use strict';
 /* ================================================================== */
-/* Lo staff del club (richiesta dell'utente del 26/12/2026)            */
-/* Oltre all'allenatore il presidente assume quattro persone, ognuna   */
-/* con un carattere e un livello da 1 a 5, pagate dalla cassa del      */
-/* club. Il direttore sportivo decide da solo le proposte a cui non    */
+/* Lo staff del club (richieste dell'utente del 26/12/2026)            */
+/* Come in NBA 2K ogni persona ha delle voci, ma qui sono solo tre     */
+/* per ruolo. Dalle voci nasce tutto: la valutazione è la loro media,  */
+/* lo stipendio segue la valutazione, e ogni voce fa una cosa sola.    */
+/* Il direttore sportivo decide da solo le proposte a cui non          */
 /* rispondi, e il Mercato racconta sempre com'è finita (r.log).        */
-/* Lo stato sta in r.staff[ruolo] = {k, lv, sal, up}: se manca, il     */
-/* posto è libero.                                                     */
+/* Lo stato sta in r.staff[ruolo] = {k, v, sal, up}: se manca, il      */
+/* posto è libero. L'allenatore resta in r.coach (president.js).       */
 /* ================================================================== */
-const CLUB_LV_MAX = 5;
+const VOCE_MAX = 95, CORSO_UP = 5;
 const STAFF_ROLES = {
   ds: ['Direttore sportivo', 'Il tuo addetto al mercato: se non rispondi, decide lui.', 'deal'],
-  prep: ['Preparatore atletico', 'Fa crescere i giocatori durante l\'estate.', 'dumbbell'],
-  med: ['Medico', 'Rallenta il calo dei veterani e rimette in piedi i tuoi clienti.', 'bandage'],
+  prep: ['Preparatore atletico', 'Fa crescere i giocatori e li fa arrivare in fondo alla stagione.', 'dumbbell'],
+  med: ['Medico', 'Infortuni più corti e carriere più lunghe.', 'bandage'],
   mkt: ['Marketing', 'Porta gente al palazzetto e soldi in cassa.', 'megaphone'],
 };
-/* ds. tight: attento agli stipendi; trade: voglia di scambiare; young: preferisce i giovani; loyal: tiene chi c'è già
-   prep. kid: chi ha fino a 23 anni; adult: chi ne ha da 24 a 30
-   med. old: quanto rallenta il calo; heal: quanto accorcia gli stop
-   mkt. fill: spettatori; gain: tv, sponsor e magliette; fans: umore della curva */
+// le tre voci di ogni ruolo e quanto contano nella valutazione
+const VOCI = { coach: ['Tattica', 'Giovani', 'Gruppo'], ds: ['Fiuto', 'Trattativa', 'Rapporti'], prep: ['Ragazzi', 'Esperti', 'Fiato'], med: ['Prevenzione', 'Recupero', 'Longevità'], mkt: ['Biglietti', 'Sponsor', 'Tifosi'] };
+const staffOvr = (role, v) => Math.round(role === 'coach' ? (v[0] * 2 + v[1] + v[2]) / 4 : (v[0] + v[1] + v[2]) / 3); // per l'allenatore la Tattica conta doppio
+/* v: le voci nell'ordine di VOCI. Il direttore sportivo ha anche un carattere, che decide cosa gli piace:
+   tight attento agli stipendi, trade voglia di scambiare, young preferisce i giovani, loyal tiene chi c'è già */
 const CLUB_STAFF = {
   ds: [
-    { k: 'calcolatrice', n: 'Guido Calcolatrice', tight: 1, trade: 0, young: 0, loyal: 0, cost: 1, tags: [['g', 'Attento agli stipendi'], ['r', 'Perde qualche occasione']], x: 'Al ristorante divide il conto anche quando mangia da solo.', yes: 'Ho controllato la cifra tre volte. Si poteva fare.', no: 'Troppo caro. Mi è caduta la calcolatrice.', look: ['#e8bd96', 'short', 'none', '#6a6a6a'] },
-    { k: 'doppione', n: 'Renzo Doppione', tight: 0, trade: 1, young: 0, loyal: -0.4, cost: 0.9, tags: [['g', 'Adora gli scambi'], ['r', 'Non si affeziona a nessuno']], x: 'Da bambino ha scambiato la bicicletta per una figurina. Dice che ci ha guadagnato.', yes: 'Affare fatto. Mi tremavano le mani dalla gioia.', no: 'Questo ce l\'ho già. Passo.', look: ['#d9a878', 'wavy', 'mustache', '#2a2a2a'] },
-    { k: 'primavera', n: 'Ivo Primavera', tight: 0, trade: 0.2, young: 1, loyal: 0, cost: 1, tags: [['g', 'Occhio per i giovani'], ['r', 'I veterani li saluta']], x: 'Sopra i trent\'anni per lui sei un allenatore.', yes: 'Fidati, tra tre anni mi ringrazi.', no: 'Bravo, ma ha la mia età.', look: ['#c68642', 'buzz', 'stubble', '#1a1a1a'] },
-    { k: 'bandiera', n: 'Nando Bandiera', tight: -0.3, trade: -0.6, young: 0, loyal: 1, cost: 0.9, tags: [['g', 'Tiene unito il gruppo'], ['r', 'Vende malvolentieri']], x: 'Ha ancora in ufficio la sedia di un giocatore andato via nel 2004.', yes: 'È uno di famiglia. Ho firmato e mi sono commosso.', no: 'Non me la sento. Sono fatto così.', look: ['#e8bd96', 'bald', 'full', '#bdbdbd'] },
+    { k: 'calcolatrice', n: 'Guido Calcolatrice', v: [64, 84, 55], tight: 1, trade: 0, young: 0, loyal: 0, tag: ['', 'Attento agli stipendi'], x: 'Al ristorante divide il conto anche quando mangia da solo.', yes: 'Ho controllato la cifra tre volte. Si poteva fare.', no: 'Troppo caro. Mi è caduta la calcolatrice.', look: ['#e8bd96', 'short', 'none', '#6a6a6a'] },
+    { k: 'doppione', n: 'Renzo Doppione', v: [71, 72, 52], tight: 0, trade: 1, young: 0, loyal: -0.4, tag: ['', 'Adora gli scambi'], x: 'Da bambino ha scambiato la bicicletta per una figurina. Dice che ci ha guadagnato.', yes: 'Affare fatto. Mi tremavano le mani dalla gioia.', no: 'Questo ce l\'ho già. Passo.', look: ['#d9a878', 'wavy', 'mustache', '#2a2a2a'] },
+    { k: 'primavera', n: 'Ivo Primavera', v: [82, 58, 64], tight: 0, trade: 0.2, young: 1, loyal: 0, tag: ['', 'Vuole solo giovani'], x: 'Sopra i trent\'anni per lui sei un allenatore.', yes: 'Fidati, tra tre anni mi ringrazi.', no: 'Bravo, ma ha la mia età.', look: ['#c68642', 'buzz', 'stubble', '#1a1a1a'] },
+    { k: 'bandiera', n: 'Nando Bandiera', v: [60, 57, 87], tight: -0.3, trade: -0.6, young: 0, loyal: 1, tag: ['', 'Vende malvolentieri'], x: 'Ha ancora in ufficio la sedia di un giocatore andato via nel 2004.', yes: 'È uno di famiglia. Ho firmato e mi sono commosso.', no: 'Non me la sento. Sono fatto così.', look: ['#e8bd96', 'bald', 'full', '#bdbdbd'] },
   ],
   prep: [
-    { k: 'trampolino', n: 'Duccio Trampolino', kid: 1.5, adult: 0, cost: 1, tags: [['g', 'Fa volare i ragazzi'], ['r', 'Ignora gli altri']], x: 'Fa saltare tutti, anche il pranzo.', look: ['#d9a878', 'wavy', 'none', '#4a2f1a'] },
-    { k: 'ghisa', n: 'Ivan Ghisa', kid: 0, adult: 1.5, cost: 1, tags: [['g', 'Migliora chi è già forte'], ['r', 'Non ha pazienza con i ragazzi']], x: 'La sua idea di riposo è un peso più leggero.', look: ['#e8bd96', 'bald', 'full', '#5b3a1e'] },
-    { k: 'fiatolungo', n: 'Elio Fiatolungo', kid: 0.7, adult: 0.7, cost: 0.85, tags: [['g', 'Lavora con tutti'], ['', 'Senza esagerare']], x: 'Corre mentre parla, così le riunioni durano poco.', look: ['#7a4a2a', 'short', 'none', '#3a3a3a'] },
+    { k: 'trampolino', n: 'Duccio Trampolino', v: [85, 50, 64], x: 'Fa saltare tutti, anche il pranzo.', look: ['#d9a878', 'wavy', 'none', '#4a2f1a'] },
+    { k: 'ghisa', n: 'Ivan Ghisa', v: [50, 85, 66], x: 'La sua idea di riposo è un peso più leggero.', look: ['#e8bd96', 'bald', 'full', '#5b3a1e'] },
+    { k: 'fiatolungo', n: 'Elio Fiatolungo', v: [60, 60, 86], x: 'Corre mentre parla, così le riunioni durano poco.', look: ['#7a4a2a', 'short', 'none', '#3a3a3a'] },
   ],
   med: [
-    { k: 'cerotti', n: 'Dottor Cerotti', old: 0.5, heal: 1.5, cost: 1, tags: [['g', 'Rimette in piedi chiunque'], ['', 'Con i veterani se la cava']], x: 'Una volta ha curato un arbitro. Non se lo perdona.', look: ['#d9a878', 'short', 'goatee', '#9a9a9a'] },
-    { k: 'borsafredda', n: 'Professor Borsafredda', old: 1.5, heal: 0.5, cost: 1.05, tags: [['g', 'Allunga le carriere'], ['r', 'Lento con gli infortuni']], x: 'Mette il ghiaccio su tutto. Anche sulla minestra.', look: ['#e8bd96', 'wavy', 'full', '#e0e0e0'] },
-    { k: 'brodo', n: 'Zio Brodo', old: 0.8, heal: 0.8, cost: 0.75, tags: [['g', 'Costa poco'], ['', 'Rimedi della nonna']], x: 'Non è ben chiaro di chi sia lo zio. Il brodo però funziona.', look: ['#c68642', 'bald', 'mustache', '#cfcfcf'] },
+    { k: 'cerotti', n: 'Dottor Cerotti', v: [58, 86, 56], x: 'Una volta ha curato un arbitro. Non se lo perdona.', look: ['#d9a878', 'short', 'goatee', '#9a9a9a'] },
+    { k: 'borsafredda', n: 'Professor Borsafredda', v: [62, 54, 86], x: 'Mette il ghiaccio su tutto. Anche sulla minestra.', look: ['#e8bd96', 'wavy', 'full', '#e0e0e0'] },
+    { k: 'brodo', n: 'Zio Brodo', v: [80, 60, 58], x: 'Non è ben chiaro di chi sia lo zio. Il brodo però funziona.', look: ['#c68642', 'bald', 'mustache', '#cfcfcf'] },
   ],
   mkt: [
-    { k: 'slogan', n: 'Tullio Slogan', fill: 1.5, gain: 0, fans: 0.4, cost: 1, tags: [['g', 'Riempie il palazzetto'], ['', 'Parla solo in rima']], x: 'Vieni a vedere, porta il parroco e il barbiere. È tutto suo.', look: ['#e8bd96', 'short', 'stubble', '#8a4b1c'] },
-    { k: 'gadget', n: 'Gaetano Gadget', fill: 0, gain: 1.5, fans: -0.5, cost: 1, tags: [['g', 'Vende di tutto'], ['r', 'Alla curva sembra un bazar']], x: 'Ha messo il logo del club sul tostapane. Il pane viene bene, il logo meno.', look: ['#8d5524', 'buzz', 'goatee', '#2a2a2a'] },
-    { k: 'coro', n: 'Ciro Coro', fill: 0.5, gain: 0, fans: 1, cost: 0.85, tags: [['g', 'La curva lo adora'], ['r', 'Con i soldi si distrae']], x: 'Viene dalla curva. Alle riunioni porta il tamburo.', look: ['#c68642', 'wavy', 'full', '#1a1a1a'] },
+    { k: 'slogan', n: 'Tullio Slogan', v: [86, 58, 58], x: 'Vieni a vedere, porta il parroco e il barbiere. È tutto suo.', look: ['#e8bd96', 'short', 'stubble', '#8a4b1c'] },
+    { k: 'gadget', n: 'Gaetano Gadget', v: [58, 87, 50], x: 'Ha messo il logo del club sul tostapane. Il pane viene bene, il logo meno.', look: ['#8d5524', 'buzz', 'goatee', '#2a2a2a'] },
+    { k: 'coro', n: 'Ciro Coro', v: [62, 50, 87], x: 'Viene dalla curva. Alle riunioni porta il tamburo.', look: ['#c68642', 'wavy', 'full', '#1a1a1a'] },
   ],
 };
 const staffDef = (role, k) => CLUB_STAFF[role].find(x => x.k === k);
-const staffSal = (t, d, lv) => Math.max(5000, presRnd(presVal(t) * (0.001 + 0.001 * lv) * d.cost));
-// chi c'è in quel posto, con carattere e livello (null se è libero)
+const staffSal = (t, v) => Math.max(5000, presRnd(presVal(t) * 0.0042 * Math.exp((staffOvr('ds', v) - 70) / 20)));
+// chi c'è in quel posto, con le voci di oggi (null se è libero)
 function clubStaff(tid, role) {
   const s = tid != null && presOn(tid) && S.pres && S.pres[tid] && (S.pres[tid].staff || {})[role], d = s && staffDef(role, s.k);
-  return d ? { ...d, lv: s.lv, sal: s.sal, up: s.up } : null;
+  return d ? { ...d, v: s.v || d.v, sal: s.sal, up: s.up } : null;
 }
-// quanto rende in una cosa: livello per carattere, 0 se il posto è libero
-const staffK = (tid, role, f) => { const s = clubStaff(tid, role); return s ? s.lv * (s[f] || 0) : 0; };
+// quanto rende una voce, da 0 (sotto 40, o posto libero) a 1 (il massimo)
+const voceK = v => clamp((v - 40) / (VOCE_MAX - 40), 0, 1);
+const staffK = (tid, role, i) => { const s = clubStaff(tid, role); return s ? voceK(s.v[i]) : 0; };
 const staffPay = tid => Object.keys(STAFF_ROLES).reduce((s, k) => s + ((clubStaff(tid, k) || {}).sal || 0), 0);
-// i candidati cambiano livello ogni anno: ce n'è sempre uno alle prime armi e uno già pronto
-const staffCands = (tid, role) => { const now = clubStaff(tid, role); return CLUB_STAFF[role].map((d, i) => ({ ...d, lv: 1 + (i + S.season + tid) % 3 })).filter(d => !now || d.k !== now.k).sort((a, b) => b.lv - a.lv); };
+// i candidati cambiano ogni anno: ce n'è sempre uno agli inizi e uno già esperto
+const staffCands = (tid, role) => { const now = clubStaff(tid, role); return CLUB_STAFF[role].map((d, i) => ({ ...d, v: d.v.map(x => clamp(x + ((i + S.season + tid) % 3 - 1) * 8, 30, VOCE_MAX)) })).filter(d => !now || d.k !== now.k).sort((a, b) => staffOvr(role, b.v) - staffOvr(role, a.v)); };
 const staffSev = (tid, role) => { const s = clubStaff(tid, role); return s ? presRnd(s.sal * Math.max(0, 1 - yearWeek() / TURNS_PER_YEAR)) : 0; };
 function staffFire(tid, role) {
   const r = pres(tid), s = clubStaff(tid, role), c = staffSev(tid, role); if (!s) return { msg: 'Il posto è già libero.', type: 'warn' };
@@ -65,58 +68,63 @@ function staffHire(tid, role, k) {
   const r = pres(tid), t = S.teams[tid], c = staffCands(tid, role).find(x => x.k === k), old = clubStaff(tid, role); if (!c) return { msg: 'Ha trovato un altro lavoro.', type: 'warn' };
   if (r.cash < staffSev(tid, role) || r.cash < 0) return { msg: old ? 'In cassa non ci sono i soldi per salutare quello di prima.' : 'La cassa del club è in rosso: prima si pagano i debiti.', type: 'bad' };
   if (old) staffFire(tid, role);
-  (r.staff = r.staff || {})[role] = { k, lv: c.lv, sal: staffSal(t, c, c.lv), up: null };
+  (r.staff = r.staff || {})[role] = { k, v: c.v, sal: staffSal(t, c.v), up: null };
   addNews(`🤝 <b>${esc(c.n)}</b> entra nello staff dei ${esc(teamName(t))}: ${STAFF_ROLES[role][0].toLowerCase()}.`, 'good');
   return { msg: `${c.n} è dei vostri.`, type: 'good', done: true };
 }
-/* I corsi: una volta a stagione per ciascuno, si paga dalla cassa del club e si sale di un livello.
-   Vale anche per l'allenatore: r.coach.up conta i livelli presi con voi. */
-const COACH_LV = { bozza: 1, vivaio: 2, pacca: 2, usato: 2, lavagnetta: 3, contropiede: 3, gloria: 3, zona: 3, cronometro: 4, urlovic: 4, vice: 1 };
-const COACH_STEP = 0.3; // quanto migliora la squadra per ogni livello
-const coachLv = r => Math.min(CLUB_LV_MAX, (COACH_LV[r.coach.k] || 1) + (r.coach.up || 0));
-const staffLv = (tid, role) => role === 'coach' ? coachLv(pres(tid)) : (clubStaff(tid, role) || {}).lv || 0;
-const courseCost = (tid, role) => presRnd(presVal(S.teams[tid]) * (role === 'coach' ? 0.006 : 0.003) * staffLv(tid, role));
-function courseWhy(tid, role) {
+/* I corsi: uno a stagione per ciascuno, si sceglie quale voce migliorare. Si paga dalla cassa del club.
+   Vale anche per l'allenatore. Con la voce salgono valutazione e stipendio. */
+const staffV = (tid, role) => role === 'coach' ? coachV(pres(tid)) : (clubStaff(tid, role) || {}).v;
+const courseCost = (tid, role) => presRnd(presVal(S.teams[tid]) * (role === 'coach' ? 0.015 : 0.006) * Math.exp((staffOvr(role, staffV(tid, role)) - 70) / 14));
+const courseTo = v => Math.min(VOCE_MAX, v + CORSO_UP);
+function courseWhy(tid, role, i) {
   const r = pres(tid), o = role === 'coach' ? r.coach : (r.staff || {})[role];
-  if (!o || o.k === 'vice') return 'Il vice è qui solo per ora.';
-  if (staffLv(tid, role) >= CLUB_LV_MAX) return 'È già al massimo: i corsi ormai li tiene lui.';
-  if ((role === 'coach' ? o.upS : o.up) === S.season) return 'Quest\'anno il corso l\'ha già fatto.';
-  if (r.cash < courseCost(tid, role)) return `Nella cassa del club non ci sono ${fmt$(courseCost(tid, role))}.`;
+  if (!o || o.k === 'vice') return 'Il vice è qui solo per ora: niente corsi.';
+  if (o.upS === S.season) return 'Quest\'anno il corso l\'ha già fatto.';
+  if (i != null && staffV(tid, role)[i] >= VOCE_MAX) return 'Più di così non si migliora: i corsi li tiene lui.';
+  if (r.cash < courseCost(tid, role)) return `Per un corso servono ${fmt$(courseCost(tid, role))} e nella cassa del club non ci sono.`;
   return '';
 }
-function staffCourse(tid, role) {
-  const no = courseWhy(tid, role); if (no) return { msg: no, type: 'warn' };
-  const r = pres(tid); r.cash -= courseCost(tid, role);
-  if (role === 'coach') { r.coach.up = (r.coach.up || 0) + 1; r.coach.upS = S.season; }
-  else { const o = r.staff[role]; o.lv++; o.up = S.season; o.sal = staffSal(S.teams[tid], staffDef(role, o.k), o.lv); }
-  return { msg: `${role === 'coach' ? coachDef(r.coach.k).n : clubStaff(tid, role).n} torna dal corso con un attestato e sale al livello ${staffLv(tid, role)}.`, type: 'good', done: true };
+function staffCourse(tid, role, i) {
+  const no = courseWhy(tid, role, i); if (no) return { msg: no, type: 'warn' };
+  const r = pres(tid), t = S.teams[tid], o = role === 'coach' ? r.coach : r.staff[role], v = [...staffV(tid, role)];
+  r.cash -= courseCost(tid, role); v[i] = courseTo(v[i]); o.v = v; o.upS = S.season; o.sal = role === 'coach' ? Math.max(o.sal, coachSal(t, o.k, v)) : staffSal(t, v);
+  return { msg: `${(role === 'coach' ? coachDef(o.k) : staffDef(role, o.k)).n} torna dal corso con un attestato: ${VOCI[role][i]} a ${v[i]}.`, type: 'good', done: true };
 }
 
-/* ---------- Cosa cambia in campo e in cassa ---------- */
-const staffSave = tid => { const s = clubStaff(tid, 'ds'); return s ? s.lv * (0.008 + 0.006 * Math.max(0, s.tight)) : 0; }; // sconto sugli stipendi che tratta lui
-const staffKeep = tid => 0.15 * ((clubStaff(tid, 'ds') || {}).lv || 0);           // probabilità di convincere chi vogliono portarvi via
-const growOdds = (tid, kid) => Math.min(0.6, 0.06 * staffK(tid, 'prep', kid ? 'kid' : 'adult'));
+/* ---------- Cosa fa ogni voce ---------- */
+const coachWin = v => (v[0] - 70) / 15;                      // Tattica: punti di forza della squadra
+const coachKids = v => clamp((v[1] - 65) / 30, -1, 1) * 0.6; // Giovani: probabilità di un punto in più (o in meno) d'estate
+const coachMood = v => (v[2] - 70) / 16;                     // Gruppo: umore dei tuoi clienti, a settimana
+// Fiuto: tra quanti giocatori adatti pesca la proposta (1: porta sempre il migliore). Senza direttore sportivo è il segretario a chiamare
+const staffWide = tid => clubStaff(tid, 'ds') ? 1 + Math.round(4 * (1 - staffK(tid, 'ds', 0))) : 5;
+const staffSave = tid => 0.07 * staffK(tid, 'ds', 1);        // Trattativa: sconto sugli stipendi
+const staffKeep = tid => 0.75 * staffK(tid, 'ds', 2);        // Rapporti: trattenere chi vogliono portarvi via
+const growOdds = (tid, kid) => 0.45 * staffK(tid, 'prep', kid ? 0 : 1);
 const staffGrow = p => p.team == null || p.age > 30 || p.ovr >= p.pot ? 0 : chance(growOdds(p.team, p.age <= 23)) ? 1 : 0;
-const staffCare = p => p.team == null ? 1 : 1 - 0.04 * staffK(p.team, 'med', 'old');
-const healOdds = tid => Math.min(0.8, 0.09 * staffK(tid, 'med', 'heal'));
-const staffFill = tid => 0.006 * staffK(tid, 'mkt', 'fill');
-const staffGain = tid => 0.0024 * staffK(tid, 'mkt', 'gain');
-const staffFans = tid => Math.round(staffK(tid, 'mkt', 'fans'));
+const LEGS = 0.8, staffLate = () => S.phase === 'po' || (S.phase === 'reg' && S.week > REG_WEEKS / 2);
+const staffLegs = tid => staffLate() ? LEGS * staffK(tid, 'prep', 2) : 0; // Fiato: la squadra regge nella seconda metà
+const staffSafe = p => p.team == null ? 1 : 1 - 0.4 * staffK(p.team, 'med', 0);
+const healOdds = tid => 0.6 * staffK(tid, 'med', 1);
+const staffCare = p => p.team == null ? 1 : 1 - 0.6 * staffK(p.team, 'med', 2);
+const staffFill = tid => 0.045 * staffK(tid, 'mkt', 0);
+const staffGain = tid => 0.018 * staffK(tid, 'mkt', 1);
+const staffFans = tid => Math.round(6 * staffK(tid, 'mkt', 2));
 function staffWeek(tid) {
   const o = healOdds(tid); if (o) for (const p of rosterOf(tid)) if (p.injury > 1 && chance(o)) p.injury--;
 }
-// cosa sta facendo per voi, con i numeri veri
+// l'effetto di ogni voce, con i numeri veri, nello stesso ordine di VOCI
 function clubFx(tid, role) {
-  const pc = v => String(Math.round(v * 1000) / 10).replace('.', ',') + '%', out = [];
-  if (role === 'ds') out.push(`Quando tratta lui gli stipendi scendono del ${pc(staffSave(tid))}`, `Se vogliono portarvi via qualcuno, lo convince il ${pc(staffKeep(tid))} delle volte`);
-  if (role === 'prep') for (const [k, l] of [[true, 'fino a 23 anni'], [false, 'da 24 a 30 anni']]) { const v = growOdds(tid, k); if (v) out.push(`Ogni estate chi ha ${l} ha il ${pc(v)} di probabilità di crescere di un punto in più`); }
-  if (role === 'med') out.push(`I giocatori calano il ${pc(0.04 * staffK(tid, 'med', 'old'))} in meno`, `Ogni settimana ha il ${pc(healOdds(tid))} di probabilità di accorciare uno stop`);
-  if (role === 'mkt') { const f = staffFill(tid), g = staffGain(tid), n = staffFans(tid); if (f) out.push(`Spettatori: +${pc(f)} dei posti`); if (g) out.push(`Tv, sponsor e magliette: +${pc(g)}`); if (n) out.push(`Umore dei tifosi: ${n > 0 ? '+' : '−'}${Math.abs(n)}`); }
-  return out;
+  const n = v => stepTxt(Math.round(v * 10) / 10), pc = v => n(v * 100) + '%', sg = v => (v < 0 ? '−' : '+') + n(Math.abs(v));
+  if (role === 'coach') { const v = coachV(pres(tid)), g = coachKids(v); return [`Forza della squadra ${sg(coachWin(v))}`, Math.abs(g) < 0.02 ? 'I ragazzi crescono come al solito' : `D'estate, fino a 23 anni: ${pc(Math.abs(g))} di probabilità di ${g < 0 ? 'perdere un punto' : 'un punto in più'}`, `Umore dei tuoi clienti ${sg(coachMood(v))} a settimana`]; }
+  if (role === 'ds') return [staffWide(tid) === 1 ? 'Vi propone sempre il migliore disponibile' : `Vi propone uno dei primi ${staffWide(tid)} disponibili, non sempre il migliore`, `Stipendi più bassi del ${pc(staffSave(tid))}`, `Convince a restare chi volete tenere ${pc(staffKeep(tid))} delle volte`];
+  if (role === 'prep') return [`D'estate, fino a 23 anni: ${pc(growOdds(tid, true))} di probabilità di un punto in più`, `D'estate, dai 24 ai 30: ${pc(growOdds(tid, false))} di probabilità di un punto in più`, `Forza della squadra ${sg(LEGS * staffK(tid, 'prep', 2))} da metà stagione`];
+  if (role === 'med') return [`Infortuni dei tuoi clienti più corti del ${pc(1 - staffSafe({ team: tid }))}`, `${pc(healOdds(tid))} di probabilità a settimana di accorciare uno stop`, `Il calo dell'età rallenta del ${pc(1 - staffCare({ team: tid }))}`];
+  return [`Spettatori: ${pc(staffFill(tid))} di posti pieni in più`, `Tv, sponsor e magliette: +${pc(staffGain(tid))}`, `Umore dei tifosi +${staffFans(tid)}`];
 }
 
 /* ---------- Le proposte rimaste senza risposta ----------
-   Con un direttore sportivo assunto decide lui, secondo carattere e livello. Senza, la proposta cade.
+   Con un direttore sportivo assunto decide lui, secondo carattere e fiuto. Senza, la proposta cade.
    In tutti e due i casi il Mercato racconta com'è finita. */
 // quante settimane restano prima che quel mercato chiuda (0: è l'ultima)
 const presWeeksLeft = (tid, k) => S.phase !== 'reg' ? 9 : (k === 'swap' ? TRADE_DEADLINE : isEuT(S.teams[tid]) ? EU_REG_WEEKS : SV_REG_WEEKS) - S.week;
@@ -125,7 +133,7 @@ function presLog(tid, txt, ok, by, say) { // ok: 1 fatto, 0 no, -1 caduta senza 
   r.log = [{ turn: S.turn, t: txt, ok, by: by || null, say: say || null }, ...(r.log || [])].slice(0, 8); r.logN = Math.min(8, (r.logN || 0) + 1);
 }
 const presLogNow = tid => (pres(tid).log || []).filter(x => S.turn - x.turn < 6);
-// cosa ne pensa il direttore sportivo: sopra zero dice sì. Più è bravo, meno va a caso
+// cosa ne pensa il direttore sportivo: sopra zero dice sì. Più ha fiuto, meno va a caso
 function dsScore(tid, x, d) {
   const p = P(x.pid), ros = rosterOf(tid).sort(rotCmp), low = ros[Math.min(ros.length - 1, 8)];
   let s = 0;
@@ -133,7 +141,7 @@ function dsScore(tid, x, d) {
   if (x.k === 'renew') s = 0.35 + 0.4 * d.loyal - (p.age >= 31 ? 0.5 : 0) * d.young - (x.sal > p.salary * 1.2 ? 0.5 : 0) * d.tight;
   if (x.k === 'sell') s = 0.25 - 0.7 * d.loyal + 0.3 * d.tight + (p.age >= 30 ? 0.3 : p.age <= 23 ? -0.4 : 0) * d.young;
   if (x.k === 'swap') s = 0.1 + (p.ovr - P(x.xid).ovr) / 8 + 0.35 * d.trade - 0.3 * d.loyal + clamp((P(x.xid).age - p.age) / 10, -0.4, 0.4) * d.young;
-  return s + gauss() * 0.5 * (1 - d.lv / 6);
+  return s + gauss() * 0.5 * (1 - 0.85 * voceK(d.v[0]));
 }
 // perché una proposta non si può più fare
 function presGone(tid, x) {
@@ -193,30 +201,37 @@ function bidsWeek(tid) {
 /* ---------- Schermate ---------- */
 Object.assign(PresUI, {
   staffAv: d => personAv(d.look, 40 + Object.values(CLUB_STAFF).flat().findIndex(x => x.k === d.k)),
-  stLv: lv => `<span class="st-lv" aria-label="Livello ${lv} su ${CLUB_LV_MAX}">${'<i class="pip"></i>'.repeat(lv)}${'<i class="pip off"></i>'.repeat(CLUB_LV_MAX - lv)}<small>Livello ${lv}</small></span>`,
-  stTags: l => `<div class="ptags">${l.map(([k, x]) => `<span class="ptag ${k}">${x}</span>`).join('')}</div>`,
+  stOvr: (role, v) => { const o = staffOvr(role, v); return `<span class="st-ov"><b class="ovb t-${ovrTier({ ovr: o })}">${o}</b></span>`; },
+  stTag: c => c.tag ? `<span class="ptag ${c.tag[0]}">${c.tag[1]}</span>` : '',
+  // le tre voci: per chi lavora già da voi anche l'effetto e il corso
+  stVoci(role, v, tid) {
+    const fx = tid != null ? clubFx(tid, role) : null, up = fx && !courseWhy(tid, role);
+    return `<div class="st-vv">${v.map((x, i) => `<div class="st-v"><span>${VOCI[role][i]}</span><i class="st-b"><i class="${x >= 80 ? 'hi' : x < 60 ? 'lo' : ''}" style="width:${x}%"></i></i><b>${x}</b>${up ? `<button type="button" class="st-up" ${x >= VOCE_MAX ? 'disabled' : ''} onclick="UI.presAskCourse(${tid},'${role}',${i})" aria-label="Corso di ${VOCI[role][i]}">+${CORSO_UP}</button>` : ''}${fx ? `<small>${fx[i]}</small>` : ''}</div>`).join('')}</div>
+      ${fx ? `<p class="mu">${courseWhy(tid, role) || `Puoi mandarlo a un corso: scegli la voce con +${CORSO_UP}. Uno a stagione, ${fmt$(courseCost(tid, role))}.`}</p>` : ''}`;
+  },
+  presAskCourse(tid, role, i) {
+    const v = staffV(tid, role), to = v.map((x, j) => j === i ? courseTo(x) : x), t = S.teams[tid], old = role === 'coach' ? pres(tid).coach.sal : clubStaff(tid, role).sal, sal = role === 'coach' ? Math.max(old, coachSal(t, pres(tid).coach.k, to)) : staffSal(t, to);
+    this.openModal(`<div class="pr"><h3>Corso di ${VOCI[role][i]}?</h3><div class="ln"><span>${VOCI[role][i]}</span><b>${v[i]} → ${to[i]}</b></div><div class="ln"><span>Valutazione</span><b>${staffOvr(role, v)} → ${staffOvr(role, to)}</b></div><div class="ln"><span>Stipendio</span><b>${fmt$(old)} → ${fmt$(sal)}</b></div><div class="ln"><span>Costo del corso</span><b>${fmt$(courseCost(tid, role))}</b></div><p class="mu">Un corso solo a stagione. Paga la cassa del club, che ha ${fmt$(pres(tid).cash)}.</p>
+      <div class="actions"><button class="btn primary" id="pr-ok" onclick="UI.closeModal();UI.presDo(staffCourse(${tid},'${role}',${i}),'Corso')">Sì, iscrivilo</button><button class="btn" onclick="UI.closeModal()">Lascia stare</button></div></div>`);
+  },
+  stHelp: role => qh(`Ogni persona ha tre voci da 0 a 99 e ognuna fa una cosa sola, scritta lì sotto. La <b>valutazione</b> è la media delle tre${role === 'coach' ? ', con la Tattica che conta doppio' : ''}, e lo stipendio la segue. Per migliorarlo mandalo a un corso: scegli tu la voce, una volta a stagione.${role === 'ds' ? ' Quando arriva una proposta hai qualche settimana per rispondere. Se non lo fai decide lui: il <b>carattere</b> dice cosa gli piace, il <b>Fiuto</b> quanto ci prende. Nel Mercato trovi com\'è finita. I tuoi clienti non li tocca mai.' : ''}`, 'Come funzionano le voci'),
   prStaff(tid) {
     if (this.presRole) return `<button class="pv-back" id="st-back" onclick="UI.presStaff(null)">‹ Staff</button>${this.presRole === 'coach' ? this.prCoach(tid) : this.prRole(tid, this.presRole)}`;
-    const r = pres(tid), c = coachDef(r.coach.k), row = (role, l, av, n, lv) => `<button class="bx st-row" id="st-${role}" onclick="UI.presStaff('${role}')"><span class="rowp">${av}<span class="st-who"><span class="mu">${l}</span><b>${n}</b>${lv ? this.stLv(lv) : `<span class="ptag r">Posto libero</span>`}</span></span></button>`;
+    const r = pres(tid), c = coachDef(r.coach.k), row = (role, l, av, n, v) => `<button class="bx st-row" id="st-${role}" onclick="UI.presStaff('${role}')"><span class="rowp">${av}<span class="st-who"><span class="mu">${l}</span><b>${n}</b>${v ? `<span class="mu">${VOCI[role].map((x, i) => `${x} ${v[i]}`).join(' · ')}</span>` : `<span class="ptag r">Posto libero</span>`}</span>${v ? this.stOvr(role, v) : ''}</span></button>`;
     return `<h2 class="pg">Staff</h2><p class="pg-sub">Chi lavora per il club. Tocca un posto per cambiarlo.</p>
-      ${row('coach', 'Allenatore', coachAv(c), esc(c.n), coachLv(r))}
-      ${Object.entries(STAFF_ROLES).map(([k, [l, , i]]) => { const s = clubStaff(tid, k); return row(k, l, s ? this.staffAv(s) : `<div class="pr-av st-no">${ic(i)}</div>`, s ? esc(s.n) : 'Da assumere', s && s.lv); }).join('')}
+      ${row('coach', 'Allenatore', coachAv(c), esc(c.n), coachV(r))}
+      ${Object.entries(STAFF_ROLES).map(([k, [l, , i]]) => { const s = clubStaff(tid, k); return row(k, l, s ? this.staffAv(s) : `<div class="pr-av st-no">${ic(i)}</div>`, s ? esc(s.n) : 'Da assumere', s && s.v); }).join('')}
       <div class="bx"><div class="ln"><span>Stipendi dello staff</span><b>${fmt$(r.coach.sal + staffPay(tid))} l'anno</b></div><p class="mu">Li paga la cassa del club e non tolgono spazio ai giocatori.</p></div>`;
-  },
-  prCourse(tid, role) {
-    const no = courseWhy(tid, role);
-    return `<button class="btn" id="st-up" ${no ? 'disabled' : ''} onclick="UI.presDo(staffCourse(${tid},'${role}'),'Corso')">Mandalo a un corso${staffLv(tid, role) < CLUB_LV_MAX ? ` · ${fmt$(courseCost(tid, role))}` : ''}</button><p class="mu">${no || 'Sale di un livello. Un corso a stagione.'}</p>`;
   },
   prRole(tid, role) {
     const [l, sub] = STAFF_ROLES[role], s = clubStaff(tid, role), t = S.teams[tid], sev = staffSev(tid, role);
     return `<h2 class="pg">${l}</h2><p class="pg-sub">${sub}</p>
-      ${s ? `<div class="bx"><div class="rowp">${this.staffAv(s)}<div><h3>${esc(s.n)}</h3>${this.stLv(s.lv)}<p class="mu">${fmt$(s.sal)} l'anno</p></div></div>${this.stTags(s.tags)}<p class="mu">${s.x}</p>
-        ${clubFx(tid, role).map(x => `<div class="st-fx">${ic('check')}<span>${x}</span></div>`).join('')}
-        ${this.prCourse(tid, role)}<button class="btn bad" id="st-fire" onclick="UI.presAskStaff(${tid},'${role}')">Mandalo via${sev ? ` · ${fmt$(sev)}` : ''}</button></div>` : ''}
-      ${role === 'ds' ? qh('Lui ti porta le proposte e tu hai qualche settimana per dire sì o no. Se non rispondi decide da solo, secondo il suo <b>carattere</b>: c\'è chi guarda gli stipendi, chi scambia volentieri, chi vuole solo ragazzi. Più il <b>livello</b> è alto, meno sbaglia. Nel Mercato trovi scritto com\'è finita. I tuoi clienti non li tocca mai. Se il posto è libero, le proposte senza risposta cadono.', 'Come decide') : ''}
+      ${s ? `<div class="bx"><div class="rowp">${this.staffAv(s)}<div><h3>${esc(s.n)}</h3><p class="mu">${fmt$(s.sal)} l'anno</p>${this.stTag(s)}</div>${this.stOvr(role, s.v)}</div>${this.stVoci(role, s.v, tid)}<p class="mu">${s.x}</p>
+        <button class="btn bad" id="st-fire" onclick="UI.presAskStaff(${tid},'${role}')">Mandalo via${sev ? ` · ${fmt$(sev)}` : ''}</button></div>` : ''}
+      ${this.stHelp(role)}
       <h3 class="tt">${s ? 'Se lo cambi' : 'Chi cerca lavoro'}</h3>
-      ${staffCands(tid, role).map(c => `<div class="bx"><div class="rowp">${this.staffAv(c)}<div><h3>${esc(c.n)}</h3>${this.stLv(c.lv)}</div></div>${this.stTags(c.tags)}<p class="mu">${c.x}</p>
-        <button class="btn primary st-hire" onclick="UI.presAskStaff(${tid},'${role}','${c.k}')">Assumilo · ${fmt$(staffSal(t, c, c.lv))} l'anno</button></div>`).join('')}`;
+      ${staffCands(tid, role).map(c => `<div class="bx"><div class="rowp">${this.staffAv(c)}<div><h3>${esc(c.n)}</h3>${this.stTag(c)}</div>${this.stOvr(role, c.v)}</div>${this.stVoci(role, c.v)}<p class="mu">${c.x}</p>
+        <button class="btn primary st-hire" onclick="UI.presAskStaff(${tid},'${role}','${c.k}')">Assumilo · ${fmt$(staffSal(t, c.v))} l'anno</button></div>`).join('')}`;
   },
   presStaff(role) { this.presRole = role; this.render(); window.scrollTo(0, 0); },
   // cambiare o mandare via: si conferma solo se costa qualcosa
@@ -229,7 +244,7 @@ Object.assign(PresUI, {
   // nel Mercato: chi decide se non rispondi, e com'è finita
   prDs(tid) {
     const d = clubStaff(tid, 'ds');
-    return d ? `<button class="bx st-row" id="mk-ds" onclick="UI.presRole='ds';UI.presGo('coach',${tid})"><span class="rowp">${this.staffAv(d)}<span class="st-who"><b>${esc(d.n)}</b>${this.stLv(d.lv)}<span class="mu">Se non rispondi, decide lui.</span></span></span></button>`
+    return d ? `<button class="bx st-row" id="mk-ds" onclick="UI.presRole='ds';UI.presGo('coach',${tid})"><span class="rowp">${this.staffAv(d)}<span class="st-who"><b>${esc(d.n)}</b><span class="mu">Se non rispondi, decide lui.</span></span>${this.stOvr('ds', d.v)}</span></button>`
       : `<div class="bx"><h3>Nessuno decide al posto tuo</h3><p class="mu">Se non rispondi, le proposte cadono. Un direttore sportivo le deciderebbe da solo.</p><button class="btn" id="mk-ds" onclick="UI.presRole='ds';UI.presGo('coach',${tid})">Assumi un direttore sportivo</button></div>`;
   },
   prLog(tid) {

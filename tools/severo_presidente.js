@@ -75,7 +75,7 @@ function run([STRA, A, YEARS]) {
         if (['staff', 'delega', 'giovani'].includes(STRA)) {
           const want = STRA === 'giovani' ? { ds: 'primavera', prep: 'trampolino', med: 'borsafredda' } : { ds: 'calcolatrice', prep: 'fiatolungo', med: 'borsafredda', mkt: 'slogan' };
           for (const k in want) if (!clubStaff(id, k)) staffHire(id, k, want[k]);
-          for (const k of ['ds', 'prep', 'med', 'mkt', 'coach']) if (r.cash > presReserve(t) * 0.8 && !courseWhy(id, k)) staffCourse(id, k);
+          for (const k of ['ds', 'prep', 'med', 'mkt', 'coach']) if (r.cash > presReserve(t) * 0.8 && staffV(id, k)) { const v = staffV(id, k), i = v.indexOf(Math.max(...v.filter(x => x < VOCE_MAX))); if (i >= 0 && !courseWhy(id, k, i)) staffCourse(id, k, i); }
         }
         if (!['assente', 'delega', 'risparmio'].includes(STRA)) for (const x of [...r.props]) presAnswer(id, x.id, true);
         if (STRA === 'risparmio') for (const x of [...r.props]) presAnswer(id, x.id, x.k === 'sell');
