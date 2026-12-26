@@ -195,9 +195,9 @@ function play([PROF, SEASONS]) {
     const pros = Object.values(S.players).filter(p => p.school && !p.retired && !isClient(p) && !p.agency);
     if (PROF === 'principiante') {
       // "Cosa fare ora" gli suggerisce di osservare: lo fa se ha posti liberi
-      const t = pros.filter(p => !exact(p)).sort((a, b) => shownPot(b) - shownPot(a))[0];
-      if (t && clients().length < capacity() && scoutsLeft() > 0 && S.cash > scoutCost(t) * 6) { scout(t.id); act('osserva'); }
-      const ch = pros.find(p => (p.bond || 0) >= 30 && p.rivalDeadline != null);
+      const t = scoutTip();
+      if (t && clients().length < capacity() && S.cash > scoutCost(t) * 6) { scout(t.id); act('osserva'); }
+      const ch = pros.find(p => (p.bond || 0) >= 30 && p.rivalDeadline != null && canMeet(p));
       if (ch && ch.lastBond !== S.turn && S.cash > cultivateCost(ch) * 5) { cultivate(ch.id); act('coltiva'); }
       return;
     }
