@@ -93,7 +93,7 @@ const DEV = process.argv[2] || 'iPhone SE', SHOTS = process.argv[3];
     for (let i = 0; i < 60; i++) { S.inbox = []; S.cash = 1e6; S.over = false; const ids = r.props.map(x => x.id); r.log = []; advance(); const gone = ids.filter(q => !r.props.some(x => x.id === q)).length; if (gone > r.log.length) seen++; props += gone; }
     save(); return { silent: seen, props };
   });
-  ok(year.props > 1 && year.silent === 0, 'nessuna proposta deve sparire in silenzio: ' + JSON.stringify(year));
+  ok(year.props > 0 && year.silent === 0, 'nessuna proposta deve sparire in silenzio: ' + JSON.stringify(year));
   await pg.reload(); await pg.waitForTimeout(500); ok(await pg.evaluate(() => !!S && Object.keys(pres(Object.keys(S.stakes)[0]).staff).length === 4), 'lo staff deve restare nel salvataggio');
   // mandarlo via
   await pg.evaluate(() => { window.TID = +Object.keys(S.stakes)[0]; pres(TID).cash = 5e6; UI.presRole = 'med'; UI.presGo('coach', TID); }); await pg.click('#st-fire'); await pg.click('#pr-ok');

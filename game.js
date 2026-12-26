@@ -1129,8 +1129,9 @@ function rotationNews() {
     const now = depthChart(p.team, true).get(p.id), full = depthChart(p.team, false).get(p.id);
     const key = roleLabel(now, p), was = p.roleKey;
     if (was && key !== was) {
-      if (SLOT_RANK[now.slot] < SLOT_RANK[full.slot]) addNews(`🔥 Infortunio nei ${esc(teamOf(p).name)}: <b>${esc(p.name)}</b> ora è ${key} (circa ${now.min} minuti a partita).`, 'good');
-      else if (key === roleLabel(full, p)) addNews(`🔁 Rientrano gli infortunati dei ${esc(teamOf(p).name)}: ${esc(p.name)} torna ${key}.`);
+      const st = roleLabel(full, p), up = now.slot === 'start' && full.slot !== 'start'; // gli infortuni ora sono di tutti: si racconta solo chi entra o esce dal quintetto
+      if (up) addNews(`🔥 Infortunio nei ${esc(teamOf(p).name)}: <b>${esc(p.name)}</b> ora è ${key} (circa ${now.min} minuti a partita).`, 'good');
+      else if (key === st && now.slot !== 'start' && was.includes('titolare')) addNews(`🔁 Rientrano gli infortunati dei ${esc(teamOf(p).name)}: ${esc(p.name)} torna ${key}.`);
     }
     p.roleKey = key;
   }
@@ -2022,11 +2023,7 @@ function applyFx(f, inst, p) {
   if (f.pot || f.ovr) capPot(p);
   if (f.draftBoost) p.draftBoost = (p.draftBoost || 0) + f.draftBoost;
   if (f.stayCollege && p.school) p.skipDraft = S.season;
-  if (f.inj) {
-    const k = careFactor(p) * staffSafe(p); // anche il medico del club, se gioca da te
-    if (k < 1 && chance((1 - k) * 0.5)) { /* i medici lo hanno fermato in tempo */ }
-    else { const w = Math.max(1, Math.round(f.inj * k)); p.injury = Math.max(p.injury, w); injuryHit(p, w); }
-  }
+  if (f.inj) hurtPlayer(p, f.inj);
   if (f.comm) p.comm = clamp(p.comm + f.comm, 1, 4);
   if (f.look) { p.look = { ...(p.look || {}), ...f.look }; if (f.look.number != null) { p.num = f.look.number; p.numT = p.team; } }
   if (f.sponsor && inst.data.value) {
@@ -3445,6 +3442,7 @@ function advance() {
       else if (p.injDebt) { p.injDebt--; p.ovr = Math.min(99, p.ovr + 1); p.pot = Math.max(p.pot, p.ovr); if (!p.injDebt && isClient(p)) addNews(`💪 <b>${esc(p.name)}</b> è di nuovo al top della forma: valutazione ${p.ovr}.`, 'good'); } // torna in forma un punto a settimana
       p.hype = Math.max(0, p.hype * 0.98 + (p.team != null && p.gp ? (avg(p, 'pts') - 12) * 0.05 : 0));
     }
+    hurtWeek();
     moraleDrift();
     aiFreeAgency(0.04);
     if (S.week === AS_WEEK) { allStar(); starNight = true; }
@@ -3866,6 +3864,7 @@ function poNextRound() {
     mkSeries(po, 'F', 5, 0, a, b);
   }
   po.round++;
+  if (r >= 1) poHurt();
 }
 function poChampion() {
   const po = S.po, fin = poRound(5)[0];
@@ -4175,6 +4174,51 @@ function togglePstaff(pid) {
 function careFactor(p) {
   if (!isClient(p)) return 1;
   return (1 - 0.1 * sl('center')) * (p.pstaff ? 0.65 : 1);
+}
+/* ---------- Infortuni in campo (richiesta dell'utente del 26/12/2026) ----------
+   Capitano a tutti, dalla stella al fondo panchina: rischia di più chi gioca tanto e chi non è più un ragazzo.
+   Quasi sempre è roba da poco; ogni tanto salta la stagione. Chi si fa male in un imprevisto passa di qui anche lui. */
+const HURT = [ // [quanto spesso, da, a, cosa si è fatto]
+  [58, 1, 2, ['una caviglia girata', 'una contrattura', 'la schiena bloccata', 'un dito insaccato', 'una botta al ginocchio']],
+  [29, 3, 6, ['una distorsione alla caviglia', 'uno stiramento', 'il ginocchio gonfio', 'una spalla lussata']],
+  [10, 7, 12, ['una mano rotta', 'uno strappo al polpaccio', 'una frattura al piede']],
+  [3, 18, 28, ['il crociato rotto', 'il tendine d\'Achille rotto']],
+];
+const HURT_ODDS = 0.027, HURT_FIT = 8; // probabilità a settimana di un titolare; con otto sani si stringono i denti e non si ferma più nessuno
+const hurtOdds = (p, min) => HURT_ODDS * (0.35 + 0.65 * min / 32) * (p.age >= 35 ? 1.5 : p.age >= 31 ? 1.25 : p.age <= 23 ? 0.9 : 1) * (isEuT(teamOf(p)) ? 0.75 : 1); // in Europa si gioca meno spesso
+// restituisce le settimane di stop, 0 se i medici ci hanno messo una pezza
+function hurtPlayer(p, weeks, why = null) {
+  if (chance(1 - staffSafe(p))) return 0; // il medico del club, se gioca in una tua squadra
+  const k = careFactor(p);
+  if (k < 1 && chance((1 - k) * 0.5)) return 0; // il centro medico dell'agenzia e lo staff personale
+  const w = Math.max(1, Math.round(weeks * k));
+  if (w > (p.injury || 0)) { p.injury = w; p.injWhy = why; }
+  injuryHit(p, w);
+  return w;
+}
+function hurtWeek(teams = S.teams, much = 1) {
+  for (const t of teams) {
+    const dc = depthChart(t.id), fit = rosterOf(t.id).filter(p => !p.injury);
+    let left = fit.length - HURT_FIT;
+    for (const p of shuffle(fit)) {
+      if (left <= 0) break;
+      if (!chance(hurtOdds(p, (dc.get(p.id) || { min: 0 }).min) * much)) continue;
+      let x = rand(0, 100), h = HURT[0]; for (const q of HURT) { if (x < q[0]) { h = q; break; } x -= q[0]; }
+      const w = hurtPlayer(p, randi(h[1], h[2]), pick(h[3])); if (!w) continue;
+      left--;
+      const own = presOn(t.id), stop = `${p.injWhy}, fermo ${weeksTxt(w)}`;
+      if (isClient(p) || own) addNews(`🚑 <b>${esc(p.name)}</b> si è fatto male${own ? ` nei tuoi ${esc(t.name)}` : ''}: ${stop}.`, 'bad');
+      else if (w >= 7 && !isEuT(t) && lgOpen() && p.ovr >= 86) addNews(`🚑 Tegola per i ${esc(teamName(t))}: ${esc(p.name)} ha ${stop}.`);
+      if (own) { const r = pres(t.id); r.hurt = { turn: S.turn, ids: [...(r.hurt && r.hurt.turn === S.turn ? r.hurt.ids : []), p.id] }; }
+    }
+  }
+}
+const hurtTxt = p => `${p.injWhy ? p.injWhy[0].toUpperCase() + p.injWhy.slice(1) : 'Infortunato'}, fermo ${weeksTxt(p.injury)}`;
+const weeksTxt = n => `${n} settiman${n > 1 ? 'e' : 'a'}`;
+// ai playoff un turno dura un paio di settimane: qualcuno rientra, qualcuno si ferma
+function poHurt() {
+  for (const p of Object.values(S.players)) if (p.injury) p.injury = Math.max(0, p.injury - 2);
+  hurtWeek([...new Set(poActive().flatMap(s => [s.a, s.b]))].map(id => S.teams[id]), 2);
 }
 function injuryHit(p, weeks) {
   if (weeks < 3 || hasTrait(p, 'professionista')) return;
@@ -5309,7 +5353,7 @@ const UI = {
       <div class="cc-info">
         <span>${where}</span>
         ${t ? `<span>${fmtM(p.salary)} per ${p.years} ann${p.years > 1 ? 'i' : 'o'} · a te ${fmt$(p.salary * 1e6 * p.comm / 100)} l'anno</span>` : ''}
-        ${p.injury ? `<span class="bad">Infortunato, fermo ${p.injury} sett.</span>` : ''}
+        ${p.injury ? `<span class="bad">${hurtTxt(p)}</span>` : ''}
         ${prom ? `<span class="warn">${prom} promess${prom > 1 ? 'e' : 'a'} da mantenere</span>` : ''}
         ${t ? (() => { const h = happiness(p), m = moodOf(h.tot); return `<span class="cc-hap"><b class="${m[2]}">${m[1]}</b>${p.tradeReq ? `<span class="bad">vuole essere ceduto</span>` : moodTip(p) ? `<span class="bad">${moodTip(p).why}</span>` : `<span>per lui conta ${PREFS[h.pref][1]}</span>`}</span>`; })() : ''}
         ${t && moodTip(p) ? `<span class="cc-tip">${ic('chat')} ${esc(moodTip(p).tip)}</span>` : ''}
@@ -5964,6 +6008,7 @@ const UI = {
         <dt>Squadra</dt><dd>${t ? esc(teamName(t)) + ' · #' + p.num : p.school ? esc(p.school) : 'Free agent'}</dd>
         ${t ? `<dt>Ruolo</dt><dd>${roleTxt(p, t.id)}</dd>` : ''}
         ${p.school ? `<dt>Proiezione Draft</dt><dd>${projTxt(p)}</dd>` : ''}
+        ${p.injury ? `<dt>Infortunio</dt><dd class="bad">${hurtTxt(p)}</dd>` : ''}
         ${t ? `<dt>Contratto</dt><dd>${fmtM(p.salary)} × ${p.years}</dd>` : ''}
         <dt>Agenzia</dt><dd>${mine ? esc(S.agency) : p.agency ? esc(p.agency) : 'Nessuna'}</dd>
         ${p.euLoyal ? `<dt>Cuore</dt><dd>Bandiera d'Europa: vuole giocare qui, non in America</dd>` : ''}

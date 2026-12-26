@@ -13,7 +13,7 @@ const VOCE_MAX = 95, CORSO_UP = 5;
 const STAFF_ROLES = {
   ds: ['Direttore sportivo', 'Il tuo addetto al mercato: se non rispondi, decide lui.', 'deal'],
   prep: ['Preparatore atletico', 'Fa crescere i giocatori e li fa arrivare in fondo alla stagione.', 'dumbbell'],
-  med: ['Medico', 'Infortuni più corti e carriere più lunghe.', 'bandage'],
+  med: ['Medico', 'Meno infortuni, più corti, e carriere più lunghe.', 'bandage'],
   mkt: ['Marketing', 'Porta gente al palazzetto e soldi in cassa.', 'megaphone'],
 };
 // le tre voci di ogni ruolo e quanto contano nella valutazione
@@ -119,7 +119,7 @@ function clubFx(tid, role) {
   if (role === 'coach') { const v = coachV(pres(tid)), g = coachKids(v); return [`Forza della squadra ${sg(coachWin(v))}`, Math.abs(g) < 0.02 ? 'I ragazzi crescono come al solito' : `D'estate, fino a 23 anni: ${pc(Math.abs(g))} di probabilità di ${g < 0 ? 'perdere un punto' : 'un punto in più'}`, `Umore dei tuoi clienti ${sg(coachMood(v))} a settimana`]; }
   if (role === 'ds') return [staffWide(tid) === 1 ? 'Vi propone sempre il migliore disponibile' : `Vi propone uno dei primi ${staffWide(tid)} disponibili, non sempre il migliore`, `Stipendi più bassi del ${pc(staffSave(tid))}`, `Convince a restare chi volete tenere il ${pc(staffKeep(tid))} delle volte`];
   if (role === 'prep') return [`D'estate, fino a 23 anni: ${pc(growOdds(tid, true))} di probabilità di un punto in più`, `D'estate, dai 24 ai 30: ${pc(growOdds(tid, false))} di probabilità di un punto in più`, `Forza della squadra ${sg(LEGS * staffK(tid, 'prep', 2))} da metà stagione`];
-  if (role === 'med') return [`Infortuni dei tuoi clienti più corti del ${pc(1 - staffSafe({ team: tid }))}`, `${pc(healOdds(tid))} di probabilità a settimana di accorciare uno stop`, `Il calo dell'età rallenta del ${pc(1 - staffCare({ team: tid }))}`];
+  if (role === 'med') return [`Infortuni in squadra meno frequenti del ${pc(1 - staffSafe({ team: tid }))}`, `${pc(healOdds(tid))} di probabilità a settimana di accorciare uno stop`, `Il calo dell'età rallenta del ${pc(1 - staffCare({ team: tid }))}`];
   return [`Spettatori: ${pc(staffFill(tid))} di posti pieni in più`, `Tv, sponsor e magliette: +${pc(staffGain(tid))}`, `Umore dei tifosi +${staffFans(tid)}`];
 }
 
