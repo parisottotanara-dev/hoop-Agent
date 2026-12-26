@@ -37,7 +37,7 @@ const OUT = p => path.join(os.tmpdir(), p);
       return { phase: S.phase, bad: bad.slice(0, 8), ots };
     });
     console.log(dev, 'fase', chk.phase, '· supplementari su 400:', chk.ots, '· problemi telecronaca:', chk.bad.length ? chk.bad : 'nessuno');
-    await pg.evaluate(() => { S.inbox = []; UI.render(); });
+    await pg.evaluate(() => { S.inbox = []; const w = document.getElementById('weekres'); if (w) w.remove(); UI.render(); }); // l'All-Star aperto dalle settimane saltate
     await pg.click('#t-adv'); await pg.waitForTimeout(400);
     await pg.screenshot({ path: OUT(`po_board_${dev}.png`), fullPage: false });
     const wide = await pg.evaluate(() => { const v = document.getElementById('poview'); return v.scrollWidth > v.clientWidth + 1 ? 'esce dai bordi' : 'ok'; });

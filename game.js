@@ -1129,8 +1129,9 @@ function rotationNews() {
     const now = depthChart(p.team, true).get(p.id), full = depthChart(p.team, false).get(p.id);
     const key = roleLabel(now, p), was = p.roleKey;
     if (was && key !== was) {
-      if (SLOT_RANK[now.slot] < SLOT_RANK[full.slot]) addNews(`🔥 Infortunio nei ${esc(teamOf(p).name)}: <b>${esc(p.name)}</b> ora è ${key} (circa ${now.min} minuti a partita).`, 'good');
-      else if (key === roleLabel(full, p)) addNews(`🔁 Rientrano gli infortunati dei ${esc(teamOf(p).name)}: ${esc(p.name)} torna ${key}.`);
+      const st = roleLabel(full, p), up = now.slot === 'start' && full.slot !== 'start'; // gli infortuni ora sono di tutti: si racconta solo chi entra o esce dal quintetto
+      if (up) addNews(`🔥 Infortunio nei ${esc(teamOf(p).name)}: <b>${esc(p.name)}</b> ora è ${key} (circa ${now.min} minuti a partita).`, 'good');
+      else if (key === st && now.slot !== 'start' && was.includes('titolare')) addNews(`🔁 Rientrano gli infortunati dei ${esc(teamOf(p).name)}: ${esc(p.name)} torna ${key}.`);
     }
     p.roleKey = key;
   }
@@ -1234,7 +1235,7 @@ function signContract(p, teamId, salary, years) {
   const newcomer = p.team !== teamId, from = xferFrom(p);
   if (newcomer && p.team != null && isClient(p) && isEuT(S.teams[p.team])) {
     const old = S.teams[p.team], hit = mktHit(p), own = presOn(old.id);
-    if (own) pres(old.id).cash += presFee(p); else changeTeamRel(old.id, -hit);
+    if (own) presSale(old.id, presFee(p)); else changeTeamRel(old.id, -hit);
     if (!own) addNews(`💼 I ${esc(teamName(S.teams[teamId]))} pagano la clausola e portano via <b>${esc(p.name)}</b> ai ${esc(teamName(old))}, che non te lo perdonano facilmente.`, 'warn');
   }
   p.mkt = null; p.mktSay = null;
@@ -2022,11 +2023,7 @@ function applyFx(f, inst, p) {
   if (f.pot || f.ovr) capPot(p);
   if (f.draftBoost) p.draftBoost = (p.draftBoost || 0) + f.draftBoost;
   if (f.stayCollege && p.school) p.skipDraft = S.season;
-  if (f.inj) {
-    const k = careFactor(p);
-    if (k < 1 && chance((1 - k) * 0.5)) { /* i medici lo hanno fermato in tempo */ }
-    else { const w = Math.max(1, Math.round(f.inj * k)); p.injury = Math.max(p.injury, w); injuryHit(p, w); }
-  }
+  if (f.inj) hurtPlayer(p, f.inj);
   if (f.comm) p.comm = clamp(p.comm + f.comm, 1, 4);
   if (f.look) { p.look = { ...(p.look || {}), ...f.look }; if (f.look.number != null) { p.num = f.look.number; p.numT = p.team; } }
   if (f.sponsor && inst.data.value) {
@@ -3445,6 +3442,7 @@ function advance() {
       else if (p.injDebt) { p.injDebt--; p.ovr = Math.min(99, p.ovr + 1); p.pot = Math.max(p.pot, p.ovr); if (!p.injDebt && isClient(p)) addNews(`💪 <b>${esc(p.name)}</b> è di nuovo al top della forma: valutazione ${p.ovr}.`, 'good'); } // torna in forma un punto a settimana
       p.hype = Math.max(0, p.hype * 0.98 + (p.team != null && p.gp ? (avg(p, 'pts') - 12) * 0.05 : 0));
     }
+    hurtWeek();
     moraleDrift();
     aiFreeAgency(0.04);
     if (S.week === AS_WEEK) { allStar(); starNight = true; }
@@ -3866,6 +3864,7 @@ function poNextRound() {
     mkSeries(po, 'F', 5, 0, a, b);
   }
   po.round++;
+  if (r >= 1) poHurt();
 }
 function poChampion() {
   const po = S.po, fin = poRound(5)[0];
@@ -4150,10 +4149,10 @@ function developPlayer(p) {
   if (amb && p.age <= 30 && chance(0.5)) d += 1;
   if (sat) d = d > 0 ? d * 0.6 : d * 1.3;
   if (hasTrait(p, 'festaiolo') && chance(0.3)) d -= 1;
-  d += presGrow(p); // l'allenatore scelto dal presidente
+  d += presGrow(p) + staffGrow(p); // l'allenatore e il preparatore scelti dal presidente
   // il camp estivo, il centro di allenamento e lo staff personale frenano il declino (ma nessuno ferma il tempo)
   if (p.loan && d > 0) d *= 1.3; // un anno in prestito a giocare davvero
-  if (d < 0) d *= Math.max(0.35, careFactor(p) * (p.campBoost ? (p.campBoost === true ? 0.5 : p.campBoost) : 1));
+  if (d < 0) d *= Math.max(0.35, careFactor(p) * staffCare(p) * (p.campBoost ? (p.campBoost === true ? 0.5 : p.campBoost) : 1));
   p.campBoost = false;
   p.ovr = clamp(Math.round(p.ovr + d), 35, 99);
   p.potNote = null;
@@ -4175,6 +4174,51 @@ function togglePstaff(pid) {
 function careFactor(p) {
   if (!isClient(p)) return 1;
   return (1 - 0.1 * sl('center')) * (p.pstaff ? 0.65 : 1);
+}
+/* ---------- Infortuni in campo (richiesta dell'utente del 26/12/2026) ----------
+   Capitano a tutti, dalla stella al fondo panchina: rischia di più chi gioca tanto e chi non è più un ragazzo.
+   Quasi sempre è roba da poco; ogni tanto salta la stagione. Chi si fa male in un imprevisto passa di qui anche lui. */
+const HURT = [ // [quanto spesso, da, a, cosa si è fatto]
+  [58, 1, 2, ['una caviglia girata', 'una contrattura', 'la schiena bloccata', 'un dito insaccato', 'una botta al ginocchio']],
+  [29, 3, 6, ['una distorsione alla caviglia', 'uno stiramento', 'il ginocchio gonfio', 'una spalla lussata']],
+  [10, 7, 12, ['una mano rotta', 'uno strappo al polpaccio', 'una frattura al piede']],
+  [3, 18, 28, ['il crociato rotto', 'il tendine d\'Achille rotto']],
+];
+const HURT_ODDS = 0.027, HURT_FIT = 8; // probabilità a settimana di un titolare; con otto sani si stringono i denti e non si ferma più nessuno
+const hurtOdds = (p, min) => HURT_ODDS * (0.35 + 0.65 * min / 32) * (p.age >= 35 ? 1.5 : p.age >= 31 ? 1.25 : p.age <= 23 ? 0.9 : 1) * (isEuT(teamOf(p)) ? 0.75 : 1); // in Europa si gioca meno spesso
+// restituisce le settimane di stop, 0 se i medici ci hanno messo una pezza
+function hurtPlayer(p, weeks, why = null) {
+  if (chance(1 - staffSafe(p))) return 0; // il medico del club, se gioca in una tua squadra
+  const k = careFactor(p);
+  if (k < 1 && chance((1 - k) * 0.5)) return 0; // il centro medico dell'agenzia e lo staff personale
+  const w = Math.max(1, Math.round(weeks * k));
+  if (w > (p.injury || 0)) { p.injury = w; p.injWhy = why; }
+  injuryHit(p, w);
+  return w;
+}
+function hurtWeek(teams = S.teams, much = 1) {
+  for (const t of teams) {
+    const dc = depthChart(t.id), fit = rosterOf(t.id).filter(p => !p.injury);
+    let left = fit.length - HURT_FIT;
+    for (const p of shuffle(fit)) {
+      if (left <= 0) break;
+      if (!chance(hurtOdds(p, (dc.get(p.id) || { min: 0 }).min) * much)) continue;
+      let x = rand(0, 100), h = HURT[0]; for (const q of HURT) { if (x < q[0]) { h = q; break; } x -= q[0]; }
+      const w = hurtPlayer(p, randi(h[1], h[2]), pick(h[3])); if (!w) continue;
+      left--;
+      const own = presOn(t.id), stop = `${p.injWhy}, fermo ${weeksTxt(w)}`;
+      if (isClient(p) || own) addNews(`🚑 <b>${esc(p.name)}</b> si è fatto male${own ? ` nei tuoi ${esc(t.name)}` : ''}: ${stop}.`, 'bad');
+      else if (w >= 7 && !isEuT(t) && lgOpen() && p.ovr >= 86) addNews(`🚑 Tegola per i ${esc(teamName(t))}: ${esc(p.name)} ha ${stop}.`);
+      if (own) { const r = pres(t.id); r.hurt = { turn: S.turn, ids: [...(r.hurt && r.hurt.turn === S.turn ? r.hurt.ids : []), p.id] }; }
+    }
+  }
+}
+const hurtTxt = p => `${p.injWhy ? p.injWhy[0].toUpperCase() + p.injWhy.slice(1) : 'Infortunato'}, fermo ${weeksTxt(p.injury)}`;
+const weeksTxt = n => `${n} settiman${n > 1 ? 'e' : 'a'}`;
+// ai playoff un turno dura un paio di settimane: qualcuno rientra, qualcuno si ferma
+function poHurt() {
+  for (const p of Object.values(S.players)) if (p.injury) p.injury = Math.max(0, p.injury - 2);
+  hurtWeek([...new Set(poActive().flatMap(s => [s.a, s.b]))].map(id => S.teams[id]), 2);
 }
 function injuryHit(p, weeks) {
   if (weeks < 3 || hasTrait(p, 'professionista')) return;
@@ -4674,7 +4718,7 @@ const UI = {
         <div class="top-row">
           <div class="brand">${ic('ball', 'logo')} <span>${esc(pz ? S.teams[this.presTid()].name : S.agency)}</span>${pz ? '' : `${S.legend ? ` <span class="legend" title="Agente leggendario">${ic('trophy')}</span>` : ''}${presTeams().length ? ` <span class="legend" title="Presidente">${ic('crown')}</span>` : ''}${S.talentScout ? ` <span class="legend" title="Scopritore di talenti">${ic('star')}</span>` : ''}${S.dynasty ? ` <span class="legend" title="Re delle dinastie">${ic('ring')}</span>` : ''}${S.hofBadge ? ` <span class="legend" title="Casa dei campioni">${ic('medal')}</span>` : ''}`}</div>
           <div class="spacer"></div>
-          <div class="cash-pill ${pz ? 'club ' : ''}${(pz ? pres(this.presTid()).cash : S.cash) < 0 ? 'bad' : ''}" id="t-cash2" title="${pz ? 'Cassa del club' : 'Cassa dell\'agenzia'}">${fmt$(pz ? pres(this.presTid()).cash : S.cash)}</div>
+          <div class="cash-pill ${pz ? 'club ' : ''}${(pz ? pres(this.presTid()).cash : S.cash) < 0 ? 'bad' : ''}" id="t-cash2" title="${pz ? 'Spazio salariale libero' : 'Cassa dell\'agenzia'}">${pz ? fmtM(presRoom(this.presTid())) : fmt$(S.cash)}</div>
           ${hm ? '' : `<button class="btn help" id="t-feedback" onclick="openFeedback()" aria-label="Dai un parere">${ic('chat')}</button>`}
           <button class="btn help" id="t-help" onclick="Tutorial.start()" aria-label="Rivedi il tutorial">?</button>
           ${hm ? `<button class="btn help" id="t-gear" onclick="UI.settingsModal()" aria-label="Impostazioni">${ic('gear')}</button>` : adv}
@@ -5309,7 +5353,7 @@ const UI = {
       <div class="cc-info">
         <span>${where}</span>
         ${t ? `<span>${fmtM(p.salary)} per ${p.years} ann${p.years > 1 ? 'i' : 'o'} · a te ${fmt$(p.salary * 1e6 * p.comm / 100)} l'anno</span>` : ''}
-        ${p.injury ? `<span class="bad">Infortunato, fermo ${p.injury} sett.</span>` : ''}
+        ${p.injury ? `<span class="bad">${hurtTxt(p)}</span>` : ''}
         ${prom ? `<span class="warn">${prom} promess${prom > 1 ? 'e' : 'a'} da mantenere</span>` : ''}
         ${t ? (() => { const h = happiness(p), m = moodOf(h.tot); return `<span class="cc-hap"><b class="${m[2]}">${m[1]}</b>${p.tradeReq ? `<span class="bad">vuole essere ceduto</span>` : moodTip(p) ? `<span class="bad">${moodTip(p).why}</span>` : `<span>per lui conta ${PREFS[h.pref][1]}</span>`}</span>`; })() : ''}
         ${t && moodTip(p) ? `<span class="cc-tip">${ic('chat')} ${esc(moodTip(p).tip)}</span>` : ''}
@@ -5964,6 +6008,7 @@ const UI = {
         <dt>Squadra</dt><dd>${t ? esc(teamName(t)) + ' · #' + p.num : p.school ? esc(p.school) : 'Free agent'}</dd>
         ${t ? `<dt>Ruolo</dt><dd>${roleTxt(p, t.id)}</dd>` : ''}
         ${p.school ? `<dt>Proiezione Draft</dt><dd>${projTxt(p)}</dd>` : ''}
+        ${p.injury ? `<dt>Infortunio</dt><dd class="bad">${hurtTxt(p)}</dd>` : ''}
         ${t ? `<dt>Contratto</dt><dd>${fmtM(p.salary)} × ${p.years}</dd>` : ''}
         <dt>Agenzia</dt><dd>${mine ? esc(S.agency) : p.agency ? esc(p.agency) : 'Nessuna'}</dd>
         ${p.euLoyal ? `<dt>Cuore</dt><dd>Bandiera d'Europa: vuole giocare qui, non in America</dd>` : ''}
@@ -6021,6 +6066,41 @@ const UI = {
   lgTab: null,
   // rosa di una squadra, ruolo per ruolo
   // la rosa come in palestra: metà campo con i titolari di oggi al loro posto, sotto la panchina (scelta dell'utente del 23/12/2026)
+  /* La rosa si guarda in due modi (richiesta dell'utente del 26/12/2026, come la formazione e l'hub rosa nei giochi di calcio):
+     in campo, oppure tutti in fila da ordinare. La scelta e l'ordine restano nella partita (S.rv).
+     key: dove si trova, 'm' nella finestra della squadra, 'p' nella pagina del presidente */
+  rvNow: {},
+  rosterView(key, tid, tap = p => `UI.player(${p.id})`, note = null) {
+    this.rvNow[key] = [tid, tap, note];
+    return `<div class="rv" id="rv-${key}">${this.rvBody(key)}</div>`;
+  },
+  rvBody(key) {
+    const [tid, tap, note] = this.rvNow[key], list = !!(S.rv && S.rv.list);
+    return `<div class="pr-sg rv-sg"><button type="button" class="rv-court ${list ? '' : 'on'}" onclick="UI.rvSet('${key}',{list:0})">Formazione</button><button type="button" class="rv-list ${list ? 'on' : ''}" onclick="UI.rvSet('${key}',{list:1})">Lista</button></div>
+      ${list ? this.rosterList(key, tid, tap) : this.rosterCourt(tid, tap, note)}`;
+  },
+  rvSet(key, o) { S.rv = { ...(S.rv || {}), ...o }; save(); document.getElementById('rv-' + key).innerHTML = this.rvBody(key); },
+  // [voce del menu, valore da ordinare (prima il più basso), cosa mostra l'ultima colonna, titolo della colonna]
+  RV_SORT: {
+    ovr: ['valutazione', p => -p.ovr], pot: ['potenziale', p => -p.pot], sal: ['stipendio', p => -p.salary], age: ['età', p => p.age],
+    pos: ['ruolo', p => POS_LIST.indexOf(p.pos)], end: ['scadenza del contratto', p => p.years, p => p.years === 1 ? 'estate' : p.years + ' anni', 'Scade'],
+    min: ['minuti in campo', (p, m) => -m(p), (p, m) => m(p) ? '~' + m(p) : '-', 'Min.'], pts: ['punti a partita', p => p.gp ? -avg(p, 'pts') : 1, p => p.gp ? stepTxt(r1(avg(p, 'pts'))) : '-', 'Punti'],
+  },
+  // toccando un'altra voce si parte dal suo ordine normale, ritoccando la stessa si capovolge
+  rvSort(key, k) { const v = S.rv || {}; this.rvSet(key, { by: k, rev: (v.by || 'ovr') === k && !v.rev ? 1 : 0 }); },
+  rosterList(key, tid, tap) {
+    const v = S.rv || {}, by = this.RV_SORT[v.by] ? v.by : 'ovr', [, val, show, head] = this.RV_SORT[by], now = depthChart(tid, true), min = p => (now.get(p.id) || {}).min || 0, ros = rosterOf(tid);
+    if (!ros.length) return '<p class="muted">Nessuno in rosa.</p>';
+    const l = [...ros].sort((a, b) => (val(a, min) - val(b, min)) * (v.rev ? -1 : 1) || b.ovr - a.ovr || a.id - b.id), mean = f => stepTxt(r1(ros.reduce((s, p) => s + f(p), 0) / ros.length));
+    const sur = p => p.name.split(' ').slice(1).join(' ') || p.name; // con due cognomi uguali si aggiunge l'iniziale
+    const th = (k, x, name) => `<button type="button" class="${by === k ? 'on' : ''}" onclick="UI.rvSort('${key}','${k}')" aria-label="Ordina per ${name || this.RV_SORT[k][0]}">${x}${by === k ? `<i>${v.rev ? '▴' : '▾'}</i>` : ''}</button>`;
+    return `<div class="rv-dd">${dropdown('rv-by-' + key, Object.entries(this.RV_SORT).map(([k, x]) => [k, x[0]]), by, { on: `UI.rvSort('${key}',this.value)`, label: 'Ordina la rosa:', pre: 'Ordina: ' })}</div>
+      <div class="rv-t"><div class="rv-h">${th('pos', 'Giocatore', 'ruolo')}${th('age', 'Età')}${th('ovr', 'Val')}${th('pot', 'Pot')}${show ? th(by, head) : th('sal', 'Stip.')}</div>
+      ${l.map(p => { const c = k => by === k ? 'on' : ''; return `<button type="button" class="rv-r ${isClient(p) ? 'mine' : ''}" data-id="${p.id}" onclick="${tap(p)}" aria-label="${esc(p.name)}, ${POS_NAME[p.pos]}, ${p.age} anni, valutazione ${p.ovr}, potenziale ${p.pot}, ${fmtM(p.salary)} l'anno">
+        <span class="rv-n">${avatarSVG(p, 28)}<span><b>${esc(ros.some(q => q !== p && sur(q) === sur(p)) ? p.name[0] + '. ' + sur(p) : sur(p))}</b><small>${p.pos}${p.injury ? ` <span class="bad">${ic('bandage')} ${p.injury} sett.</span>` : isClient(p) ? ' · tuo' : ''}</small></span></span>
+        <span class="${c('age')}">${p.age}</span><span class="${c('ovr')}"><b class="ovb t-${ovrTier(p)}">${p.ovr}</b></span><span class="${c('pot')}">${p.pot}</span><span class="${show || by === 'sal' ? 'on' : ''}">${show ? show(p, min) : fmtM(p.salary)}</span></button>`; }).join('')}</div>
+      <p class="small muted rv-f">${ros.length} giocatori · età media ${mean(p => p.age)} · valutazione media ${mean(p => p.ovr)}</p>`;
+  },
   rosterCourt(tid, tap = p => `UI.player(${p.id})`, note = null) {
     const dc = depthChart(tid, false), now = depthChart(tid, true), roster = rosterOf(tid);
     const five = POS_LIST.map(pos => [pos, roster.find(p => { const e = now.get(p.id); return e && e.slot === 'start' && e.pos === pos; })]);
@@ -6053,7 +6133,7 @@ const UI = {
           : `<span>Spazio cap <b class="${CAP - pr > 0 ? 'good' : 'muted'}">${CAP - pr > 0 ? fmtM(CAP - pr) : 'nessuno'}</b></span>`}<span>Rapporto <b>${relLabel(teamRel(tid))}</b></span>${stake ? `<span>Tua quota <b class="gold">${stake}%</b></span>` : ''}</div>
       <p class="small"><b>${dirLabel(tid)}</b>: ${DIRS[teamDir(tid)][1]}. Direttore sportivo ${GM_STYLES[gmStyle(tid)]}.</p>
       <p class="small">Cercano: ${needChips(tid)}</p>
-      ${this.rosterCourt(tid)}
+      ${this.rosterView('m', tid)}
       ${eu ? '' : `<div class="tm-pos">Scelte al Draft</div><div class="pks">${teamPicks(tid).map(k => `<span class="pk">${pickLabel(k)}</span>`).join('') || '<small class="muted">Le hanno cedute tutte.</small>'}</div>`}`);
   },
   // in Home durante i playoff: a che punto sono le squadre dei tuoi clienti

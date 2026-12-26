@@ -129,7 +129,7 @@ function play([PROF, SEASONS]) {
     for (const p of clients().filter(p => p.team == null && !p.school || euMktable(p) && !presOn(p.team))) {
       const tid = presTeams().filter(id => id !== p.team && !presCliSwap(p, id) && !presCliWhy(p, id)).sort((a, b) => presRoom(b) - presRoom(a))[0];
       if (tid == null || !presCanTry(p) || p.ovr < 60) continue;
-      const r = presCliOffer(tid, p.id, Math.min(presRoom(tid), presAsk(p, tid) * 1.5), 3); act('offerta in casa'); // li strapaga finché può
+      const r = presCliOffer(tid, p.id, Math.min(Math.max(presRoom(tid), salMin(tid)), salMax(tid), presAsk(p, tid) * 1.5), 3); act('offerta in casa'); // li strapaga finché può
       if (p.team === tid) { act('cliente in casa'); M.home = (M.home || 0) + 1; M.homeTop = Math.max(M.homeTop || 0, p.ovr); }
     }
   }

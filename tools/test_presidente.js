@@ -38,7 +38,7 @@ const DEV = process.argv[2] || 'iPhone SE', SHOTS = process.argv[3];
   const p0 = await pg.textContent('#pr-p'); await pg.click('.pr-sl .btn >> nth=1'); ok(await pg.textContent('#pr-p') !== p0, 'il + deve alzare il prezzo di un dollaro');
 
   // allenatore: esonero, vice, ingaggio
-  await pg.click('#ptab-coach'); await see('p3-allenatore');
+  await pg.click('#ptab-coach'); await see('p3-staff'); await pg.click('#st-coach'); await see('p3-allenatore');
   await pg.evaluate(() => { pres(TID).cash = 2e6; });
   await pg.click('#pr-fire'); await pg.click('#pr-ok');
   ok(await pg.evaluate(() => pres(TID).coach.k === 'vice' && pres(TID).cash < 2e6), 'l\'esonero costa la buonuscita e mette il vice');
@@ -54,7 +54,7 @@ const DEV = process.argv[2] || 'iPhone SE', SHOTS = process.argv[3];
     let g = 0; while (!r.props.some(x => x.k === 'sign') && g++ < 40) presPropose(TID);
     const x = r.props.find(q => q.k === 'sign'); if (!x) return 'nessuna proposta di acquisto';
     const cash = r.cash; presAnswer(TID, x.id, true); const p = P(x.pid);
-    return p.team === TID && Math.abs(p.salary - x.sal) < 0.06 && r.cash === cash - x.fee ? '' : 'la firma proposta non è andata a buon fine';
+    return p.team === TID && Math.abs(p.salary - x.sal) < 0.06 && r.cash === cash ? '' : 'la firma proposta non è andata a buon fine';
   });
   ok(!sg, sg);
   const nn = await pg.evaluate(() => { const r = pres(TID), n = r.dir; const o = Object.keys(DIRS).find(k => k !== n); presDirSet(TID, o); const again = presDirSet(TID, n); return teamDir(TID) === o && again.type === 'warn'; });
