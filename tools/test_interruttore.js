@@ -28,7 +28,7 @@ const DEV = process.argv[2] || 'iPhone 15', SHOTS = process.argv[3];
   });
   await see('i1-procuratore');
   await pg.click('#hat-pr'); await see('i2-squadra');
-  ok(await pg.evaluate(() => document.body.classList.contains('pz') && document.getElementById('t-cash2').textContent === fmt$(pres(TID).cash)), 'da presidente si vede la cassa del club');
+  ok(await pg.evaluate(() => document.body.classList.contains('pz') && document.getElementById('t-cash2').textContent === fmtM(presRoom(TID))), 'da presidente si vede lo spazio salariale');
   for (const k of ['mkt', 'coach', 'hall', 'fans']) { await pg.click('#ptab-' + k); await see('i3-' + k); }
   await pg.click('#hat-ag'); ok(await pg.evaluate(() => UI.tab === 'home' && !document.body.classList.contains('pz')), 'l\'interruttore deve riportare al procuratore');
   await pg.evaluate(() => UI.go('staff')); ok(!await pg.getByText('Ufficio del presidente').count(), 'l\'ufficio non sta più nello Staff');
@@ -36,21 +36,25 @@ const DEV = process.argv[2] || 'iPhone 15', SHOTS = process.argv[3];
   // offerta al cliente
   await pg.click('#hat-pr'); await pg.click('#ptab-mkt'); await pg.click('#pl-cli'); await see('i4-clienti');
   await pg.evaluate(() => UI.presCli(A, TID)); await pg.waitForTimeout(50); await see('i5-offerta');
-  const od = await pg.evaluate(() => { const p = P(A), a = presAsk(p, TID), y = presYears(p); return [0.6, 0.8, 1, 1.3].map(k => presCliOdds(p, TID, a * k, y)); });
+  const od = await pg.evaluate(() => { const p = P(A), a = presAsk(p, TID), y = presYears(p); return [0.6, 0.8, 1, 1.3].map(k => presOdds(p, TID, a * k, y)); });
   ok(od.every((v, i) => !i || v >= od[i - 1]) && od[0] < 0.2, 'più offri, più è probabile il sì: ' + od);
   const s0 = await pg.textContent('#pr-odds'); await pg.click('.stepper button >> nth=0'); await pg.click('.stepper button >> nth=0'); await pg.waitForTimeout(50);
   ok(await pg.textContent('#pr-odds') !== s0, 'la probabilità deve cambiare con la cifra');
-  const no = await pg.evaluate(() => { const c = Math.random; Math.random = () => 0.999; const p = P(A), m = p.morale, r = presCliOffer(TID, A, presAsk(p, TID), 2); Math.random = c; const again = presCliOffer(TID, A, 1, 2); return { giu: p.morale < m, casa: p.team, r: r.type, again: again.type }; });
-  ok(no.giu && no.casa == null && no.r === 'bad' && no.again === 'warn', 'se dice no il rapporto cala e bisogna aspettare: ' + JSON.stringify(no));
+  const no = await pg.evaluate(() => {
+    const c = Math.random; Math.random = () => 0.999; const p = P(A), m = p.morale, b = presBase(p, TID), a0 = presTalk(TID, p).ask, o = rs(b * 0.9, TID), r = presCliOffer(TID, A, o, 2), t = presTalk(TID, p), m1 = p.morale, same = presCliOffer(TID, A, o, 2), pat = t.pat, giu = t.ask <= a0 && t.ask > o;
+    t.pat = 1; t.ask = r2(t.last + 0.2); const e = presCliOffer(TID, A, r2(t.last + 0.05), 2); Math.random = c;
+    return { giu: p.morale < m && m1 === m, casa: p.team, r: r.talk && giu, same: same.type === 'warn' && t.pat <= pat, fine: e.type, again: presCliOffer(TID, A, 1, 2).type };
+  });
+  ok(no.giu && no.casa == null && no.r && no.same && no.fine === 'bad' && no.again === 'warn', 'rilancio, poi se la trattativa salta il rapporto cala e bisogna aspettare: ' + JSON.stringify(no));
   const yes = await pg.evaluate(() => {
-    const c = Math.random; Math.random = () => 0.0001; const p = P(A), r = pres(TID); p.presT = null; p.presNoN = 0; S.teams[TID].budget = 6; r.cash = 4e6; const f = r.fans, cash = r.cash, mv = marketValue(p, TID);
+    const c = Math.random; Math.random = () => 0.0001; const p = P(A), r = pres(TID); p.presT = null; p.presNoN = 0; p.morale = 70; S.teams[TID].budget = 6; r.cash = 4e6; const f = r.fans, cash = r.cash, mv = marketValue(p, TID);
     const o = presCliOffer(TID, A, mv * 2.2, 2); Math.random = c;
     return { o: o.type, casa: p.team === TID, comm: Math.abs(weeklyComm(p) - p.salary * 1e6 * 0.03 / 30) < 1, fans: r.fans < f - 4, over: p.over && p.over.v > 0, why: fanWhy(TID).some(x => /gonfiati/.test(x[0])), cassa: r.cash <= cash };
   });
   ok(yes.o === 'good' && yes.casa && yes.comm && yes.fans && yes.over && yes.why && yes.cassa, 'cliente strapagato: commissione piena e tifosi arrabbiati: ' + JSON.stringify(yes));
   await pg.evaluate(() => UI.presCli(C, TID)); await pg.waitForTimeout(50); await see('i6-altro-club');
-  const cl = await pg.evaluate(() => { const c = Math.random; Math.random = () => 0.0001; const p = P(C), r = pres(TID), fee = presFee(p), cash = r.cash, b = xferAmt(p, TID, 0.3); const o = presCliOffer(TID, C, 0.3, 2); Math.random = c; return { o: o.type, ok: p.team === TID && fee > 0 && Math.abs(cash - fee - b - r.cash) < 1500 }; });
-  ok(cl.o === 'good' && cl.ok, 'il club deve pagare la clausola e il bonus: ' + JSON.stringify(cl));
+  const cl = await pg.evaluate(() => { const p = P(C), r = pres(TID), a = presTalk(TID, p).ask, cash = r.cash, b = xferAmt(p, TID, a), room = presRoom(TID); const o = presCliOffer(TID, C, a, presYears(p)); return { o: o.type, ok: p.team === TID && Math.abs(p.salary - a) < 0.001 && Math.abs(cash - b - r.cash) < 1500, a, room }; });
+  ok(cl.o === 'good' && cl.ok, 'se accetti la sua richiesta firma sempre, e paghi solo lo stipendio: ' + JSON.stringify(cl));
   await pg.evaluate(() => UI.player(C)); ok(await pg.locator('#t-pres').count() === 1 && !await pg.locator('#t-mkt').count(), 'nella scheda del cliente si decide da presidente'); await pg.evaluate(() => UI.closeModal());
 
   // mandarlo via
@@ -58,13 +62,13 @@ const DEV = process.argv[2] || 'iPhone 15', SHOTS = process.argv[3];
     const p = P(C); p.presIn = null; p.presOut = null; p.morale = 90; p.salary = Math.min(p.salary, marketValue(p, TID)); p.years = 2; for (const t of euTeams()) if (t.id !== TID) t.budget += 4;
     for (const t of euTeams().filter(t => t.id !== TID).slice(0, 40)) { const l = rosterOf(t.id).filter(x => !isClient(x)).sort((a, b) => a.ovr - b.ovr); if (l.length >= 13) toFA(l[0]); }
     while (rosterOf(TID).length <= presMin(TID)) Object.values(S.players).filter(q => q.team == null && !q.school && !q.retired && !isClient(q) && q.ovr < 60)[0].team = TID;
-    const f = [1, 0.3, 0, -1, null].map(x => presSendHit(p, x)); pres(TID).cash = 2e6; const l = presList(TID, C, 'sell'); let g = 0; while ((pres(TID).bids || []).filter(b => b.pid === C).length < 2 && g++ < 60) presMarketWeek(TID); return { n: pres(TID).bids.filter(b => b.pid === C).length, f, l: l.msg };
+    const f = [1, 0.3, 0, -1, null].map(x => presSendHit(p, x)); pres(TID).cash = 2e6; pres(TID).clauseS = S.season; const l = presList(TID, C, 'sell'); let g = 0; while ((pres(TID).bids || []).filter(b => b.pid === C).length < 2 && g++ < 60) presMarketWeek(TID); return { n: pres(TID).bids.filter(b => b.pid === C).length, f, l: l.msg };
   });
   ok(out.n > 1 && out.f.every((v, i) => v > 0 && (!i || v > out.f[i - 1])), 'il danno deve crescere se la squadra non gli piace: ' + JSON.stringify(out));
   await pg.evaluate(() => UI.presOut(C)); await see('i7-via'); await pg.evaluate(() => UI.presGo('mkt')); await see('i7b-offerte');
   const o1 = await pg.evaluate(() => { window.O = pres(TID).bids[0]; return { m: P(C).morale, cash: pres(TID).cash }; });
   await pg.click('.pr-bid .pr-yes >> nth=0');
-  ok(await pg.evaluate(o => P(C).team === O.to && pres(TID).cash === o.cash + O.fee && P(C).morale < o.m, o1), 'mandarlo via: squadra nuova, soldi al club, rapporto giù');
+  ok(await pg.evaluate(o => P(C).team === O.to && pres(TID).cash === o.cash + O.fee && P(C).morale < o.m, o1), 'mandarlo via: squadra nuova, rapporto giù');
   ok(await pg.evaluate(() => /mandato via/.test(presCliWhy(P(C), TID))), 'chi è stato mandato via non torna subito');
   const free = await pg.evaluate(() => { const p = P(A), m = p.morale; const x = Object.values(S.players).filter(q => q.team == null && !q.school && !q.retired && !isClient(q) && q.ovr < 60).slice(0, 2); for (const q of x) q.team = TID; pres(TID).cash = 9e6; const r = presSend(TID, A, null); return { r: r.done, via: p.team == null, giu: m - p.morale }; });
   ok(free.r && free.via && free.giu >= 20, 'lasciarlo libero è il danno più grande: ' + JSON.stringify(free));

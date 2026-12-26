@@ -1,4 +1,4 @@
-// Prova il mercato del club europeo visto dal presidente: cassa e budget stipendi, clausola o trattativa con l'altro club,
+// Prova il mercato del club europeo visto dal presidente: lo spazio salariale libero, la trattativa con il giocatore,
 // giocatori messi sul mercato, offerte (accetta, rifiuta, chiedi di più), prestito con ritorno, clausola pagata da un altro club.
 // Uso: node tools/test_mercato_club.js [telefono] [cartella foto] (richiede Playwright)
 const { chromium, devices } = require('playwright');
@@ -20,39 +20,45 @@ const DEV = process.argv[2] || 'iPhone SE', SHOTS = process.argv[3];
     S.inbox = []; S.cash = 1e6; window.TID = S.teams.find(t => t.abbr === 'NAP').id; S.stakes = { [TID]: 100 };
     const r = pres(TID); r.mode = 'io'; r.cash = 2e6; UI.presGo('mkt');
   });
-  // cassa e budget sono due numeri diversi, spiegati
-  const mon = await pg.evaluate(() => { const r = pres(TID), a = presRoom(TID); r.cash += 1e6; const b = presRoom(TID); r.cash -= 1e6; return { a, b, c: presRoom(TID, 1e6), box: document.querySelectorAll('.pr-money').length, txt: document.querySelector('.pr-money').textContent }; });
-  ok(mon.box === 1 && /In cassa/.test(mon.txt) && /Budget stipendi/.test(mon.txt) && Math.abs(mon.b - mon.a - 0.5) < 0.02 && mon.c < mon.a, 'cassa e budget stipendi: ' + JSON.stringify(mon));
-  await see('m1-mercato'); await pg.click('.pr-money .qh-btn'); await see('m2-spiegazione');
+  // un numero solo: lo spazio salariale libero, senza clausole né cassa
+  const mon = await pg.evaluate(() => ({ room: fmtM(presRoom(TID)), box: document.querySelectorAll('.pr-money').length, txt: document.querySelector('.pr-money').textContent, pill: document.getElementById('t-cash2').textContent }));
+  ok(mon.box === 1 && mon.txt.includes('Spazio salariale libero' + mon.room) && mon.pill === mon.room, 'spazio salariale: ' + JSON.stringify(mon));
+  const plain = async n => { const x = await pg.evaluate(() => (document.getElementById('modal').classList.contains('hidden') ? document.querySelector('main') : document.getElementById('modal')).innerText.match(/clausol\w*|in cassa|budget/i)); ok(!x, n + ' parla ancora di ' + x); };
+  await see('m1-mercato'); await plain('mercato');
 
-  // comprare: la clausola non si rifiuta, sotto si tratta
-  const buy = await pg.evaluate(() => {
-    for (const p of rosterOf(TID).sort((a, b) => a.ovr - b.ovr).slice(0, 2)) toFA(p); S.teams[TID].budget = payroll(TID) + 2;
-    const x = presTargets(TID, true).find(x => x.p.team != null && x.p.years > 1 && presFee(x.p) > 50000); window.X = x.p.id; const p = x.p, F = presFee(p);
-    return { full: presClubOdds(p, F), odds: [0.3, 0.6, 0.9].map(k => presClubOdds(p, F * k)), F };
+  // comprare: trattativa con il giocatore, con rilanci, pazienza e richiesta che scende
+  await pg.evaluate(() => {
+    for (const p of rosterOf(TID).sort((a, b) => a.ovr - b.ovr).slice(0, 2)) toFA(p); S.teams[TID].budget = payroll(TID) + 3;
+    window.X = presTargets(TID).find(x => x.p.team != null && x.p.years > 1 && x.ask >= 0.4 && x.ask < 1.2).p.id; UI.presPlayer(TID, X);
   });
-  ok(buy.full === 1 && buy.odds[0] <= buy.odds[1] && buy.odds[1] < buy.odds[2] && buy.odds[2] < 1, 'trattativa con il club: ' + JSON.stringify(buy));
-  await pg.evaluate(() => UI.presPlayer(TID, X)); await see('m3-comprare');
-  const c0 = await pg.evaluate(() => pres(TID).cash);
-  await pg.evaluate(() => { window._r = Math.random; Math.random = () => 0.0001; }); await pg.click('#pr-cl-go');
-  const deal = await pg.evaluate(() => ({ d: presDeal(P(X), TID), cost: presCost(P(X), TID), F: presFee(P(X)), cash: pres(TID).cash }));
-  ok(deal.d && deal.cost < deal.F && deal.cash === c0, 'l\'accordo con il club si paga solo alla firma: ' + JSON.stringify(deal)); await see('m4-accordo');
-  await pg.click('#pr-offer');
-  const got = await pg.evaluate(() => { Math.random = _r; return { t: P(X).team === TID, cash: pres(TID).cash }; });
-  ok(got.t && got.cash === c0 - deal.cost, 'dopo il sì arriva e si paga la cifra trattata: ' + JSON.stringify(got));
-  const no = await pg.evaluate(() => { const p = presTargets(TID, true).find(x => x.p.team != null).p; Math.random = () => 0.999; const r = presClubOffer(TID, p.id, presFee(p) * 0.5), again = presClubOffer(TID, p.id, presFee(p) * 0.9); Math.random = _r; return [r.type, again.type, presCost(p, TID) === presFee(p)]; });
-  ok(no[0] === 'bad' && no[1] === 'warn' && no[2], 'se il club dice no resta la clausola: ' + no);
+  await see('m2-trattativa'); await plain('trattativa');
+  const t0 = await pg.evaluate(() => ({ ask: presTalk(TID, P(X)).ask, base: presBase(P(X), TID), more: presAsk(P(X), TID) > marketValue(P(X), TID) * 1.05 }));
+  ok(t0.ask > t0.base && t0.more, 'parte alto, e chi ha un contratto chiede di più: ' + JSON.stringify(t0));
+  await pg.evaluate(() => { window._r = Math.random; Math.random = () => 0.999; }); await pg.click('#pr-offer');
+  const t1 = await pg.evaluate(() => { const p = P(X), t = presTalk(TID, p); return { ask: t.ask, last: t.last, pat: t.pat, open: !document.getElementById('modal').classList.contains('hidden'), same: presOdds(p, TID, t.last, t.yrs), up: presOdds(p, TID, r2((t.last + t.ask) / 2), t.yrs), yes: presOdds(p, TID, t.ask, t.yrs), again: presOffer(TID, X, t.last, t.yrs).type, pat2: presTalk(TID, p).pat }; });
+  ok(t1.open && t1.ask < t0.ask && t1.ask > t1.last && t1.pat === 2 && t1.same === 0 && t1.up > 0 && t1.up < 1 && t1.yes === 1 && t1.again === 'warn' && t1.pat2 === 2, 'rilancio: ' + JSON.stringify(t1));
+  await see('m3-rilancio');
+  const c0 = await pg.evaluate(() => pres(TID).cash); await pg.click('#pr-accept');
+  const got = await pg.evaluate(() => { Math.random = _r; return { t: P(X).team === TID, sal: P(X).salary, cash: pres(TID).cash, clean: !(pres(TID).talks || {})[X] }; });
+  ok(got.t && Math.abs(got.sal - t1.ask) < 0.001 && got.cash === c0 && got.clean, 'se accetti la sua richiesta firma sempre, senza altri costi: ' + JSON.stringify(got));
+  const no = await pg.evaluate(() => {
+    const p = presTargets(TID).find(x => x.ask >= 0.3).p; Math.random = () => 0.999; const b = presBase(p, TID), out = []; let g = 0, r;
+    do { const t = presTalk(TID, p); if (t.last) t.ask = r2(t.last + 0.2); r = presOffer(TID, p.id, t.last == null ? rs(b * 0.85, TID) : r2(t.last + 0.05), t.yrs); out.push(r.talk ? 'rilancia' : r.type); } while (r.talk && g++ < 6);
+    const wait = presOffer(TID, p.id, 5, 2).type, q = presTargets(TID).find(x => x.ask >= 0.3 && x.p.id !== p.id).p; presOffer(TID, q.id, salMin(TID), presYears(q)); const low = presTalk(TID, q).pat, big = presOffer(TID, q.id, 99, 1); Math.random = _r;
+    return { out, wait, low, big: big.type };
+  });
+  ok(no.out.join() === 'rilancia,rilancia,bad' && no.wait === 'warn' && no.low === 1 && no.big === 'warn', 'pazienza finita, offerta offensiva e soldi che non ci sono: ' + JSON.stringify(no));
   ok((await pg.evaluate(() => presList(TID, X, 'sell'))).type === 'warn', 'chi è appena arrivato non si rivende');
 
   // vendere: sul mercato, offerte, rilancio, sì
   await pg.evaluate(() => { for (const t of euTeams()) if (t.id !== TID) { t.budget += 3; const l = rosterOf(t.id).filter(x => !isClient(x)).sort((a, b) => a.ovr - b.ovr); if (l.length >= 13) toFA(l[0]); }
-    window.V = rosterOf(TID).filter(p => p.id !== X && !isClient(p) && p.years > 1).sort((a, b) => b.ovr - a.ovr)[0] || rosterOf(TID).filter(p => p.id !== X && !isClient(p))[0]; V.years = 2; V.salary = Math.min(V.salary, marketValue(V, TID)); UI.presPlayer(TID, V.id); });
+    window.V = rosterOf(TID).filter(p => p.id !== X && !isClient(p) && p.presIn !== S.season).sort((a, b) => b.ovr - a.ovr)[0]; V.years = 2; V.salary = Math.min(V.salary, marketValue(V, TID)); UI.presPlayer(TID, V.id); });
   await see('m5-vendere'); await pg.click('#pr-list');
   const L = await pg.evaluate(() => { let g = 0; while (pres(TID).bids.filter(b => b.pid === V.id).length < 2 && g++ < 60) presMarketWeek(TID); UI.presGo('mkt'); const B = pres(TID).bids; return { n: B.length, F: presFee(V), fee: B.map(b => b.fee), held: B.every(b => roomFor(V, b.to) >= -0.01), two: new Set(B.map(b => b.to)).size, home: presTodo(TID).t }; });
-  ok(L.n >= 2 && L.two === L.n && L.fee.every(f => f > 0 && f <= L.F) && L.held && /offert/.test(L.home), 'offerte: ' + JSON.stringify(L)); await see('m6-offerte');
+  ok(L.n >= 2 && L.two === L.n && L.fee.every(f => f > 0 && f <= L.F) && L.held && /offert/.test(L.home), 'offerte: ' + JSON.stringify(L)); await see('m6-offerte'); await plain('offerte');
   const up = await pg.evaluate(() => { const r = pres(TID), b = r.bids[0], f = b.fee; b.fee = Math.min(f, presFee(V) * 0.6); const f0 = b.fee; Math.random = () => 0.0001; const a = presBidMore(TID, b.id); Math.random = _r; const c = r.bids[1]; presBidNo(TID, c.id); return { a: a.type, up: b.fee > f0, max: b.fee <= presFee(V), no: !r.bids.includes(c) && r.list[V.id].no.includes(c.to) }; });
   ok(up.a === 'good' && up.up && up.max && up.no, 'rilancio e rifiuto: ' + JSON.stringify(up));
-  const sale = await pg.evaluate(() => { while (rosterOf(TID).length <= presMin(TID)) signContract(presTargets(TID).find(x => x.p.team == null).p, TID, 0.1, 1); const b = pres(TID).bids.find(b => b.pid === V.id), c = pres(TID).cash; for (const o of Object.values(S.players).filter(p => p.team == null && !p.school && !p.retired && p.ovr < 58).slice(0, Math.max(0, EU_ROSTER - rosterOf(b.to).length))) o.team = b.to; const r = presBidYes(TID, b.id); return { r: r.type, ok: V.team === b.to && pres(TID).cash === c + b.fee, n: rosterOf(b.to).length <= EU_ROSTER, clean: !pres(TID).list[V.id] && !pres(TID).bids.some(x => x.pid === V.id) }; });
+  const sale = await pg.evaluate(() => { while (rosterOf(TID).length <= presMin(TID)) signContract(presTargets(TID).find(x => x.p.team == null).p, TID, 0.1, 1); const b = pres(TID).bids.find(b => b.pid === V.id), c = pres(TID).cash, will = presBidRoom(TID, b); for (const o of Object.values(S.players).filter(p => p.team == null && !p.school && !p.retired && p.ovr < 58).slice(0, Math.max(0, EU_ROSTER - rosterOf(b.to).length))) o.team = b.to; const r = presBidYes(TID, b.id); return { r: r.type, ok: V.team === b.to && pres(TID).cash === c + b.fee && Math.abs(presRoom(TID) - will) < 0.02, will, n: rosterOf(b.to).length <= EU_ROSTER, clean: !pres(TID).list[V.id] && !pres(TID).bids.some(x => x.pid === V.id) }; });
   ok(sale.r === 'good' && sale.ok && sale.n && sale.clean, 'un sì è un sì, anche se intanto la rosa si è riempita: ' + JSON.stringify(sale));
 
   // prestito di un giovane, con ritorno
@@ -73,7 +79,7 @@ const DEV = process.argv[2] || 'iPhone SE', SHOTS = process.argv[3];
   // fine stagione: il prestito torna, il mercato si svuota, il salvataggio regge
   const end = await pg.evaluate(() => { let g = 0; while (S.phase !== 'fa' && g++ < 40) { S.inbox = []; S.cash = 1e6; pres(TID).cash = Math.max(pres(TID).cash, 1e6); advance(); } save(); return { back: Y.team === TID && !Y.loan, n: rosterOf(TID).length <= EU_ROSTER, nan: !isFinite(pres(TID).cash) }; });
   ok(end.back && end.n && !end.nan, 'il prestito finisce a fine stagione: ' + JSON.stringify(end));
-  await pg.evaluate(() => { const r = pres(TID); delete r.list; delete r.bids; delete r.deals; delete r.clubNo; localStorage.setItem(SAVE_KEY, JSON.stringify(S)); }); await pg.reload(); await pg.waitForTimeout(500);
+  await pg.evaluate(() => { const r = pres(TID); delete r.list; delete r.bids; delete r.talks; delete r.ex; delete r.exS; r.deals = { 1: { from: 2, fee: 5, exp: 9 } }; localStorage.setItem(SAVE_KEY, JSON.stringify(S)); }); await pg.reload(); await pg.waitForTimeout(500);
   await pg.evaluate(() => { S.inbox = []; UI.presGo('mkt'); UI.presGo('ros'); UI.presPlayer(presTeams()[0], rosterOf(presTeams()[0]).find(p => !isClient(p)).id); UI.closeModal(); UI.presL = 'buy'; UI.presGo('mkt'); });
   await see('m10-da-prendere');
   ok(!errs.length, 'errori: ' + errs.slice(0, 3).join(' | '));

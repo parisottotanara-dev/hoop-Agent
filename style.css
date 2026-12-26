@@ -1706,10 +1706,11 @@ body.pz nav.tabs button.on { border-bottom-color: #f2b705 !important; } body.pz 
 .pr .pr-warn { background: #ffd0c4; } .pr-off { opacity: .6; } .sv-own { width: 100%; margin-bottom: 8px; background: #f2b705; }
 @media (max-width: 374px) { body.pz nav.tabs button { font-size: 11.5px !important; letter-spacing: -.02em; padding-left: 1px; padding-right: 1px; } .hat button { font-size: 18px; } }
 
-/* presidente: le due tasche del club e il mercato europeo */
-.cash-pill.club { display: grid; justify-items: center; line-height: 1.05; } .cash-pill.club::before { content: 'Cassa'; font-size: 11px; font-weight: 700; opacity: .8; }
+/* presidente: lo spazio salariale e il mercato europeo */
+.cash-pill.club { display: grid; justify-items: center; line-height: 1.05; } .cash-pill.club::before { content: 'Spazio'; font-size: 11px; font-weight: 700; opacity: .8; }
 .pr button.ln { width: 100%; background: none; border: 0; padding: 4px 0; font: inherit; color: inherit; text-align: left; cursor: pointer; } .pr .ln .btn { flex: none; padding: 6px 12px; } .pr .ln small.mu { display: block; font-size: 12.5px; }
 .modal .pr .bx { box-shadow: none; }
+.pr #pr-accept { width: 100%; } .pr #pr-tb { display: grid; gap: 6px; } .pr #pr-tk:empty { display: none; }
 
 /* All-Star Weekend (allstar.js) */
 .as-panel { align-content: start; }
@@ -1784,6 +1785,28 @@ body.nat::after { content: ''; position: fixed; z-index: 0; left: 0; right: 0; t
 .nat-t b { font: italic 700 17px/1.05 var(--disp); color: var(--ink); min-width: 0; overflow-wrap: anywhere; } .nat-t svg { flex: none; }
 .nat-t.mine b { color: #a3182c; font-weight: 800; } .nat-t.w b { text-decoration: underline; text-underline-offset: 3px; }
 .nat-wr .wr-title { color: #a3182c !important; } .nat-res { background: var(--panel2); border: 1.5px solid var(--ink); border-radius: 6px; padding: 2px 10px; }
+/* Staff del club: una riga per posto, voci con la barra, decisioni del direttore sportivo */
+.pr button.st-row { width: 100%; font: inherit; color: inherit; text-align: left; cursor: pointer; }
+.pr .st-who { min-width: 0; flex: 1; display: grid; gap: 4px; justify-items: start; } .pr .st-who b { font: italic 800 21px/1.05 var(--disp); }
+.st-ov { flex: none; } .st-ov .ovb { min-width: 42px; padding: 4px 6px; font: italic 800 25px/1.1 var(--disp); }
+.pr .rowp > .st-ov:last-child { flex: none; display: block; } .pr .rowp > div { min-width: 0; } .pr .rowp > div:nth-child(2) { flex: 1; display: grid; gap: 4px; justify-items: start; }
+.st-vv { display: grid; gap: 9px; } .st-v { display: grid; grid-template-columns: 88px minmax(0, 1fr) 28px auto; align-items: center; gap: 2px 8px; } .st-v > span { font-weight: 700; font-size: 15px; }
+.st-v > b { font: italic 800 20px/1 var(--disp); text-align: right; } .st-v small { grid-column: 1 / -1; color: var(--muted); font-size: 13px; line-height: 1.25; }
+.st-b { display: block; height: 11px; border: 2px solid var(--ink); border-radius: 6px; background: rgba(29,21,48,.12); overflow: hidden; } .st-b > i { display: block; height: 100%; background: #f2b705; } .st-b > i.hi { background: #2e9e57; } .st-b > i.lo { background: #d2553f; }
+.st-up { min-width: 44px; min-height: 36px; padding: 0 6px; border: 2px solid var(--ink); border-radius: 6px; background: #ffd23f; color: var(--ink); font: italic 800 17px/1 var(--disp); cursor: pointer; } .st-up:disabled { opacity: .4; }
+.st-no { display: grid; place-items: center; background: rgba(29,21,48,.08); border-style: dashed; } .pr .pr-av.st-no > svg { width: 28px; height: 28px; }
+.st-log { display: flex; gap: 9px; align-items: flex-start; } .st-log + .st-log { border-top: 1.5px solid rgba(29,21,48,.15); padding-top: 8px; } .st-log .ptag { flex: none; min-width: 58px; text-align: center; } .st-log p { line-height: 1.3; }
+/* Rosa: formazione in campo oppure lista da ordinare */
+.rv { min-width: 0; } .rv-sg { margin: 10px 0; box-shadow: none; } .pr .rv-sg { margin-top: 0; } .rv-dd { margin-bottom: 8px; }
+.rv-t { border: 2px solid var(--ink); border-radius: 8px; overflow: hidden; background: var(--panel); color: var(--ink); }
+.rv-h, .rv-r { display: grid; grid-template-columns: minmax(0, 1fr) 27px 34px 30px 50px; align-items: stretch; width: 100%; }
+.rv-h { background: var(--ink); } .rv-h button { min-width: 0; min-height: 34px; padding: 0; border: 0; border-radius: 0; box-shadow: none; background: none; color: #fff6df; font: italic 700 14px/1 var(--disp); white-space: nowrap; cursor: pointer; }
+.rv-h button:first-child { padding-left: 8px; text-align: left; } .rv-h button.on { background: #ffd23f; color: var(--ink); } .rv-h i { font-size: 10px; font-style: normal; }
+.rv-r { padding: 0; border: 0; border-top: 1.5px solid rgba(29,21,48,.18); border-radius: 0; box-shadow: none; background: none; color: inherit; font: inherit; cursor: pointer; }
+.rv-r > span { display: grid; place-items: center; min-width: 0; padding: 6px 0; font: italic 700 15px/1 var(--disp); white-space: nowrap; } .rv-r > span.on { background: rgba(255,210,63,.35); }
+.rv-r > .rv-n { display: flex; align-items: center; gap: 5px; padding-left: 4px; font: inherit; text-align: left; } .rv-n > svg { flex: none; } .rv-n > span { min-width: 0; display: grid; gap: 2px; }
+.rv-n b { padding-right: 3px; overflow: hidden; text-overflow: ellipsis; font: italic 800 16px/1.15 var(--disp); letter-spacing: -.2px; } .rv-n small { overflow: hidden; text-overflow: ellipsis; font-size: 12px; font-weight: 600; line-height: 1.2; color: var(--muted); }
+.rv-r .ovb { min-width: 0; width: 28px; padding: 2px 0; font-size: 17px; line-height: 1.1; } .rv-n small svg { width: 12px; height: 12px; vertical-align: -1px; } .rv-r.mine { background: rgba(255,90,54,.14); } .rv-f { margin: 8px 0 0; }
 
 /* ---------- Home a caselle (scelta dell'utente del 26/12/2026): giocatore in alto, due caselle grandi, quattro piccole ----------
    Sta tutta in uno schermo: le caselle si dividono l'altezza che c'è; se non basta (due mestieri, avvisi) si scorre. */

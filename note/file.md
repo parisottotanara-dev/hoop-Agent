@@ -14,6 +14,7 @@
 | `art.js` | Grafica in SVG: avatar, illustrazione della Home, icone (`ic(nome)`) |
 | `map_data.js` | Confini di paesi e Stati americani per la Mappa dei clienti (`MAP_WORLD`, `MAP_US`, `MAP_CITY`, `MAP_LBL`). Si rigenera con `tools/build_map.mjs`, che usa pacchetti npm installati a parte (vedi l'inizio del file) |
 | `president.js` | L'ufficio del presidente: regole (allenatori, cassa, tifosi, biglietti, mercato della squadra) e schermate (`PresUI`, unito a `UI` in fondo a `game.js`) |
+| `club_staff.js` | Lo staff del club: ruoli, caratteri, livelli, corsi, decisioni del direttore sportivo e "Com'è finita" (subito dopo `president.js`) |
 | `allstar.js` | L'All-Star Weekend: convocati, inviti, gare, partita e schermate (`AsUI`, unito a `UI` in fondo a `game.js`) |
 | `game.js` | Tutta la logica e l'interfaccia (oggetto `UI`, tutorial `Tutorial`) |
 | `sw.js` | Service worker: prima la rete, poi la copia salvata; l'app si aggiorna da sola |
