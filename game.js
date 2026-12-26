@@ -2457,9 +2457,11 @@ function tradeBlock(p) {
   if (p.lastRec === S.turn) return `Hai già proposto ${p.name} a una squadra questa settimana.`;
   return '';
 }
-function proposeTrade(pid, tid, xids, bp = [], ap = []) {
+// sure: la squadra che aveva detto no e ha chiesto un'aggiunta. Se l'ha avuta, il suo sì è sicuro (trades.js)
+function proposeTrade(pid, tid, xids, bp = [], ap = [], sure = null) {
   const p = P(pid), a = p.team, A = S.teams[a], B = S.teams[tid];
   const xs = (Array.isArray(xids) ? xids : xids != null ? [xids] : []).map(P).filter(Boolean), x = xs[0] || null;
+  if (sure != null) p.lastRec = null; // è la stessa trattativa
   const why = tradeWhyNot(p); if (why) return { msg: why, type: 'warn' };
   if (!B || isEuT(A) || isEuT(B)) return { msg: 'Gli scambi si fanno solo tra squadre della lega americana.', type: 'warn' };
   if (xs.some(y => y.team !== tid)) return { msg: 'Uno di quei giocatori non è più lì.', type: 'warn' };
@@ -2467,8 +2469,8 @@ function proposeTrade(pid, tid, xids, bp = [], ap = []) {
   if (!tradeLegalPkg(p, xs, tid)) return { msg: 'Gli stipendi non tornano: con il tetto salariale questo scambio non si può fare.', type: 'warn' };
   p.lastRec = S.turn;
   const o = tradeOddsPkg(p, xs, tid, bp, ap);
-  if (!chance(o.pB)) { changeTeamRel(tid, -3); return { msg: `I ${B.name} hanno detto di no: ${x ? 'non vogliono rinunciare a ' + x.name : 'non sono interessati'}. Il rapporto con loro cala un po'.`, type: 'bad' }; }
-  if (!chance(o.pA)) { changeTeamRel(a, -2); return { msg: `I ${B.name} erano d'accordo, ma i ${A.name} hanno bloccato tutto: non vogliono perdere ${p.name}. Il rapporto con loro cala un po'.`, type: 'bad' }; }
+  if (sure !== tid && !chance(o.pB)) { changeTeamRel(tid, -3); return { no: tid, msg: `I ${B.name} hanno detto di no: ${x ? 'non vogliono rinunciare a ' + x.name : 'non sono interessati'}. Il rapporto con loro cala un po'.`, type: 'bad' }; }
+  if (sure !== a && !chance(o.pA)) { changeTeamRel(a, -2); return { no: a, msg: `I ${B.name} erano d'accordo, ma i ${A.name} hanno bloccato tutto: non vogliono perdere ${p.name}. Il rapporto con loro cala un po'.`, type: 'bad' }; }
   // si fa: prima la foto della situazione, per giudicare lo scambio più avanti
   const snap = q => q ? { gp: q.gp, gs: gsOf(q) } : null;
   (S.trades = S.trades || []).push({ season: S.season, pid, xid: x ? x.id : null, a, b: tid, wk: 0,
@@ -6884,62 +6886,7 @@ const needChips = (tid, hl) => {
   const n = teamNeeds(tid).filter(x => x.lvl);
   return n.length ? n.map(x => `<span class="need l${x.lvl} ${x.pos === hl ? 'hl' : ''}">${POS_NAME[x.pos]}</span>`).join('') : '<span class="need l0">rosa completa</span>';
 };
-Object.assign(UI, {
-  tradeModal(pid, tid = null) {
-    const p = P(pid), why = tradeWhyNot(p);
-    const head = `<div class="tk-head">${avatarSVG(p, 56)}<div><h3>Scambio per ${esc(p.name)}</h3><p class="muted small">${POS_NAME[p.pos]} · ${p.age} anni · valutazione ${p.ovr} · ${fmtM(p.salary)} per ${p.years} ann${p.years > 1 ? 'i' : 'o'} · ${esc(teamOf(p).name)}</p></div></div>`;
-    if (tid == null) {
-      const rows = LT().filter(t => t.id !== p.team).map(t => {
-        const n = needOf(t.id, p.pos), best = tradeCands(p, t.id)[0];
-        return { t, n, c: best ? best.c : 0, role: roleLabel(depthChart(t.id, true, p).get(p.id), p) };
-      }).sort((x, y) => y.n.lvl - x.n.lvl || y.c - x.c);
-      return this.openModal(`${head}
-        <p class="small">Scegli la squadra a cui proporlo. Accanto vedi i ruoli in cui hanno più bisogno: se cercano proprio ${POS_ART[p.pos]}, ti ascoltano più volentieri.</p>
-        ${qh(`Dopo ${TRADE_EVAL} settimane le due squadre giudicano lo scambio. Chi ci ha guadagnato ti manda un premio (fino a ${fmt$(tradeFee(p))} per un giocatore come lui) e si fida di più di te; chi ci ha perso se lo ricorda. Se dicono di no, il rapporto cala un po'.`)}
-        ${why ? `<p class="warn">${esc(why)}</p>` : ''}${!why && !lgOpen() ? `<p class="small muted">In America non ti conoscono ancora bene: le squadre accettano gli scambi più difficilmente.</p>` : ''}
-        <div class="tr-list">${rows.map(({ t, c, role }) => `<div class="rec tr-team">
-          <span class="rec-t"><b>${esc(teamName(t))}</b><span class="needs">${needChips(t.id, p.pos)}</span><small>Da loro sarebbe: ${role} · rapporto ${relLabel(teamRel(t.id))}</small></span>
-          <span class="rec-c ${c > .5 ? 'good' : c > .25 ? 'warn' : 'bad'}">${c ? Math.round(c * 100) + '%' : '-'}</span>
-          <button class="btn sm primary" onclick="UI.tradeModal(${pid}, ${t.id})" ${why || !c ? 'disabled' : ''}>Scegli</button></div>`).join('')}</div>`);
-    }
-    // si compone lo scambio: fino a 3 giocatori loro, le loro scelte al Draft, e le scelte della squadra del tuo cliente
-    const t = S.teams[tid], A = teamOf(p), fit = teamFit(p, tid, p.salary);
-    const k = this.trd && this.trd.pid === pid && this.trd.tid === tid ? this.trd : (this.trd = { pid, tid, xs: [], bp: [], ap: [] });
-    k.xs = k.xs.filter(id => P(id) && P(id).team === tid); k.bp = k.bp.filter(x => teamPicks(tid).includes(x)); k.ap = k.ap.filter(x => teamPicks(A.id).includes(x));
-    const xs = k.xs.map(P), legal = tradeLegalPkg(p, xs, tid), o = tradeOddsPkg(p, xs, tid, k.bp, k.ap);
-    const roster = rosterOf(tid).filter(x => !isClient(x) && !x.injury).sort((u, v) => v.ovr - u.ovr);
-    const chip = (key, side, on) => `<button class="pk ${on ? 'on' : ''}" onclick="UI.trdToggle('${side}', '${key}')">${pickLabel(key)}</button>`;
-    const inSal = xs.reduce((s2, x) => s2 + x.salary, 0);
-    this.openModal(`${head}
-      <p class="small"><b>${esc(teamName(t))}</b> · cercano: ${needChips(tid, p.pos)}</p>
-      <p class="small">Da loro sarebbe <b>${roleTxt(p, tid)}</b>. ${prefOf(p) === 'minuti' ? `Lui vuole giocare tanto, e ${fit[0] > 0.2 ? 'qui lo farebbe' : fit[0] < -0.2 ? 'qui giocherebbe poco' : 'qui avrebbe il suo spazio'}` : `A lui ${fit[0] > 0.2 ? 'piace l\'idea' : fit[0] < -0.2 ? 'non piace molto' : 'va bene'} (${esc(fit[1])})`}.</p>
-      ${why ? `<p class="warn">${esc(why)}</p>` : ''}
-      <b class="sv-h">Chi ti danno in cambio <small class="muted">(fino a 3)</small></b>
-      <div class="sv-list">${roster.map(x => `<label class="sv-pick"><input type="checkbox" ${k.xs.includes(x.id) ? 'checked' : ''} onchange="UI.trdToggle('x', ${x.id}, this)">
-        <span class="sv-t"><b>${esc(x.name)} <span class="ovb t-${ovrTier(x)}">${x.ovr}</span></b><small>${POS_NAME[x.pos]} · ${x.age} anni · ${fmtM(x.salary)} (${x.years}a) · ai ${esc(A.name)} sarebbe ${roleLabel(depthChart(A.id, true, x).get(x.id), x)}</small></span></label>`).join('')}</div>
-      <b class="sv-h">Le loro scelte al Draft</b>
-      <div class="pks">${teamPicks(tid).map(x => chip(x, 'bp', k.bp.includes(x))).join('') || '<small class="muted">Non hanno scelte da cedere.</small>'}</div>
-      <b class="sv-h">Scelte dei ${esc(A.name)} da aggiungere</b>
-      <div class="pks">${teamPicks(A.id).map(x => chip(x, 'ap', k.ap.includes(x))).join('') || '<small class="muted">Non hanno scelte da cedere.</small>'}</div>
-      <div class="tr-sum">
-        <span>Stipendi: parte ${fmtM(p.salary)}, arriva ${fmtM(inSal)} · ${legal ? '<b class="good">si può fare</b>' : '<b class="bad">il tetto salariale non lo permette</b>'}</span>
-        ${xferDue(p, p.team, tid) ? `<span>Se si fa, i ${esc(t.name)} ti pagano un bonus trasferimento di <b class="good">${fmt$(xferAmt(p, tid))}</b></span>` : ''}
-        <span>Sì dei ${esc(t.abbr)} <b>${Math.round(o.pB * 100)}%</b> · sì dei ${esc(A.abbr)} <b>${Math.round(o.pA * 100)}%</b></span>
-        <span class="tk-odds"><span>Probabilità che si faccia</span><b class="${o.c > .5 ? 'good' : o.c > .25 ? 'warn' : 'bad'}">${legal ? Math.round(o.c * 100) + '%' : '-'}</b></span>
-      </div>
-      <div class="actions sv-go"><button class="btn primary" onclick="UI.doTrade(${pid}, ${tid})" ${why || !legal ? 'disabled' : ''}>Proponi lo scambio</button><button class="btn" onclick="UI.trd=null;UI.tradeModal(${pid})">‹ Altre squadre</button></div>`);
-  },
-  trdToggle(side, key, el) {
-    const k = this.trd; if (!k) return;
-    if (side === 'x') {
-      const id = +key, i = k.xs.indexOf(id);
-      if (i >= 0) k.xs.splice(i, 1); else if (k.xs.length >= 3) { if (el) el.checked = false; return toast('Al massimo 3 giocatori in cambio.', 'info'); } else k.xs.push(id);
-    } else { const arr = k[side], i = arr.indexOf(key); if (i >= 0) arr.splice(i, 1); else arr.push(key); }
-    const sc = document.querySelector('#modal .modal-box').scrollTop;
-    this.tradeModal(k.pid, k.tid); document.querySelector('#modal .modal-box').scrollTop = sc;
-  },
-  doTrade(pid, tid, xid) { const k = this.trd && this.trd.pid === pid && this.trd.tid === tid ? this.trd : null; const r = k && xid === undefined ? proposeTrade(pid, tid, k.xs, k.bp, k.ap) : proposeTrade(pid, tid, xid); this.trd = null; save(); this.closeModal(); this.render(); toast(r.msg, r.type, r.type === 'good' ? 'Scambio fatto!' : r.type === 'bad' ? 'Niente da fare' : undefined); },
-});
+// il tavolo dello scambio sta in trades.js
 
 /* ---------- La voce di Coach Gigi ----------
    Ogni fumetto del tutorial e delle missioni ha la sua frase registrata in voice/<id>.mp3 (t1-t7, first1-8, team1-9).

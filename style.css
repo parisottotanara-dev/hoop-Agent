@@ -1844,3 +1844,19 @@ body.nat .hm-bar { background: #a3182c; border-top-color: #fff; }
 @media (max-width: 359px) { .hm-in { gap: 10px; padding: 9px 13px 11px 10px; } .hm-hero .hero-txt { padding: 6px 9px; } .hm-hero .hero-txt h1 { font-size: 18px; } .hm-hero .hero-txt p { font-size: 12px; line-height: 1.25; } .hm-w { display: none; } .hm-hero .hero-tag { left: 7px; bottom: 7px; padding: 2px 7px; }
   .hm-hero { flex-basis: 90px; } .hm-2 { flex-basis: 132px; } .hm-4 { gap: 8px; flex-basis: 78px; } .hm-4 .hm-l b { font-size: 15.5px; } .hm-a { padding: 5px; } .hm-o { inset: 5px; width: calc(100% - 10px); height: calc(100% - 10px); } .hm-f u { font-size: 14px; line-height: 17px; } .hm-f u.lg { font-size: 11.5px; }
   .ph .hm-a { padding: 9px; gap: 4px; } .hm-n { padding: 0 5px; gap: 6px; } .hm-n i { width: 24px; height: 24px; } .hm-n b { font-size: 17px; } .hm-n small { font-size: 12px; } .hm-bar { padding: 8px 13px calc(11px + env(safe-area-inset-bottom, 0px)) 10px; } .hm-bar > div { gap: 8px; } .hm-bar .next-move { padding: 5px 9px; } .hm-bar .next-move b { font-size: 17px; } }
+
+/* Il tavolo dello scambio (trades.js): chi parte e chi arriva, le risposte, i pulsanti */
+.sx { display: grid; grid-template-columns: minmax(0, 1fr) 22px minmax(0, 1fr); gap: 5px; margin: 8px 0; }
+.sx-m { align-self: center; } .sx-m .ic { width: 22px; height: 22px; color: var(--viola); }
+.sx-s { display: grid; gap: 7px; align-content: start; min-width: 0; padding: 8px 5px; text-align: center; background: #fff8e4; border: 2px solid var(--ink); border-radius: 8px; color: var(--ink); }
+.sx-s em { font: normal 700 14px/1.1 var(--disp); text-transform: uppercase; letter-spacing: .03em; color: var(--viola); overflow-wrap: anywhere; }
+.sx-p { position: relative; display: grid; justify-items: center; gap: 2px; min-width: 0; } .sx-p + .sx-p, .sx-p + .sx-k, .sx-k + .sx-k { border-top: 1.5px dashed #b9ab86; padding-top: 7px; }
+.sx-go { display: grid; justify-items: center; gap: 3px; min-width: 0; max-width: 100%; padding: 0; background: none; border: 0; color: inherit; font: inherit; } .sx-go b { font-size: 14.5px; line-height: 1.15; overflow-wrap: anywhere; }
+.sx-s small { font-size: 12.5px; line-height: 1.25; color: var(--muted); }
+.sx-k { position: relative; display: grid; gap: 1px; padding: 5px 2px; } .sx-k b { font: italic 800 18px/1.1 var(--disp); }
+.sx-x { position: absolute; right: -3px; top: -3px; z-index: 1; width: 30px; height: 30px; padding: 0; border: 1.5px solid var(--ink); border-radius: 50%; background: var(--panel); color: var(--ink); font: 700 18px/1 var(--disp); }
+.sx-p + .sx-p .sx-x, .sx-k .sx-x { top: 4px; }
+.sx-add { min-height: 40px; padding: 6px 2px; border: 2px dashed #a4946a; border-radius: 6px; background: none; color: var(--ink); font: 700 14px/1.1 var(--body, Barlow, sans-serif); } .sx-0 { margin: 14px 0; color: var(--muted); font-size: 13.5px; }
+.sx-r { display: flex; gap: 9px; align-items: flex-start; padding: 7px 0; border-top: 1px solid #1d153026; color: var(--ink); } .sx-r i { flex: none; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: #2c8f52; color: #fff; font: 900 13px/1 var(--body, Barlow, sans-serif); }
+.sx-r.m i { background: #c98a10; } .sx-r.n i { background: #cf4a35; } .sx-r span { min-width: 0; } .sx-r b { display: block; font-size: 15px; line-height: 1.2; } .sx-r small { display: block; font-size: 13px; line-height: 1.3; color: var(--muted); }
+.sxx .tr-sum { margin: 4px 0 10px; font-size: 14.5px; } .sxx .sx-q { background: #ffe58a; } .sx-b { display: grid; gap: 8px; margin-bottom: 10px; } .sx-b .btn { width: 100%; white-space: normal; } .sx-b p { margin: 0; }

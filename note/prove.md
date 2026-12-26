@@ -41,3 +41,4 @@ Servono Node e Playwright (`require('playwright')`). Ogni script si lancia da so
   - Controlla che il fumetto di Gigi non copra il pulsante da toccare. Da provare con "iPhone SE" e "iPhone 15".
 - `tools/test_allstar.js [telefono] [cartella foto]`: All-Star Weekend: inviti con probabilità vere, rinuncia, gare, partita, premi, infortunato sostituito, Lega → Premi, salvataggio vecchio, lega chiusa.
 - `tools/test_infortuni.js [telefono] [cartella foto] [stagioni]`: infortuni di tutti i giocatori, almeno otto sani, prevenzione vera del medico, avviso e Infermeria del presidente; poi misura quanti sono e quanta forza costano senza medico, con uno da 70 e con uno da 90.
+- `tools/test_scambi.js [telefono] [cartella foto]`: tavolo dello scambio: idee pronte, percentuali vere, consiglio che aiuta davvero, no con richiesta e sì sicuro, limiti del presidente, proposta del direttore sportivo.

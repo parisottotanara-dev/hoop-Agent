@@ -26,7 +26,7 @@ const OUT = p => path.join(os.tmpdir(), p);
   await pg.screenshot({ path: OUT('tr_list.png') });
   const ow = await pg.evaluate(() => { const m = document.querySelector('#modal .modal, #modal-body'); return m.scrollWidth > m.clientWidth + 1 ? 'esce dai bordi' : 'ok'; });
   console.log('lista squadre:', ow);
-  await pg.click('.tr-team .btn:not([disabled])'); await pg.waitForTimeout(300);
+  await pg.click('#sx-list'); await pg.click('.tr-team .btn:not([disabled])'); await pg.waitForTimeout(300);
   await pg.screenshot({ path: OUT('tr_team.png') });
   const r = await pg.evaluate(pid => {
     const p = P(pid), from = p.team;

@@ -46,7 +46,7 @@ const dev = process.argv[2] || 'iPhone 15', out = process.argv[3];
   });
   ok(await pg.evaluate(() => S.asg.sk.L.length === 6 && !S.asg.sk.L.some(x => x.id === quit)), 'chi rinuncia viene sostituito');
   await shot('2-scelte');
-  await pg.evaluate(() => { window.before = { c: S.seasonIncome, a: P(star).career.allstar }; P(star).injury = 3; for (const id of [dunk, three]) P(id).injury = 0; simWeekGames = () => {}; AS_HURT.p = 0; advance(); });
+  await pg.evaluate(() => { window.before = { c: S.seasonIncome, a: P(star).career.allstar }; P(star).injury = 3; for (const id of [dunk, three]) P(id).injury = 0; simWeekGames = () => {}; hurtWeek = () => {}; AS_HURT.p = 0; advance(); });
   await pg.waitForTimeout(500);
   ok(await pg.locator('#as-watch').isVisible(), 'si apre il weekend'); await fits('apertura'); await shot('3-apertura');
   const res = await pg.evaluate(() => {
