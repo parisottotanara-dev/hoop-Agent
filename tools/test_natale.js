@@ -85,6 +85,12 @@ const dev = process.argv[2] || 'iPhone 15', out = process.argv[3];
   const card = await pg.locator('.ev-res').first().innerText();
   ok(/Il Natale di/.test(card) && /premio di/.test(card) && !/Hai scelto/.test(card), 'esito di Natale: ' + card);
   await pg.evaluate(() => document.querySelector('.ev-res').scrollIntoView({ block: 'center' })); await shot('5-esito');
+  // la home segnala il racconto finché non lo leggi (nasce fuori dalla home e sparisce alla settimana dopo)
+  const pip = () => pg.evaluate(() => { UI.go('home'); return [+(document.querySelector('#tab-week .hm-pip')?.textContent || 0), document.querySelector('#tab-week').innerText.replace(/\s+/g, ' ')]; });
+  const [n1, t1] = await pip(); ok(/Natale com'è andato/.test(t1), 'la home non segnala il racconto di Natale: ' + t1); await shot('6-home-avviso');
+  await pg.click('#tab-week'); ok(await pg.locator('.ev-res').first().isVisible(), 'dalla casella Settimana non si arriva al racconto');
+  const tales = await pg.evaluate(() => { const l = UI.hmTales(); l.forEach(d => UI.evSeen(d.id)); return l.length; });
+  const [n2, t2] = await pip(); ok(tales > 0 && n1 - n2 === tales && !/com'è andato/.test(t2), 'letto il racconto, l\'avviso deve sparire');
   // salvataggio vecchio, aperto proprio nella settimana di Natale
   await pg.evaluate(() => { document.querySelectorAll('.modal').forEach(() => UI.closeModal()); go('reg', 10); delete S.xmas; UI.render(); S.inbox = []; UI.showWeek = a => a && a(); advance(); save(); });
   await pg.reload(); await pg.waitForTimeout(500); ok(await pg.locator('.hero').isVisible(), 'il salvataggio si riapre');
