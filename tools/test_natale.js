@@ -70,7 +70,7 @@ const dev = process.argv[2] || 'iPhone 15', out = process.argv[3];
     for (const x of t) { const p = rosterOf(x.id).filter(p => !p.injury).sort((a, b) => b.ovr - a.ovr)[0]; S.clients.push(p.id); p.agency = S.agency; p.comm = 3; p.morale = 60; p.hype = 60; p.sponsors = []; }
     const wd = xmasDraw; xmasDraw = x => t.includes(x) ? 1e4 : wd(x); const ch = window.chance; go('reg', 10); xmasDraw = wd;
     if (!S.inbox.some(x => x.data.fee)) e.push('un campione in campo a Natale deve avere la proposta');
-    S.inbox = S.inbox.filter(x => x.data.fee); UI.go('home'); return e;
+    S.inbox = S.inbox.filter(x => x.data.fee); UI.go('week'); return e;
   }));
   ok(await pg.locator('.nat-box').isVisible(), 'manca il riquadro delle partite di Natale'); ok(await wide() <= 0, 'la Home di Natale esce dai bordi');
   ok(await pg.evaluate(() => getComputedStyle(document.body, '::after').pointerEvents) === 'none', 'la neve blocca i tocchi');

@@ -114,7 +114,7 @@ const OUT = process.argv[2] || null;
   await path('Regalo a un cliente', ['tab-clients', 't-cl-team', 'UI\\.player\\(' + ids.team + '\\)', 'UI\\.giftModal', 'UI\\.doGift']);
   await path('Potenzia lo staff', ['tab-staff', 't-st-str', "UI\\.upgrade\\('office'\\)"], () => { S.cash = 9e6; S.rep = 70; });
   await path('Chiedi un prestito', ['tab-staff', "UI\\.open\\('staff','bank'\\)", 'UI\\.loanModal', 'UI\\.doLoan']);
-  await path('Decidi un imprevisto', ['resolveEvent\\('], () => { genWeeklyEvents(); if (!S.inbox.length) { const e = EVENTS.find(x => !x.cond); S.inbox.push({ id: S.nextEv++, ev: e.id, pid: clients()[0].id, title: e.title, text: e.text, ico: e.ico, data: {} }); } UI.render(); });
+  await path('Decidi un imprevisto', ['tab-week', 'resolveEvent\\('], () => { genWeeklyEvents(); if (!S.inbox.length) { const e = EVENTS.find(x => !x.cond); S.inbox.push({ id: S.nextEv++, ev: e.id, pid: clients()[0].id, title: e.title, text: e.text, ico: e.ico, data: {} }); } UI.render(); });
   await path('Gioca la settimana', ['t-adv'], () => { S.inbox = []; UI.render(); });
 
   /* ---------- 4. Schermate: pulsanti e parole (in tutta la pagina e nel primo schermo) ---------- */
@@ -137,6 +137,7 @@ const OUT = process.argv[2] || null;
   const go = async (js, name) => { await pg.evaluate(js); await pg.evaluate(() => window.scrollTo(0, 0)); await measure(name); };
   await pg.evaluate(() => { S.cash = 2e6; UI.closeModal(); for (let i = 0; i < 2; i++) { for (const e of [...S.inbox]) resolveEvent(e.id, 0); advance(); } });
   await go(() => { UI.closeModal(); UI.go('home'); }, 'Home');
+  await go(() => { UI.closeModal(); UI.go('week'); }, 'Settimana');
   await go(() => { UI.go('market'); }, 'Mercato (caselle)');
   for (const k of ['prospect', 'fa', 'pro']) await go(new Function(`UI.go('market'); UI.open('market','${k}')`), 'Mercato: ' + k);
   await go(() => { UI.go('clients'); }, 'Clienti (caselle)');
