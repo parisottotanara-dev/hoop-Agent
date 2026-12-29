@@ -845,6 +845,7 @@ const PresUI = {
         ${L === 'cli' ? mine() : L === 'tr' ? this.prSwapList(tid) : L === 'buy' && no ? `<div class="bx mu">${no}</div>` : this.prCards(tid, list, L === 'buy' ? 'Nessuno che possiate permettervi.' : 'Nessuno.')}`;
     }
     return `<h2 class="pg">Mercato della squadra</h2><p class="pg-sub">Basta che lo stipendio stia nello spazio libero.</p>
+      ${this.mktBox(tid)}
       ${isEuT(t) ? qh('Per prendere un giocatore conta una cosa sola: che il suo stipendio stia nello <b>spazio salariale libero</b>. In Europa puoi prendere sia gli svincolati sia chi gioca in un altro club, ma chi ha già un contratto chiede di più. Per vendere metti un tuo giocatore <b>sul mercato</b> dalla sua pagina e aspetti le offerte: quando parte si libera spazio. I giovani si possono mandare in <b>prestito</b> a giocare. Attento: anche gli altri possono portarti via i tuoi. Il mercato chiude a fine febbraio, alla ' + EU_REG_WEEKS + 'ª settimana.', 'Come funziona il mercato') : ''}
       <div class="pr-sg"><button class="${ds ? '' : 'on'}" id="pr-io" onclick="UI.presMode('io')">Faccio io</button><button class="${ds ? 'on' : ''}" id="pr-ds" onclick="UI.presMode('ds')">Direttore sportivo</button></div>${body}`;
   },

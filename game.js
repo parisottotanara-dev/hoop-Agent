@@ -2775,6 +2775,9 @@ const lgMktOpen = () => S.phase === 'fa' || (S.phase === 'reg' && S.week <= SV_R
 const euMktOpen = () => S.phase === 'fa' || (S.phase === 'reg' && S.week <= EU_REG_WEEKS);
 const mktWindow = euMktOpen; // il mercato è aperto finché almeno l'Europa compra
 const tMktOpen = tid => isEuT(S.teams[tid]) ? euMktOpen() : lgMktOpen();
+// quante settimane mancano alla chiusura (0 se è chiuso) e, da chiuso, alla riapertura: un'annata ha FA_WEEKS + REG_WEEKS + playoff + Draft
+const mktLeft = last => S.phase === 'fa' ? FA_WEEKS - S.week + 1 + last : S.phase === 'reg' ? Math.max(0, last - S.week + 1) : 0;
+const mktBack = () => S.phase === 'reg' ? REG_WEEKS - S.week + 3 : S.phase === 'po' ? 2 : 1;
 const svOpen = p => (p.team == null || onMkt(p)) && !p.school && !p.retired && mktWindow();
 // Un cliente sotto contratto con un club europeo si può mettere sul mercato, come nella realtà:
 // chi lo prende paga la clausola al suo club, ma il club che lo perde non lo dimentica.
@@ -5393,6 +5396,14 @@ const UI = {
   doGift(pid, i) { const r = giveGift(pid, i); save(); this.closeModal(); this.render(); toast(r.msg, r.type, r.type === 'good' ? 'Regalo fatto' : undefined); },
 
   /* ---------- Mercato ---------- */
+  // in che settimana siamo e se il mercato è aperto (richiesta dell'utente del 29/12/2026: "si deve vedere"). tid: solo quello che riguarda una squadra
+  mktBox(tid) {
+    const eu = tid == null || isEuT(S.teams[tid]), am = tid == null ? lgOpen() : !eu, own = tid != null;
+    const rows = [...(eu ? [[own ? 'Mercato' : 'Europa', EU_REG_WEEKS]] : []), ...(am ? [[own ? 'Firme' : 'Firme USA', SV_REG_WEEKS], [own ? 'Scambi' : 'Scambi USA', TRADE_DEADLINE]] : [])];
+    const wk = { fa: `Settimana ${S.week} di ${FA_WEEKS}`, reg: `Settimana ${S.week} di ${REG_WEEKS}`, po: lgOpen() ? 'Playoff' : 'Fine stagione', draft: lgOpen() ? 'Settimana del Draft' : 'Estate' }[S.phase], b = mktBack();
+    return `<div class="mk-w" id="mk-w"><div class="mk-wk">${ic('calendar')}<b>${wk}</b><span>${S.phase === 'fa' ? 'estate' : S.phase === 'reg' ? 'stagione' : seasonLabel()}</span></div>
+      ${rows.map(([l, last]) => { const n = mktLeft(last); return `<div class="mk-r"><span>${l}</span><small>${n === 1 ? 'ultima settimana' : n ? `ancora ${n} sett.` : b === 1 ? 'dalla prossima' : `riapre tra ${b} sett.`}</small><i class="${n ? 'on' : ''}">${n ? 'Aperto' : 'Chiuso'}</i></div>`; }).join('')}</div>`;
+  },
   v_market() {
     const all = Object.values(S.players).filter(p => !p.retired && !isClient(p));
     const G = {
@@ -5427,7 +5438,7 @@ const UI = {
       const shut = new Map(list.map(p => [p.id, openChance(p) === 0]));
       list = [...list].sort((a, b) => shut.get(a.id) - shut.get(b.id) || key(b) - key(a));
       const [, l, s] = T[v];
-      return `${this.backBar('market', 'Mercato')}<h2 class="pg">${l}</h2><p class="pg-sub">${s} · <span id="mk-n">${list.length === G[v].length ? `${G[v].length} giocatori` : `${list.length} su ${G[v].length}`}</span>${v === 'prospect' || v === 'target' ? ` · osservazioni rimaste: <b>${scoutsLeft()}</b>` : ''}</p>${warn}
+      return `${this.backBar('market', 'Mercato')}<h2 class="pg">${l}</h2><p class="pg-sub">${s} · <span id="mk-n">${list.length === G[v].length ? `${G[v].length} giocatori` : `${list.length} su ${G[v].length}`}</span>${v === 'prospect' || v === 'target' ? ` · osservazioni rimaste: <b>${scoutsLeft()}</b>` : ''}</p>${kids ? '' : this.mktBox()}${warn}
         <div class="pv-chips">${['', ...POS].map(x => `<button class="${(this.pos || '') === x ? 'on' : ''}" onclick="UI.pos='${x}';UI.render()">${x || 'Tutti'}</button>`).join('')}</div>
         <div class="pv-chips seen-chips" id="f-seen"><button id="f-talk" class="${this.talkOnly ? 'on' : ''}" onclick="UI.talkOnly=!UI.talkOnly;UI.render()">${ic('chat')} Alla portata</button>${kids ? [['si', 'Osservati'], ['no', 'Da osservare']].map(([k, x]) => `<button class="${this.seen === k ? 'on' : ''}" onclick="UI.seen=UI.seen==='${k}'?'':'${k}';UI.render()">${ic(k === 'si' ? 'eye' : 'search')} ${x}</button>`).join('') : ''}</div>
         <div class="filters">
@@ -5442,7 +5453,7 @@ const UI = {
     const lv = S.staff.informer || 0;
     if (lv) pruneIntel();
     const urgent = lv ? S.intel.filter(r => r.type === 'rival').length : 0;
-    return `<h2 class="pg">Mercato</h2><p class="pg-sub">Scegli dove cercare il tuo prossimo cliente.</p>${warn}
+    return `<h2 class="pg">Mercato</h2><p class="pg-sub">Scegli dove cercare il tuo prossimo cliente.</p>${this.mktBox()}${warn}
       ${this.caselle([c('prospect'), c('target'), c('fa'), c('pro'),
         ...(unl('informatore') || lv ? [{ wide: true, a: 'binocolo', t: lv ? 'Soffiate dell\'informatore' : 'Nessun informatore', s: lv ? (S.intel.length ? `${S.intel.length} in corso${urgent ? ` · ${urgent} su rivali` : ''}` : 'Nessuna per ora') : 'Assumine uno nello Staff per avere soffiate', on: lv ? 'UI.intelModal()' : "UI.go('staff')", pip: urgent }] : []),
         { wide: true, a: 'libro', t: 'Come funziona il Mercato', s: 'Osservare, coltivare, proporti', on: 'UI.mktHelp()' }])}`;
