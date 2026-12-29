@@ -4707,8 +4707,9 @@ const UI = {
     const pz = this.tab === 'pres';
     document.body.classList.toggle('pz', pz);
     document.body.classList.toggle('nat', !pz && isXmas()); // neve e colori delle feste solo in quella settimana
-    const hm = !!S && this.tab === 'home'; // la home è un menu: niente schede in alto, il pulsante per andare avanti sta in fondo
+    const hm = !!S && this.tab === 'home'; // la home è un menu: niente schede; nelle altre pagine schede e pulsante per andare avanti stanno nella barra in fondo
     document.body.classList.toggle('hm-on', hm);
+    document.body.classList.toggle('in-on', !!S && !hm);
     if (!S) { app.innerHTML = Acct.showWelcome() ? this.welcomeScreen() : this.startScreen(); return; }
     const inbox = S.inbox.length;
     const nOffers = S.offers.length;
@@ -4721,17 +4722,16 @@ const UI = {
           <div class="brand">${ic('ball', 'logo')} <span>${esc(pz ? S.teams[this.presTid()].name : S.agency)}</span>${pz ? '' : `${S.legend ? ` <span class="legend" title="Agente leggendario">${ic('trophy')}</span>` : ''}${presTeams().length ? ` <span class="legend" title="Presidente">${ic('crown')}</span>` : ''}${S.talentScout ? ` <span class="legend" title="Scopritore di talenti">${ic('star')}</span>` : ''}${S.dynasty ? ` <span class="legend" title="Re delle dinastie">${ic('ring')}</span>` : ''}${S.hofBadge ? ` <span class="legend" title="Casa dei campioni">${ic('medal')}</span>` : ''}`}</div>
           <div class="spacer"></div>
           <div class="cash-pill ${pz ? 'club ' : ''}${(pz ? pres(this.presTid()).cash : S.cash) < 0 ? 'bad' : ''}" id="t-cash2" title="${pz ? 'Spazio salariale libero' : 'Cassa dell\'agenzia'}">${pz ? fmtM(presRoom(this.presTid())) : fmt$(S.cash)}</div>
-          ${hm ? '' : `<button class="btn help" id="t-feedback" onclick="openFeedback()" aria-label="Dai un parere">${ic('chat')}</button>`}
           <button class="btn help" id="t-help" onclick="Tutorial.start()" aria-label="Rivedi il tutorial">?</button>
-          ${hm ? `<button class="btn help" id="t-gear" onclick="UI.settingsModal()" aria-label="Impostazioni">${ic('gear')}</button>` : adv}
+          <button class="btn help" id="t-gear" onclick="UI.settingsModal()" aria-label="Impostazioni">${ic('gear')}</button>
         </div>
-        ${hm ? '' : `<nav class="tabs">
-          ${pz ? this.presTabs() : [['home', 'Home', inbox, 'home'], ['clients', 'Clienti', nOffers, 'users'], ['market', 'Mercato', this.chasedN(), 'search'], ['league', 'Lega', 0, 'trophy'], ['staff', 'Staff', 0, 'building']]
-            .map(([k, l, b, i]) => `<button id="tab-${k}" class="${this.tab === k || k === 'home' && this.tab === 'week' ? 'on' : ''}" onclick="UI.go('${k}')">${ic(i)}<span>${l}</span>${b ? `<span class="badge">${b}</span>` : ''}</button>`).join('')}
-        </nav>`}
         ${pz ? '' : this.chasePill()}
       </header>
-      <main${hm ? ' class="hm"' : ''}>${hm ? this.v_home(adv) : this['v_' + this.tab]()}</main>`);
+      <main${hm ? ' class="hm"' : ''}>${hm ? this.v_home(adv) : this['v_' + this.tab]()}</main>
+      ${hm ? '' : `<div class="in-bar"><div>${adv}<nav class="tabs">
+        ${pz ? this.presTabs() : [['home', 'Home', inbox, 'home'], ['clients', 'Clienti', nOffers, 'users'], ['market', 'Mercato', this.chasedN(), 'search'], ['league', 'Lega', 0, 'trophy'], ['staff', 'Staff', 0, 'building']]
+          .map(([k, l, b, i]) => `<button id="tab-${k}" class="${this.tab === k || k === 'home' && this.tab === 'week' ? 'on' : ''}" onclick="UI.go('${k}')">${ic(i)}<span>${l}</span>${b ? `<span class="badge">${b}</span>` : ''}</button>`).join('')}
+      </nav></div></div>`}`);
   },
   chasedN: () => Object.values(S.players).filter(p => p.school && (p.bond || 0) >= 30 && p.rivalDeadline != null && !p.agency && !isClient(p) && canMeet(p)).length,
   // l'interruttore tra i due lavori: c'è solo se possiedi una squadra intera
@@ -4963,7 +4963,7 @@ const UI = {
     const netNow = weeklyNetIn(S.phase);
     const feed3 = S.news.slice(0, 3).map(n => this.newsItem(n)).join('');
     return `
-      <button class="pv-back" onclick="UI.go('home')">‹ Home</button><h2 class="pg">Settimana</h2><p class="pg-sub">${seasonLabel()} · ${phaseLabel()}</p>
+      <h2 class="pg">Settimana</h2><p class="pg-sub">${seasonLabel()} · ${phaseLabel()}</p>
       <div class="chips">
         <div class="chip"><small>💰 Cassa</small><b class="${S.cash < 0 ? 'bad' : ''}">${fmt$(S.cash)}</b><span class="${netNow >= 0 ? 'good' : 'bad'}">${netNow >= 0 ? '+' : ''}${fmt$(netNow)}/sett.</span></div>
         <div class="chip"><small>Reputazione</small><b>${repShow()}</b><span class="stars">${'★'.repeat(stars)}${'☆'.repeat(5 - stars)}</span></div>
@@ -4979,7 +4979,7 @@ const UI = {
       <div id="t-ev">
       ${poOn() && lgOpen() ? this.poHomeCard() : ''}
       ${isXmas() && xmasOn() ? this.xmasCard() : ''}
-      <section class="box"><div class="box-h"><h2>Questa settimana</h2>${S.inbox.length ? `<span class="pill warn">${S.inbox.length} da decidere</span>` : ''}</div>
+      <section class="box wk-ph"><div class="box-h"><h2>Questa settimana</h2>${S.inbox.length ? `<span class="pill warn">${S.inbox.length} da decidere</span>` : ''}</div>
       ${(S.spRes || []).length ? `<div class="evs">${this.spCards()}</div>` : ''}
       ${S.inbox.length || (S.evDone || []).length ? `<div class="evs">${[...S.inbox, ...(S.evDone || [])].sort((a, b) => a.id - b.id).map(e => e.label != null ? this.evResCard(e) : this.eventCard(e)).join('')}</div>`
         : (S.spRes || []).length ? '' : `<div class="ev calm"><div class="ev-top"><div class="ev-ico">${ic('ball')}</div><div><h3>Settimana tranquilla</h3><p>${CALM[S.turn % CALM.length]} Premi <b>${{ fa: 'Avanza settimana', reg: 'Gioca settimana', po: 'Vai ai playoff', draft: 'Vai al Draft' }[S.phase]}</b> per andare avanti.</p></div></div></div>`}
@@ -5116,10 +5116,10 @@ const UI = {
   // Ogni scheda mostra prima poche caselle per tema; toccandone una si apre la sua schermata (UI.sub[scheda]).
   sub: {},
   open(tab, k) { this.sub[tab] = k; this.render(); window.scrollTo(0, 0); },
+  // stesso stile della home (scelta dell'utente del 29/12/2026): legno, oggetto disegnato (`o.a`, vedi `homeArt`) e targhetta crema
   casella(o) {
-    return `<button class="al-tile${o.wide ? ' wide' : ''}" ${o.id ? `id="${o.id}"` : ''} style="--c:${o.c}" onclick="${o.on}">${o.wide ? ic(o.ic)
-      : `<span class="band">${ic(o.ic)}${o.n != null ? `<span class="n">${o.n}</span>` : ''}</span>`}${o.wide ? `<span class="wt"><b>${o.t}</b><small>${o.s}</small></span>${o.n != null ? `<span class="wn">${o.n}</span>` : ''}`
-      : `<b>${o.t}</b><small>${o.s}</small>`}${o.pip ? `<span class="al-pip">${o.pip}</span>` : ''}</button>`;
+    const art = o.a === 'figurine' ? [...clients()].sort((a, b) => b.ovr - a.ovr).slice(0, 2).map(p => this.hmFig(p)).join('') : homeArt(o.a);
+    return `<button class="hm-t in${o.wide ? ' wide' : ''}" ${o.id ? `id="${o.id}"` : ''} onclick="${o.on}"><span class="hm-a">${art}${o.n != null && !o.pip && !o.wide && o.a !== 'figurine' ? `<em>${o.n}</em>` : ''}</span><span class="hm-l"><b>${o.t}</b><small>${o.s}</small></span>${o.pip ? `<span class="hm-pip">${o.pip}</span>` : ''}</button>`;
   },
   caselle(list) {
     const l = list.filter(Boolean);
@@ -5232,12 +5232,12 @@ const UI = {
       team: cl.filter(p => p.team != null), free: cl.filter(p => p.team == null && !p.school), school: cl.filter(p => p.school),
     };
     const T = {
-      all: ['users', 'Tutti i clienti', `${cl.length} su ${capacity()} posti in agenzia`, '#4b2c83'],
-      offers: ['deal', 'Offerte da leggere', 'Squadre che vogliono un tuo cliente', '#ff5a36'],
-      unhappy: ['alert', 'Da accontentare', 'Clienti scontenti o che vogliono cambiare', '#1d1530'],
-      team: ['ball', 'In squadra', 'Sotto contratto con una squadra', '#f2b705'],
-      free: ['search', 'Senza squadra', 'Aspettano un contratto', '#19a39b'],
-      school: ['cap', 'Prospetti', 'Ragazzi che aspettano il Draft', '#4b2c83'],
+      all: ['figurine', 'Tutti i clienti', `${cl.length} su ${capacity()} posti in agenzia`],
+      offers: ['busta', 'Offerte da leggere', 'Squadre che vogliono un tuo cliente'],
+      unhappy: ['cuore', 'Da accontentare', 'Clienti scontenti o che vogliono cambiare'],
+      team: ['canotta', 'In squadra', 'Sotto contratto con una squadra'],
+      free: ['valigia', 'Senza squadra', 'Aspettano un contratto'],
+      school: ['tocco', 'Prospetti', 'Ragazzi che aspettano il Draft'],
     };
     const v = this.sub.clients;
     if (v === 'map') return `${this.backBar('clients', 'Clienti')}${this.v_map()}`;
@@ -5246,11 +5246,11 @@ const UI = {
       return `${this.backBar('clients', 'Clienti')}<h2 class="pg">${l}</h2><p class="pg-sub">${s}${v === 'offers' ? ' · tocca per trattare' : ''}</p>
         ${this.clList(G[v], v)}`;
     }
-    const c = k => { const [i, l, s, col] = T[k]; return ({ id: 't-cl-' + k, ic: i, t: l, s, c: col, n: G[k].length, on: `UI.open('clients','${k}')`,
+    const c = k => { const [a, l, s] = T[k]; return ({ id: 't-cl-' + k, a, t: l, s, n: G[k].length, on: `UI.open('clients','${k}')`,
       pip: (k === 'offers' || k === 'unhappy') && G[k].length ? G[k].length : 0 }); };
     return `<h2 class="pg">I tuoi clienti</h2><p class="pg-sub">${cl.length} su ${capacity()} posti in agenzia.</p>
       ${this.caselle([...['all', 'offers', 'unhappy', 'team', 'free', 'school'].filter(k => k === 'all' || k === 'offers' || G[k].length).map(c),
-        { id: 't-cl-map', ic: 'globe', t: 'Mappa dei clienti', s: 'Dove giocano e da dove vengono', c: '#2a6fdb', on: "UI.open('clients','map')" }])}`;
+        { id: 't-cl-map', a: 'mondo', t: 'Mappa dei clienti', s: 'Dove giocano e da dove vengono', on: "UI.open('clients','map')" }])}`;
   },
   mapMode: 'play', mapView: 'W', mapSel: null, mapNow: null,
   v_map() {
@@ -5400,10 +5400,10 @@ const UI = {
       fa: all.filter(p => p.team == null && !p.school), pro: all.filter(p => p.team != null),
     };
     const T = {
-      prospect: ['cap', 'Prospetti del Draft', 'I ragazzi da scoprire prima del Draft', '#4b2c83'],
-      target: ['target', 'I tuoi obiettivi', 'Prospetti con cui hai già un legame', '#ff5a36'],
-      fa: ['users', 'Svincolati', 'Senza squadra: firmano subito', '#1d1530'],
-      pro: ['pen', 'Sotto contratto', 'Da strappare ad altre agenzie', '#f2b705'],
+      prospect: ['tocco', 'Prospetti del Draft', 'I ragazzi da scoprire prima del Draft'],
+      target: ['bersaglio', 'I tuoi obiettivi', 'Prospetti con cui hai già un legame'],
+      fa: ['valigia', 'Svincolati', 'Senza squadra: firmano subito'],
+      pro: ['contratto', 'Sotto contratto', 'Da strappare ad altre agenzie'],
     };
     const full = clients().length >= capacity();
     const warn = full ? '<div class="note warn">Hai raggiunto il limite di clienti: amplia gli <b>Uffici</b> nello Staff.</div>' : '';
@@ -5438,14 +5438,14 @@ const UI = {
         ${!lgOpen() ? `${qh(`I giocatori della lega americana e dei college per ora non ti rispondono: arriverà il momento quando avrai reputazione ${LEAGUE_REP}, o prima se un tuo cliente viene scelto al Draft quando hai già un po' di nome.`, 'Perché il lucchetto')}` : ''}
         ${this.figure(list, 'market', v, v === 'target' ? 'Nessun obiettivo ancora: apri un prospetto e premi <b>Coltiva</b> per creare un legame.' : 'Nessun giocatore con questi filtri.')}`;
     }
-    const c = k => { const [i, l, s, col] = T[k]; return { ic: i, t: l, s, c: col, n: G[k].length, on: `UI.open('market','${k}')`, pip: k === 'target' ? hot : 0, id: k === 'fa' ? 't-mk-fa' : '' }; };
+    const c = k => { const [a, l, s] = T[k]; return { a, t: l, s, n: G[k].length, on: `UI.open('market','${k}')`, pip: k === 'target' ? hot : 0, id: k === 'fa' ? 't-mk-fa' : '' }; };
     const lv = S.staff.informer || 0;
     if (lv) pruneIntel();
     const urgent = lv ? S.intel.filter(r => r.type === 'rival').length : 0;
     return `<h2 class="pg">Mercato</h2><p class="pg-sub">Scegli dove cercare il tuo prossimo cliente.</p>${warn}
       ${this.caselle([c('prospect'), c('target'), c('fa'), c('pro'),
-        ...(unl('informatore') || lv ? [{ wide: true, ic: 'eye', c: '#4b2c83', t: lv ? 'Soffiate dell\'informatore' : 'Nessun informatore', s: lv ? (S.intel.length ? `${S.intel.length} in corso${urgent ? ` · ${urgent} su rivali` : ''}` : 'Nessuna per ora') : 'Assumine uno nello Staff per avere soffiate', on: lv ? 'UI.intelModal()' : "UI.go('staff')", pip: urgent }] : []),
-        { wide: true, ic: 'help', c: '#19a39b', t: 'Come funziona il Mercato', s: 'Osservare, coltivare, proporti', on: 'UI.mktHelp()' }])}`;
+        ...(unl('informatore') || lv ? [{ wide: true, a: 'binocolo', t: lv ? 'Soffiate dell\'informatore' : 'Nessun informatore', s: lv ? (S.intel.length ? `${S.intel.length} in corso${urgent ? ` · ${urgent} su rivali` : ''}` : 'Nessuna per ora') : 'Assumine uno nello Staff per avere soffiate', on: lv ? 'UI.intelModal()' : "UI.go('staff')", pip: urgent }] : []),
+        { wide: true, a: 'libro', t: 'Come funziona il Mercato', s: 'Osservare, coltivare, proporti', on: 'UI.mktHelp()' }])}`;
   },
   intelBox() {
     const lv = S.staff.informer || 0;
@@ -6179,19 +6179,19 @@ const UI = {
     const rk = this.agencyRanking(), v = this.sub.league, agPos = rk.findIndex(r => r.mine) + 1;
     const myT = clients().map(teamOf).find(t => t && !isEuT(t)), myPos = myT ? confRank(myT.id) : 0;
     const myE = clients().map(teamOf).find(t => t && isEuT(t)), myEPos = myE ? euRank(myE.id) : 0;
-    const euBox = { ic: 'globe', t: 'Europa', s: 'Cinque campionati e la Coppa', c: '#2a6fdb', n: myEPos ? myEPos + 'ª' : null, on: "UI.open('league','eu')" };
+    const euBox = { a: 'mondo', t: 'Europa', s: 'Cinque campionati e la Coppa', n: myEPos ? myEPos + 'ª' : null, on: "UI.open('league','eu')" };
     return `
       ${S.po && lgOpen() ? `<div class="po-banner ${poOn() ? 'live' : ''}">${ic('trophy')}<div><b>${poOn() ? (S.po.champ != null ? 'Playoff finiti: ' + esc(teamName(S.teams[S.po.champ])) + ' campioni' : 'Playoff in corso: ' + PO_ROUNDS[S.po.round].toLowerCase()) : 'Playoff ' + esc(S.po.season)}</b>
         <small>${!poOn() && S.po.champ != null ? 'Campioni: ' + esc(teamName(S.teams[S.po.champ])) : 'Tabellone, risultati e partite in diretta'}</small></div><button class="btn sm primary" onclick="UI.openPlayoffs()">Tabellone</button></div>` : ''}
       ${!v ? `<h2 class="pg">Lega</h2><p class="pg-sub">${seasonLabel()} · ${phaseLabel()}</p>${this.caselle([
         ...(lgOpen() ? [] : [euBox]),
-        { ic: 'trophy', t: 'Classifiche', s: lgOpen() ? 'Est, Ovest e power ranking' : 'La lega americana, che ti aspetta', c: '#4b2c83', n: myPos ? myPos + 'ª' : null, on: "UI.open('league','cls')" },
+        { a: 'podio', t: 'Classifiche', s: lgOpen() ? 'Est, Ovest e power ranking' : 'La lega americana, che ti aspetta', n: myPos ? myPos + 'ª' : null, on: "UI.open('league','cls')" },
         ...(lgOpen() ? [euBox] : []),
-        { ic: 'star', t: 'Migliori giocatori', s: 'I 15 più forti della lega', c: '#ff5a36', on: "UI.open('league','top')" },
-        { ic: 'crown', t: 'Premi', s: 'MVP, quintetti e All-Star Weekend', c: '#b3261e', on: "UI.awI=null;UI.open('league','aw')" },
-        { ic: 'medal', t: 'Record', s: 'Partita, stagione e carriera', c: '#f2b705', on: "UI.open('league','rec')" },
-        { ic: 'building', t: 'Agenzie', s: `Sei la ${agPos}ª per stipendi gestiti`, c: '#1d1530', on: "UI.open('league','ag')" },
-        { ic: 'deal', t: 'Sponsor', s: 'Il tuo rapporto con i marchi', c: '#19a39b', on: "UI.open('league','sp')" }])}`
+        { a: 'palla', t: 'Migliori giocatori', s: 'I 15 più forti della lega', on: "UI.open('league','top')" },
+        { a: 'medaglia', t: 'Premi', s: 'MVP, quintetti e All-Star Weekend', on: "UI.awI=null;UI.open('league','aw')" },
+        { a: 'crono', t: 'Record', s: 'Partita, stagione e carriera', on: "UI.open('league','rec')" },
+        { a: 'palazzo', t: 'Agenzie', s: `Sei la ${agPos}ª per stipendi gestiti`, on: "UI.open('league','ag')" },
+        { a: 'cartellone', t: 'Sponsor', s: 'Il tuo rapporto con i marchi', on: "UI.open('league','sp')" }])}`
       : `${this.backBar('league', 'Lega')}${v === 'cls' ? this.lgCls(myTeams) : v === 'eu' ? this.lgEu(myTeams) : v === 'top' ? this.lgTop() : v === 'aw' ? this.lgAw() : v === 'ag' ? this.lgAg(rk) : v === 'sp' ? this.lgSp() : `<div id="t-rec">${this.v_records()}</div>`}`}`;
   },
   euTab: null,
@@ -6325,9 +6325,9 @@ const UI = {
     if (!sec) {
       const lv = Object.keys(STAFF).reduce((a, k) => a + (S.staff[k] || 0), 0), nst = Object.keys(S.stakes || {}).length;
       return `<h2 class="pg">Staff</h2><p class="pg-sub">Fai crescere l'agenzia: persone, sede, soldi.</p>${this.caselle([
-        { ic: 'building', t: 'Staff e strutture', s: `Costi ${fmt$(weeklyCost())} a settimana`, c: '#4b2c83', n: lv, on: "UI.open('staff','str')", id: 't-st-str' },
-        { ic: 'coin', t: 'Banca', s: S.loan ? `Rata ${fmt$(S.loan.perWeek)} a settimana` : 'Nessun prestito', c: '#ff5a36', on: "UI.open('staff','bank')" },
-        ...(unl('investimenti') || nst ? [{ wide: true, ic: 'chart', t: 'Investimenti', s: nst ? `Quote in ${nst} squadr${nst > 1 ? 'e' : 'a'}` : 'Quote delle squadre e fondazione', c: '#19a39b', on: "UI.open('staff','inv')" }] : [])])}`;
+        { a: 'palazzo', t: 'Staff e strutture', s: `Costi ${fmt$(weeklyCost())} a settimana`, n: lv, on: "UI.open('staff','str')", id: 't-st-str' },
+        { a: 'cassa', t: 'Banca', s: S.loan ? `Rata ${fmt$(S.loan.perWeek)} a settimana` : 'Nessun prestito', on: "UI.open('staff','bank')" },
+        ...(unl('investimenti') || nst ? [{ wide: true, a: 'grafico', t: 'Investimenti', s: nst ? `Quote in ${nst} squadr${nst > 1 ? 'e' : 'a'}` : 'Quote delle squadre e fondazione', on: "UI.open('staff','inv')" }] : [])])}`;
     }
     return `${this.backBar('staff', 'Staff')}
       ${sec === 'str' ? `<h2>Staff e strutture</h2>
@@ -7104,11 +7104,12 @@ const Mission = {
     if (!area || this.fitted !== key) { this.unhide(tg, coach); this.fitted = key; }
   },
   unhide(tg, coach) {
-    if (tg.closest('header')) return;
+    if (tg.closest('header, .in-bar, .hm-bar')) return;
     const c = coach.getBoundingClientRect(), r = tg.getBoundingClientRect(), m = 12, inModal = !!tg.closest('#modal');
     const head = document.querySelector('header.top'), hb = !inModal && head ? head.getBoundingClientRect().bottom : 0;
+    const bar = !inModal && document.querySelector('.in-bar'); // la barra in fondo copre la pagina
     const isTop = coach.classList.contains('top'), box = inModal && tg.closest('.modal-box'), br = box ? box.getBoundingClientRect() : { top: 0, bottom: innerHeight };
-    const lo = Math.max(isTop ? Math.max(c.bottom, hb) + m : hb + m, br.top + 4), hi = Math.min(isTop ? innerHeight - m : c.top - m, br.bottom - 4);
+    const lo = Math.max(isTop ? Math.max(c.bottom, hb) + m : hb + m, br.top + 4), hi = Math.min(isTop ? innerHeight - m : c.top - m, br.bottom - 4, bar ? bar.getBoundingClientRect().top - 6 : innerHeight);
     if (r.top >= lo && r.bottom <= hi) return;
     if (hi - lo < Math.min(r.height, 44)) return;
     const d = r.top < lo || r.height > hi - lo ? r.top - lo : r.bottom - hi;

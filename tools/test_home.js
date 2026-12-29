@@ -25,6 +25,11 @@ const path = require('path'), dev = process.argv[2] || 'iPhone 15', out = proces
   for (const [id, tab] of [['tab-clients', 'clients'], ['tab-week', 'week'], ['tab-market', 'market'], ['tab-league', 'league'], ['tab-staff', 'staff']]) {
     await pg.click('#' + id); ok(await pg.evaluate(t => UI.tab === t, tab), id + ' non porta a ' + tab);
     ok(await pg.locator('nav.tabs').isVisible() && await pg.locator('#t-adv').isVisible(), tab + ': mancano le schede o il pulsante per andare avanti');
+    // tutto come la home: barra in fondo sempre in vista, ogni casella col suo oggetto o le sue figurine, niente schiacciato
+    const [top, low] = await pg.evaluate(() => { const r = document.querySelector('.in-bar').getBoundingClientRect(); return [r.top, r.bottom]; });
+    ok(Math.abs(low - await pg.evaluate(() => innerHeight)) < 1 && top > 300, tab + ': la barra non sta in fondo');
+    ok(await pg.evaluate(() => [...document.querySelectorAll('.hm-t.in .hm-a')].every(a => a.querySelector('.hm-o, .hm-f') && !a.innerHTML.includes('undefined'))), tab + ': una casella è senza oggetto');
+    await look(tab, false);
     if (tab === 'week') { ok(await pg.locator('#tab-home.on').count() === 1, 'in Settimana la scheda accesa è Home'); await shot('2-settimana'); }
     await pg.click('#tab-home'); ok(await pg.locator('nav.tabs').count() === 0, 'in home non ci sono le schede');
   }
