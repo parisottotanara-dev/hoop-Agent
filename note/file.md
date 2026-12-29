@@ -16,6 +16,7 @@
 | `president.js` | L'ufficio del presidente: regole (allenatori, cassa, tifosi, biglietti, mercato della squadra) e schermate (`PresUI`, unito a `UI` in fondo a `game.js`) |
 | `club_staff.js` | Lo staff del club: ruoli, caratteri, livelli, corsi, decisioni del direttore sportivo e "Com'è finita" (subito dopo `president.js`) |
 | `trades.js` | Il tavolo dello scambio, per procuratore e presidente (subito dopo `club_staff.js`) |
+| `club_life.js` | La vita del club del presidente: lavori, sponsor, giovanili, Draft, derby, imprevisti, trofei (subito dopo `trades.js`) |
 | `allstar.js` | L'All-Star Weekend: convocati, inviti, gare, partita e schermate (`AsUI`, unito a `UI` in fondo a `game.js`) |
 | `game.js` | Tutta la logica e l'interfaccia (oggetto `UI`, tutorial `Tutorial`) |
 | `sw.js` | Service worker: prima la rete, poi la copia salvata; l'app si aggiorna da sola |

@@ -74,7 +74,7 @@ Questo file si legge a ogni sessione, quindi resta sotto le 200 righe. I dettagl
 - **Il prezzo nel nome di una scelta** ("($120k)") deve essere uguale a `-fx.cash`.
 - **Mai far calare il rapporto per una cosa che l'utente non può risolvere** (è successo con lo stipendio dei rookie).
 - **Dopo un cambio di squadra** chiama `fixNums`; per un'agenzia rivale usa `pickRival()`, mai `pick(RIVALS)`.
-- **Un file JS nuovo** va in tre posti: `index.html`, `tools/build_artifact.py` e la lista `APP` di `sw.js`, nello stesso ordine (names, nations, events, events_extra, traits, tuning, records_data, art, map_data, president, club_staff, trades, allstar, game). Se manca, l'app installata si rompe senza internet.
+- **Un file JS nuovo** va in tre posti: `index.html`, `tools/build_artifact.py` e la lista `APP` di `sw.js`, nello stesso ordine (names, nations, events, events_extra, traits, tuning, records_data, art, map_data, president, club_staff, trades, club_life, allstar, game). Se manca, l'app installata si rompe senza internet.
 - **Il testo di un fumetto di Gigi** cambiato vuol dire rigenerare la sua voce (nota `tutorial-e-voce.md`).
 - **Una parentesi nel nome di una scuola** fa credere al gioco che sia un club europeo (`isEuYouth`).
 
@@ -100,7 +100,6 @@ Servono Node e Playwright. L'elenco completo, con quando usare ogni prova, è in
 
 ## Ancora da fare
 - Leggere pareri (https://tally.so/r/GezAle) e statistiche (GoatCounter), soprattutto chi torna il giorno dopo.
-- Seconda parte del presidente: in attesa del via dell'utente (nota `presidente.md`).
 - Store: pacchetti, materiale e account (nota `pubblicazione.md`). L'utente non ha un Mac.
 
 ## Dove sono i dettagli

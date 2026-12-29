@@ -176,8 +176,8 @@ function fixNums(news = true) {
   const by = {};
   for (const p of Object.values(S.players)) { if (p.team != null && !p.retired) (by[p.team] = by[p.team] || []).push(p); else p.numT = null; }
   const w = p => (p.numT === p.team ? 1e4 : 0) + (isClient(p) ? 1e3 : 0) + (p.star ? 500 : 0) + p.ovr;
-  for (const l of Object.values(by)) {
-    const used = new Set();
+  for (const [tid, l] of Object.entries(by)) {
+    const used = new Set(retNums(tid)); // le maglie ritirate non le indossa più nessuno
     for (const p of l.sort((a, b) => w(b) - w(a))) {
       if (used.has(p.num) || p.num == null) {
         const old = p.num, free = NUMBERS.filter(n => !used.has(n) && !l.some(x => x.num === n));
@@ -3198,6 +3198,7 @@ const stakeOpen = t => isEuT(t) || lgOpen() || stakeOf(t.id) > 0;
 function buyStake(tid) {
   const t = S.teams[tid], cur = stakeOf(tid), price = stakePrice(t);
   if (cur >= 100) return { msg: 'Possiedi già tutta la squadra.', type: 'warn' };
+  if ((S.soldTo || {})[tid] > S.season) return { msg: 'Elio Muschiato non rivende: ripassa tra qualche anno.', type: 'warn' };
   if (!stakeOpen(t)) return { msg: 'Nella lega americana non ti conoscono ancora: per ora puoi investire solo nei club europei.', type: 'warn' };
   if (S.cash < price) return { msg: `Servono ${fmt$(price)} per un altro 5%.`, type: 'bad' };
   spend(price); S.stakes = S.stakes || {}; S.stakes[tid] = cur + 5;
@@ -4066,13 +4067,40 @@ function playByPlay(G) {
   return { end, ev };
 }
 
-function runDraft() {
+/* La serata del Draft è un piano (S.dp): l'ordine delle squadre e i ragazzi già chiamati. Di solito nasce e si esaurisce in runDraft;
+   se il presidente di una squadra americana sei tu, le scelte prima della tua si fanno già al via della fase (lifeDraft in club_life.js). */
+function draftPlan() {
+  if (S.dp && S.dp.s === S.season) return S.dp;
   const order = [...standings()].reverse().map(t => t.id);
   // lotteria: rimescola le prime 4 tra le 6 peggiori
   const top = shuffle(order.slice(0, 6));
-  const draftOrder = [...top.slice(0, 4), ...order.filter(id => !top.slice(0, 4).includes(id))];
-  const pros = Object.values(S.players).filter(p => p.school && !p.retired && p.skipDraft !== S.season && draftReady(p))
-    .sort((a, b) => draftScore(b) - draftScore(a));
+  return S.dp = { s: S.season, order: [...top.slice(0, 4), ...order.filter(id => !top.slice(0, 4).includes(id))], seq: [] };
+}
+const draftLeft = dp => draftBoard().filter(p => !dp.seq.includes(p.id));
+// chi mantiene la promessa: se il ragazzo non è troppo indietro nella lista
+const draftKept = (avail, tid) => { const i = avail.findIndex(x => x.promise === tid); return i >= 0 && i <= 14 ? i : -1; };
+// ogni squadra ha la sua lista: guarda i migliori rimasti, il ruolo che le manca e il proprio gusto
+function draftPick(avail, tid, round, mine = []) {
+  let k = draftKept(avail, tid); if (k >= 0) return k;
+  const need = pos => rosterOf(tid).filter(x => x.pos === pos).length + mine.filter(x => x.pos === pos).length < 2 ? 1.2 : 0;
+  let best = -1e9; k = 0;
+  avail.slice(0, round === 1 ? 5 : 8).forEach((x, i) => { const v = draftScore(x) + need(x.pos) + gauss() * 1.6; if (v > best) { best = v; k = i; } });
+  return k;
+}
+const draftAt = (dp, n) => { const L = dp.order.length, round = n < L ? 1 : 2; return { n: n + 1, round, tid: pickOwner(S.season, round, dp.order[n % L]) }; };
+// manda avanti il Draft fino alla prima squadra per cui stop() dice sì
+function draftRun(dp, stop) {
+  const avail = draftLeft(dp);
+  while (avail.length && dp.seq.length < dp.order.length * 2) {
+    const w = draftAt(dp, dp.seq.length); if (stop(w.tid)) return w;
+    const mine = dp.seq.filter((id, i) => draftAt(dp, i).tid === w.tid).map(P).filter(Boolean);
+    dp.seq.push(avail.splice(draftPick(avail, w.tid, w.round, mine), 1)[0].id);
+  }
+  return null;
+}
+function runDraft() {
+  const dp = draftPlan(), draftOrder = dp.order, chosen = new Set(dp.me || []);
+  const pros = draftBoard();
   const avail = [...pros];
   let n = 0;
   const mine = [];
@@ -4081,24 +4109,18 @@ function runDraft() {
     for (const orig of draftOrder) {
       if (!avail.length) break;
       const tid = pickOwner(S.season, round, orig); // chi possiede la scelta, anche se è di un'altra squadra
-      // una squadra mantiene la promessa se il ragazzo non è troppo indietro nella sua lista
-      const pi = avail.findIndex(x => x.promise === tid);
-      // ogni squadra ha la sua lista: guarda i migliori rimasti, il ruolo che le manca e il proprio gusto
-      let k = 0;
-      if (!(pi >= 0 && pi <= 14)) {
-        const need = pos => rosterOf(tid).filter(x => x.pos === pos).length < 2 ? 1.2 : 0;
-        const look = avail.slice(0, round === 1 ? 5 : 8);
-        let best = -1e9;
-        look.forEach((x, i) => { const v = draftScore(x) + need(x.pos) + gauss() * 1.6; if (v > best) { best = v; k = i; } });
-      } else k = pi;
-      const p = avail.splice(k, 1)[0];
+      const kept = draftKept(avail, tid);
+      let k = avail.findIndex(x => x.id === dp.seq[n]); // già chiamato nel piano
+      if (k < 0) { const free = avail.filter(x => !dp.seq.includes(x.id)), l = free.length ? free : avail; k = avail.indexOf(l[draftPick(l, tid, round)]); }
+      const p = avail.splice(k, 1)[0], byMe = chosen.has(p.id) && presOn(tid);
       n++;
-      if (pi >= 0 && pi <= 14 && isClient(p)) changeTeamRel(tid, 3);
+      if (k === kept && isClient(p)) changeTeamRel(tid, 3);
       const sal = round === 1 ? r1(Math.max(2.2, 11 - (n - 1) * 0.3)) : MIN_SAL;
-      picks.push({ n, round, tid, via: tid !== orig ? orig : null, pid: p.id, name: p.name, pos: p.pos, school: p.school, nat: p.nat, mine: isClient(p), proj: p.projWas || null, sal, promised: pi >= 0 && pi <= 14 && p.promise === tid });
+      picks.push({ n, round, tid, via: tid !== orig ? orig : null, pid: p.id, name: p.name, pos: p.pos, school: p.school, nat: p.nat, mine: isClient(p), proj: p.projWas || null, sal, promised: k === kept && p.promise === tid });
       p.school = null; p.eclub = null; p.team = tid; p.salary = sal; p.years = round === 1 ? 4 : 2; p.rookieSeason = S.season + 1;
       p.draftPick = n; p.promise = null; p.draftBoost = 0; p.draftForm = 0; p.projWas = null;
-      if (p.ovr < ROOKIE_FLOOR && !isClient(p)) { // ancora acerbo: lo mandano a farsi le ossa in Europa
+      if (byMe) { p.homeKid = tid; p.presPick = S.season; }
+      if (p.ovr < ROOKIE_FLOOR && !isClient(p) && !byMe) { // ancora acerbo: lo mandano a farsi le ossa in Europa
         const club = shuffle(euTeams()).find(t => rosterOf(t.id).length < EU_ROSTER);
         if (club) { p.team = club.id; p.fz = 'E'; p.salary = clamp(rs(euValue(p), club.id), EU_MIN, EU_MAX); p.years = 2; }
       }
@@ -4119,6 +4141,7 @@ function runDraft() {
     const club = p.eclub != null && S.teams[p.eclub] ? S.teams[p.eclub] : null;
     p.fz = isEuYouth(p) ? 'E' : 'L'; p.school = null; p.eclub = null;
     if (club) { // dalle giovanili alla prima squadra del suo club
+      if (presOn(club.id)) p.homeKid = club.id;
       p.fz = 'E'; p.team = club.id; p.salary = clamp(rs(euValue(p), club.id), EU_MIN, EU_MAX); p.years = 2;
       if (isClient(p)) addNews(`😕 ${esc(p.name)} non è stato scelto al Draft: resta in Europa e firma con la prima squadra del ${esc(club.name)} (${fmtM(p.salary)} × 2).`, 'warn');
       continue;
@@ -4126,6 +4149,7 @@ function runDraft() {
     if (isClient(p)) addNews(`😕 ${esc(p.name)} non è stato scelto: ora è svincolato.`, 'warn');
   }
   S.lastDraft = { year: S.season + 1, picks, undrafted };
+  delete S.dp;
 }
 
 /* ================================================================== */
@@ -4367,7 +4391,7 @@ function offseason() {
   for (const p of retiredNow) delete S.players[p.id];
   // rose troppo lunghe
   for (const t of S.teams) {
-    const r = rosterOf(t.id).sort((a, b) => a.ovr - b.ovr);
+    const r = rosterOf(t.id).sort((a, b) => (a.presPick === S.season) - (b.presPick === S.season) || a.ovr - b.ovr); // chi hai scelto tu al Draft resta
     while (r.length > (isEuT(t) ? EU_ROSTER : 15)) { const cut = r.shift(); toFA(cut); if (isClient(cut)) addNews(`✂️ ${esc(cut.name)} è stato tagliato dai ${esc(t.name)}.`, 'bad'); }
   }
   // i club europei aggiornano il budget ai soldi che girano davvero

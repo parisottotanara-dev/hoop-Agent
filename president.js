@@ -42,11 +42,12 @@ const coachSal = (t, k, v) => presRnd(presVal(t) * PRES_COACH * Math.exp((staffO
 // settimane passate dall'inizio dell'annata (30 in tutto)
 const yearWeek = () => S.phase === 'fa' ? S.week : S.phase === 'reg' ? FA_WEEKS + S.week : S.phase === 'po' ? TURNS_PER_YEAR - 1 : TURNS_PER_YEAR;
 const presCoach = tid => tid != null && presOn(tid) && S.pres && S.pres[tid] ? coachDef(S.pres[tid].coach.k) : null;
-const presBoost = tid => presCoach(tid) ? coachWin(coachV(S.pres[tid])) + staffLegs(tid) : 0;
+const presBoost = tid => presCoach(tid) ? coachWin(coachV(S.pres[tid])) + staffLegs(tid) + lifeBoost(tid) : 0;
 // a chi dà i minuti l'allenatore: null se come tutti, cioè al più forte
 function presCmp(tid) {
-  const c = presCoach(tid); if (!c || !c.bias) return null;
-  const v = p => p.ovr + (p.age <= 23 ? 4 * c.bias : p.age >= 31 ? -3 * c.bias : 0);
+  const c = presCoach(tid), push = c && lifePush(tid); if (!c || !c.bias && push == null) return null;
+  const up = push == null ? 0 : lifeUp(tid, push);
+  const v = p => p.ovr + (p.id === push ? up : 0) + (p.age <= 23 ? 4 * c.bias : p.age >= 31 ? -3 * c.bias : 0);
   return (a, b) => v(b) - v(a) || a.id - b.id;
 }
 const presGrow = p => { if (p.age > 23 || !presCoach(p.team)) return 0; const g = coachKids(coachV(S.pres[p.team])); return chance(Math.abs(g)) ? Math.sign(g) : 0; };
@@ -69,7 +70,8 @@ function presSeason(tid) {
   if (r.season != null && r.season !== S.season) r.payRef = r2(r.payRef + (presPayRef(t) - r.payRef) * 0.5);
   r.season = S.season;
   const home = isEuT(t) ? REG_WEEKS / 2 * (cupOn() && S.cup.teams.includes(tid) ? 2 : 1) : 41;
-  r.other = Math.max(V * 0.1, r.payRef * 1e6 + V * (PRES_COACH + PRES_RUN + PRES_GAIN) - home * presCap(t) * PRES_FILL * presRef(t));
+  r.other = Math.max(V * 0.1, r.payRef * 1e6 + V * (PRES_COACH + PRES_RUN + PRES_GAIN - KIT_BASE / 100) - home * presCap(t) * PRES_FILL * presRef(t));
+  lifeSeason(tid);
   if (isEuT(t)) t.budget = r2(Math.max(r.payRef * 1.05, S.phase === 'fa' ? 0 : t.budget || 0));
 }
 function presCands(tid) {
@@ -123,6 +125,7 @@ function fanWhy(tid) {
   if (over) out.push(['Stipendi gonfiati ai tuoi clienti', -Math.min(30, over)]);
   const c = coachDef(r.coach.k).fans;
   if (c) out.push([c > 0 ? 'Gli piace l\'allenatore' : 'L\'allenatore non li scalda', c]);
+  out.push(...lifeFans(tid));
   const k = staffFans(tid);
   if (k) out.push([k > 0 ? 'Il marketing sa come prenderli' : 'Troppi gadget, poco cuore', k]);
   return out;
@@ -141,14 +144,16 @@ function presFill(tid, opp, price) {
   const t = S.teams[tid], r = pres(tid), l = (t.last || []).slice(-5);
   const o = opp != null ? clamp((teamStrength(opp) - teamStrength(tid)) * 0.012, -0.06, 0.08) : 0;
   const form = l.length >= 3 ? (l.filter(x => x).length / l.length - 0.5) * 0.1 : 0;
-  return { v: PRES_FILL + (r.fans - 55) * 0.006 + o + form + r.day[1] + staffFill(tid) - 0.62 * (price / presRef(t) - 1), o, form };
+  const d = opp != null && derbyWeek(tid) && !r.dby.done && r.riv.tid === opp ? 0.1 : 0;
+  return { v: PRES_FILL + (r.fans - 55) * 0.006 + o + form + d + r.day[1] + staffFill(tid) + workSum(tid, 'fill') - 0.62 * (price / presRef(t) - 1), o, form, d };
 }
 // la prossima partita in casa: quanta gente ci si aspetta e perché
 function presNext(tid, price) {
   const t = S.teams[tid], r = pres(tid), g = S.phase === 'reg' && S.nextRound && S.nextRound[tid], opp = g && g.home ? g.opp : null;
-  const cap = presCap(t), f = presFill(tid, opp, price);
-  const at = k => Math.round(clamp(f.v + k, 0.08, 1) * cap / 50) * 50;
+  const cap = presSeats(tid), f = presFill(tid, opp, price); // la gente dipende dalla città, i posti solo da quanti ce ne sono
+  const at = k => Math.round(clamp((f.v + k) * presCap(t), cap * 0.08, cap) / 50) * 50;
   const lo = at(-0.05), hi = at(0.05), q = price / presRef(t), tags = [];
+  if (f.d) tags.push(['r', 'Derby']);
   if (r.fans >= 65) tags.push(['g', 'Tifosi contenti']); else if (r.fans < 45) tags.push(['r', 'Tifosi arrabbiati']);
   if (f.o >= 0.03) tags.push(['g', 'Avversario di nome']); else if (f.o <= -0.03) tags.push(['r', 'Avversario debole']);
   if (f.form >= 0.03) tags.push(['g', 'Squadra che vince']); else if (f.form <= -0.03) tags.push(['r', 'Squadra che perde']);
@@ -162,12 +167,14 @@ function presGames(games) {
     const r = pres(tid), t = S.teams[tid]; r.gate = 0;
     for (const g of games[tid] || []) {
       if (g.win) r.coach.w++; else r.coach.l++;
-      if (!g.home) continue;
+      const dby = derbyWeek(tid) && !r.dby.done && r.riv.tid === g.opp && !g.cup, cap = presSeats(tid);
+      if (!g.home) { if (dby) derbyPlayed(tid, g); continue; }
       r.paid = r.price;
-      const n = Math.round(clamp(presFill(tid, g.opp, r.price).v + gauss() * 0.035, 0.08, 1) * presCap(t));
-      r.gate += n * r.price;
-      r.att = [...(r.att || []), { opp: g.opp, n, rev: n * r.price, win: g.win, us: g.us, them: g.them }].slice(-8);
-      if (n >= presCap(t) * 0.99) r.full = (r.full || 0) + 1;
+      const n = Math.round(clamp((presFill(tid, g.opp, r.price).v + gauss() * 0.035) * presCap(t), cap * 0.08, cap)), rev = Math.round(n * r.price * lifeGate(tid));
+      r.gate += rev;
+      r.att = [...(r.att || []), { opp: g.opp, n, rev, win: g.win, us: g.us, them: g.them }].slice(-8);
+      if (n >= cap * 0.99) r.full = (r.full || 0) + 1;
+      if (dby) derbyPlayed(tid, g);
     }
   }
 }
@@ -180,7 +187,7 @@ function presWeek() {
     r.wk++;
     // tv e sponsor seguono la gente, e pagano meno chi risparmia sugli stipendi: svuotare la rosa non conviene
     const cheap = Math.max(0, r.payRef * 0.95 - presPay(tid)) * 1.2e6;
-    const inc = Math.max(0, r.other * (1 + (r.fans - 55) / 400 + staffGain(tid)) - cheap) / TURNS_PER_YEAR + (r.gate || 0);
+    const inc = Math.max(0, r.other * (1 + (r.fans - 55) / 400 + staffGain(tid)) - cheap) / TURNS_PER_YEAR + (r.gate || 0) + lifeInc(tid);
     const out = (payroll(tid) * 1e6 + r.coach.sal + staffPay(tid) + presVal(t) * PRES_RUN) / TURNS_PER_YEAR;
     r.last = { inc: Math.round(inc), out: Math.round(out), gate: r.gate || 0 };
     r.cash = Math.round(r.cash + inc - out); r.gate = 0;
@@ -198,7 +205,9 @@ function presWeek() {
     propsWeek(tid);
     presMarketWeek(tid);
     if (r.mode === 'ds') presPropose(tid);
+    lifeWeek(tid);
   }
+  lifeAfter();
 }
 // conti in rosso: dopo un mese la squadra deve cedere il giocatore che costa di più
 function presRed(tid) {
@@ -490,13 +499,14 @@ function presTodo(tid) {
   if (r.cash < 0) return { v: 'fans', n: 1, t: `La cassa dei ${nm} è in rosso`, s: 'Mettici soldi tuoi o taglia le spese' };
   const nb = (r.bids || []).length, cl = (r.bids || []).find(b => b.k === 'clause');
   if (cl) return { v: 'mkt', n: n + nb, t: `Vogliono portarti via ${esc(P(cl.pid).name)}`, s: 'Decidi subito se trattenerlo' };
+  const lf = lifeTodo(tid); if (lf) return { ...lf, n: lf.n + n + nb };
   if (r.coach.k === 'vice') return { v: 'coach', n: 1 + n + nb, t: `Ai ${nm} serve un allenatore`, s: 'Per ora in panchina c\'è il vice' };
   if (nb) return { v: 'mkt', n: n + nb, t: nb > 1 ? `Hai ${nb} offerte per i tuoi giocatori` : `Hai un'offerta per ${esc(P(r.bids[0].pid).name)}`, s: 'Rispondi dal Mercato della squadra' };
   if (n) return { v: 'mkt', n, t: `${clubStaff(tid, 'ds') ? esc(clubStaff(tid, 'ds').n) : 'Il mercato della squadra'} ti cerca`, s: n > 1 ? `Ci sono ${n} proposte per la squadra` : 'C\'è una proposta per la squadra' };
   const h = hurtNew(tid);
   if (h.length) return { v: 'ros', n: h.length, t: h.length > 1 ? `Nei ${nm} si sono fatti male in ${h.length}` : `${esc(h[0].name)} si è fatto male`, s: h.length > 1 ? 'Guarda l\'infermeria della squadra' : hurtTxt(h[0]) };
   if (r.logN && presLogNow(tid).length) return { v: 'mkt', n: 1, t: 'Com\'è finita sul mercato', s: esc(r.log[0].t) };
-  return null;
+  return kitTodo(tid);
 }
 /* ---------- Il mercato europeo, come nella realtà (richiesta dell'utente del 24/12/2026) ----------
    In Europa non ci sono scambi né tetto salariale. Un giocatore sotto contratto si muove in tre modi: un altro club paga
@@ -747,8 +757,8 @@ const PresUI = {
   presTid() { const own = presTeams(); if (!own.includes(this.presT)) this.presT = own[0]; return this.presT; },
   presPip: () => S && S.pres ? presTeams().reduce((s, tid) => s + ((presTodo(tid) || {}).n || 0), 0) : 0,
   presTabs() {
-    const tid = this.presTid(), r = pres(tid), v = { cli: 'mkt', out: 'ros' }[this.presV] || this.presV;
-    return [['ros', 'Squadra', hurtNew(tid).length, 'ball'], ['mkt', 'Mercato', r.props.length + (r.bids || []).length + (presLogNow(tid).length ? r.logN || 0 : 0), 'deal'], ['coach', 'Staff', r.coach.k === 'vice' ? 1 : 0, 'users'], ['hall', 'Palazzetto', 0, 'building'], ['fans', 'Tifosi', r.cash < 0 ? 1 : 0, 'chat']]
+    const tid = this.presTid(), r = pres(tid), v = { cli: 'mkt', out: 'ros', giov: 'ros', trof: 'ros' }[this.presV] || this.presV;
+    return [['ros', 'Squadra', hurtNew(tid).length + lifePip(tid, 'ros'), 'ball'], ['mkt', 'Mercato', r.props.length + (r.bids || []).length + (presLogNow(tid).length ? r.logN || 0 : 0), 'deal'], ['coach', 'Staff', r.coach.k === 'vice' ? 1 : 0, 'users'], ['hall', 'Palazzetto', lifePip(tid, 'hall'), 'building'], ['fans', 'Tifosi', r.cash < 0 ? 1 : 0, 'chat']]
       .map(([k, l, b, i]) => `<button id="ptab-${k}" class="${v === k ? 'on' : ''}" onclick="UI.presRole=null;UI.presGo('${k}')">${ic(i)}<span>${l}</span>${b ? `<span class="badge">${b}</span>` : ''}</button>`).join('');
   },
   // il lato presidente: una scheda in basso per ogni parte del club
@@ -756,6 +766,7 @@ const PresUI = {
     const own = presTeams(), tid = this.presTid(), v = this.presV, p = this.presP != null ? P(this.presP) : null; pres(tid);
     if (v === 'cli' && p && isClient(p)) return `<button class="pv-back" onclick="UI.presGo('${p.team === tid ? 'ros' : 'mkt'}')">‹ ${p.team === tid ? 'La squadra' : 'Mercato'}</button><div class="pr">${this.prCli(tid, p)}</div>`;
     if (v === 'out' && p && isClient(p) && p.team === tid) return `<button class="pv-back" onclick="UI.presCli(${p.id},${tid})">‹ ${esc(p.name)}</button><div class="pr">${this.prOut(tid, p)}</div>`;
+    if (v === 'giov' || v === 'trof') return `<button class="pv-back" onclick="UI.presGo('ros')">‹ La squadra</button><div class="pr">${v === 'giov' && isEuT(S.teams[tid]) ? this.prKids(tid) : this.prTrof(tid)}</div>`;
     const chips = own.length > 1 ? `<div class="pv-chips pr-own">${own.map(id => `<button class="${id === tid ? 'on' : ''}" onclick="UI.presGo('${v}',${id})">${esc(S.teams[id].name)}</button>`).join('')}</div>` : '';
     return `<div class="pr">${chips}${v === 'coach' ? this.prStaff(tid) : v === 'mkt' || v === 'cli' ? this.prMkt(tid) : v === 'hall' ? this.prHall(tid) : v === 'fans' ? this.prFans(tid) : this.prTeam(tid)}</div>`;
   },
@@ -763,9 +774,10 @@ const PresUI = {
   prTeam(tid) {
     const t = S.teams[tid], r = pres(tid), d = teamDir(tid), l5 = (t.last || []).slice(-5).map(x => x ? 'V' : 'P').join(' ');
     return `<h2 class="pg">La squadra</h2><p class="pg-sub">${teamPosTxt(t)}. ${l5 ? `Ultime 5: ${l5}. ` : ''}Tocca un giocatore per rinnovarlo${isEuT(t) ? ', venderlo o prestarlo' : ' o lasciarlo andare'}.</p>
-      ${this.prMoney(tid)}
+      ${this.lifeTop(tid)}${this.prMoney(tid)}
       ${this.prHurt(tid)}
       <div class="bx">${this.prRos(tid)}</div>
+      ${this.lifeDoors(tid)}
       ${presLoans(tid).length ? `<div class="bx"><h3>In prestito</h3>${presLoans(tid).map(p => `<button class="ln tap" onclick="UI.player(${p.id})"><span>${esc(p.name)} (${p.ovr})</span><b>${esc(teamName(teamOf(p)))}</b></button>`).join('')}<p class="mu">Tornano a fine stagione.</p></div>` : ''}
       <div class="bx"><h3>Progetto della squadra</h3><div class="pv-chips pr-dir">${[['titolo', 'Titolo'], ['alto', 'Stare in alto'], ['giovani', 'Giovani'], ['ricostruisce', 'Ricostruire']].map(([k, l]) => `<button class="${k === d ? 'on' : ''}" onclick="UI.presDo(presDirSet(${tid},'${k}'),'Progetto')">${l}</button>`).join('')}</div><p class="mu">${r.dirS === S.season ? 'Per questa stagione hai già deciso.' : 'Si cambia una volta a stagione.'}</p></div>
       ${qh('Da questa parte sei il presidente: in alto c\'è lo spazio salariale libero, cioè quanto puoi ancora offrire di stipendio ai giocatori. I guadagni della squadra restano lì, al posto dei dividendi, e puoi prelevarli da Tifosi quando avanza qualcosa. Per tornare ai tuoi clienti tocca Procuratore in alto.')}`;
@@ -996,18 +1008,18 @@ const PresUI = {
   presMake(tid, pid, sal) { const r = presOffer(tid, pid, sal || salRead('pr-sal', tid), this.presY); if (r.done && !r.talk) this.closeModal(); this.presDo(r); if (r.talk) this.presPlayer(tid, pid, true); },
   prHall(tid) {
     const t = S.teams[tid], r = pres(tid), ref = presRef(t), lo = Math.max(2, Math.round(ref * 0.4)), hi = Math.round(ref * 2), a = (r.att || []).slice(-4).reverse();
-    return `<h2 class="pg">Palazzetto</h2><p class="pg-sub">${presCap(t).toLocaleString('it-IT', { useGrouping: 'always' })} posti a ${esc(t.city)}.</p>
-      <div class="bx"><div class="ln"><h3>Prezzo del biglietto</h3><b class="d big" id="pr-p">$${r.price}</b></div>
+    return `<h2 class="pg">Palazzetto</h2><p class="pg-sub">${nameNow(tid) ? hallName(tid) + ', ' : ''}${presSeats(tid).toLocaleString('it-IT', { useGrouping: 'always' })} posti a ${esc(t.city)}.</p>${this.hallChips(tid)}
+      ${this.hallT === 'lav' ? this.prWorks(tid) : this.hallT === 'spo' ? this.prSpon(tid) : `<div class="bx"><div class="ln"><h3>Prezzo del biglietto</h3><b class="d big" id="pr-p">$${r.price}</b></div>
         <div class="pr-sl"><button type="button" class="btn" aria-label="Meno" onclick="UI.presPrice(${tid},pres(${tid}).price-1)">−</button><input type="range" id="pr-range" min="${lo}" max="${hi}" step="1" value="${r.price}" aria-label="Prezzo del biglietto" oninput="UI.presPrice(${tid},+this.value)" onchange="save()"><button type="button" class="btn" aria-label="Più" onclick="UI.presPrice(${tid},pres(${tid}).price+1)">+</button></div>
         <div class="ln mu"><span>popolare</span><span>da teatro</span></div></div>
       <div class="bx" id="pr-next">${this.prNext(tid)}</div>
-      ${a.length ? `<div class="bx"><h3>Ultime in casa</h3>${a.map(x => `<div class="ln"><span>${esc(teamName(S.teams[x.opp]))} <small class="${x.win ? 'good' : 'bad'}">${x.us}-${x.them}</small></span><b>${x.n.toLocaleString('it-IT', { useGrouping: 'always' })} · ${fmt$(x.rev)}</b></div>`).join('')}</div>` : ''}`;
+      ${a.length ? `<div class="bx"><h3>Ultime in casa</h3>${a.map(x => `<div class="ln"><span>${esc(teamName(S.teams[x.opp]))} <small class="${x.win ? 'good' : 'bad'}">${x.us}-${x.them}</small></span><b>${x.n.toLocaleString('it-IT', { useGrouping: 'always' })} · ${fmt$(x.rev)}</b></div>`).join('')}</div>` : ''}`}`;
   },
   prNext(tid) {
     const r = pres(tid), n = presNext(tid, r.price), num = x => x.toLocaleString('it-IT', { useGrouping: 'always' }), f = Math.round(n.lo / n.cap * 60), m = Math.round(n.hi / n.cap * 60);
     return `<h3>${n.opp != null ? `Contro ${esc(teamName(S.teams[n.opp]))}` : 'Alla prossima in casa'}</h3>
       <div class="seats">${Array.from({ length: 60 }, (_, i) => `<i class="${i < f ? 'f' : i < m ? 'm' : ''}"></i>`).join('')}</div>
-      <div class="ln"><span>Spettatori attesi</span><b>${n.lo >= n.cap ? 'tutto esaurito' : `${num(n.lo)}-${num(n.hi)}`}</b></div><div class="ln"><span>Incasso atteso</span><b class="good">${n.lo === n.hi ? fmt$(n.lo * r.price) : `${fmt$(n.lo * r.price)}-${fmt$(n.hi * r.price).replace('$', '')}`}</b></div>
+      <div class="ln"><span>Spettatori attesi</span><b>${n.lo >= n.cap ? 'tutto esaurito' : `${num(n.lo)}-${num(n.hi)}`}</b></div><div class="ln"><span>Incasso atteso</span><b class="good">${n.lo === n.hi ? fmt$(n.lo * r.price * lifeGate(tid)) : `${fmt$(n.lo * r.price * lifeGate(tid))}-${fmt$(n.hi * r.price * lifeGate(tid)).replace('$', '')}`}</b></div>
       <div class="ptags">${n.tags.map(([k, x]) => `<span class="ptag ${k}">${x}</span>`).join('')}</div>`;
   },
   presPrice(tid, v) {
