@@ -57,7 +57,7 @@ const ok = (c, t, x = '') => { if (!c) bad.push(t + ' ' + x); };
       const C = sxCounter(D, D.b), D2 = C ? sxAdd(D, C.add) : D; if (C) { Math.random = () => 0.99999; const y = presTrade(D2, true); Math.random = RND; if (!y.done) e.push('il sì promesso non vale ' + y.msg); } else { r.tr = null; Math.random = () => 0; presTrade(D); Math.random = RND; }
       if (P(D.pid).team !== D.b || P(D.xs[0]).team !== TT) e.push('giocatori non passati'); for (const k of D2.ap) if (pickOwner(...Object.values(pickParse(k))) !== D.b) e.push('scelta non passata');
       if (!C && Math.abs(teamStrength(TT) - f0 - was) > 0.01) e.push('la forza scritta non è quella vera'); if (!presTradeWhy(TT, P(D.xs[0]))) e.push('si può rigirare subito chi è arrivato');
-      r.tr = { t: S.turn, b: [1, 2, 3] }; if (!/tre squadre/.test(presTradeWhy(TT, rosterOf(TT)[0]) || 'tre squadre')) e.push('limite settimanale'); r.tr = null;
+      r.tr = { t: S.turn, b: [1, 2, 3] }; if (!/tre squadre/.test(presTradeWhy(TT) || 'tre squadre')) e.push('limite settimanale'); r.tr = null;
       const nums = rosterOf(TT).map(p => p.num); if (new Set(nums).size !== nums.length) e.push('numeri doppi');
       // la proposta del direttore sportivo dice stipendi e forza
       r.mode = 'ds'; let g = 0; do { r.props = []; presPropose(TT); } while (!r.props.some(x => x.k === 'swap') && g++ < 600); r.props = r.props.filter(x => x.k === 'swap'); UI.presGo('mkt', TT); const c = document.querySelector('.pr-prop'); if (r.props.length && !/Parte[\s\S]*Arriva[\s\S]*Spazio libero[\s\S]*hanno già detto di sì/.test(c.textContent)) e.push('proposta poco chiara'); if (c) c.scrollIntoView({ block: 'center' });

@@ -37,23 +37,26 @@ const { chromium } = require('playwright');
   // derby
   r = await T(() => { const o = []; for (const w of DERBY) { to('reg', w); for (const id of [EU, US]) { const v = lifeRival(id), g = S.nextRound[id], back = S.nextRound[v.tid]; o.push(g.opp === v.tid && back.opp === id && g.home !== back.home); } const ids = Object.keys(S.nextRound); o.push(ids.every(k => S.nextRound[S.nextRound[k].opp].opp === +k)); const b4 = [EU, US].map(id => pres(id).riv.w + pres(id).riv.l); go(); [EU, US].forEach((id, i) => o.push(pres(id).riv.w + pres(id).riv.l === b4[i] + 1)); } return { o, h: DERBY.map(w => derbyHome(EU, w)), k: pres(EU).riv.k !== pres(US).riv.k }; });
   ok('due derby l\'anno, uno in casa e uno fuori, contati una volta sola e con il calendario in ordine', r.o.every(Boolean) && r.h[0] !== r.h[1] && r.k, r);
-  // imprevisti: ogni scelta funziona, il costo è quello scritto, la risposta mancata è gratis e i racconti ci sono
+  // imprevisti: ogni scelta funziona, il costo è quello scritto, una scelta è sempre gratis e i racconti ci sono
   r = await T(() => {
     const no = []; to('reg', 3);
     for (const d of PEV) for (let i = 0; i < d.ch.length; i++) for (const res of d.ch[i].p ? [0, 1] : [1]) {
       if (d.ch[i].sell) continue;
       const r = pres(EU), pid = rosterOf(EU)[0].id; r.cash = 5e6; r.fans = 50; P(pid).morale = 50; r.bst = r.push = r.evR = null; r.bet = 0;
-      r.ev = { k: d.k, exp: S.turn + 2, pid: d.cli ? pid : undefined, v: 1e7 }; const card = UI.pevCard(EU, r.ev), c = d.ch[i], cost = pevC(EU, c), ch = Math.random; Math.random = () => res ? 0 : 0.9999; const x = pevDo(EU, i); Math.random = ch;
+      r.ev = { k: d.k, pid: d.cli ? pid : undefined, v: 1e7 }; const card = UI.pevCard(EU, r.ev), c = d.ch[i], cost = pevC(EU, c), ch = Math.random; Math.random = () => res ? 0 : 0.9999; const x = pevDo(EU, i); Math.random = ch;
       const o = res ? c.ok : c.ko, want = 5e6 - cost + (o.m ? lifePc(EU, o.m) : 0);
       if (!x.done || !o.t || /undefined|NaN|\[object/.test(card + r.evR.s + r.evR.t) || Math.abs(r.cash - want) > 1 || (o.f || 0) !== Math.round(r.fans - 50) || (cost && !card.includes(fmt$(cost)))) no.push([d.k, i, res, r.cash, want, r.fans]);
       if (c.p && !card.includes(Math.round(c.p * 100) + '%')) no.push([d.k, i, 'percentuale']);
     }
-    for (const d of PEV) if (d.d != null && (d.ch[d.d].c || d.ch[d.d].p)) no.push([d.k, 'default']);
+    for (const d of PEV) if (d.ch[d.d].c || d.ch[d.d].p) no.push([d.k, 'default']);
     pres(EU).ev = pres(EU).evR = null; return no;
   });
   ok('imprevisti: costi, tifosi, percentuali e racconti tornano in tutte le scelte', !r.length, r);
-  r = await T(() => { const r = pres(EU); r.fans = 50; r.ev = { k: 'pioggia', exp: S.turn + 1 }; go(); return { ev: r.ev && r.ev.k, s: r.evR && r.evR.s }; });
-  ok('senza risposta l\'imprevisto si chiude e lo racconta', r.ev !== 'pioggia' && /Non hai risposto/.test(r.s || ''), r);
+  r = await T(() => { UI.autoPo = false; const r = pres(EU), n = S.turn; UI.tab = 'home'; UI.render(); r.ev = { k: 'pioggia' }; go(); const stop = S.turn === n, tab = UI.tab, card = !!document.getElementById('vc-ev'), btn = document.getElementById('t-adv').textContent; UI.pevGo(EU, 2); go(); const on = S.turn > n; UI.autoPo = true; pres(EU).ev = pres(US).ev = null; return { stop, tab, card, btn, on }; });
+  ok('finché non decidi l\'imprevisto non si va avanti, e il gioco ti ci porta', r.stop && r.tab === 'pres' && r.card && /Decidi/.test(r.btn) && r.on, r);
+  r = await T(() => { let n = 0; const y0 = S.season, last = {}, gaps = []; let lt = null; while (S.season < y0 + 12) { go(); for (const id of [EU, US]) if (pres(id).ev && pres(id).evT === S.turn) { n++; if (lt != null) gaps.push(S.turn - lt); lt = S.turn; } } return { y: n / 12, min: Math.min(...gaps) }; });
+  console.log('    imprevisti da presidente a stagione: ' + r.y.toFixed(1)); ok('gli imprevisti da presidente sono pochi e mai vicini', r.y >= 0.7 && r.y <= 2.3 && r.min >= 8, r);
+  await T(() => { to('reg', 3); });
   // cliente in panchina
   r = await T(() => { const l = rosterOf(EU).sort(rotCmp), p = l.filter(x => !x.injury)[9] || l[l.length - 1], m0 = (depthChart(EU).get(p.id) || {}).min || 0; pres(EU).push = { pid: p.id, until: S.turn + 5 }; const m1 = (depthChart(EU).get(p.id) || {}).min || 0; pres(EU).push = null; return { m0, m1 }; });
   ok('chi raccomandi all\'allenatore gioca davvero di più', r.m1 > r.m0, r);
@@ -64,7 +67,7 @@ const { chromium } = require('playwright');
   ok('i traguardi si prendono una volta sola e fanno crescere la reputazione', r.up && r.once && r.d.includes('full') && r.d.includes('due'), r);
   // pagine a 320 px
   const wide = () => p.evaluate(() => document.documentElement.scrollWidth > 320 || [...document.querySelectorAll('.pr *')].some(e => { const q = e.getBoundingClientRect(); return q.width && (q.right > 321 || q.left < -1) && !e.closest('svg'); }));
-  for (const [n, f] of [['giovanili', () => UI.presGo('giov', EU)], ['trofei', () => UI.presGo('trof', EU)], ['lavori', () => { UI.hallT = 'lav'; UI.presGo('hall', US); }], ['sponsor', () => { pres(EU).kit = pres(EU).nam = null; pres(EU).kitO = sponNew(); pres(EU).namO = sponNew(1); UI.hallT = 'spo'; UI.presGo('hall', EU); }], ['nome', () => { UI.sponT = 1; UI.render(); }], ['derby e imprevisto', () => { pres(EU).ev = { k: 'miliardo', exp: S.turn + 2, v: 12345000 }; pres(EU).dby = { s: S.season, w: S.week }; UI.presGo('ros', EU); }]]) {
+  for (const [n, f] of [['giovanili', () => UI.presGo('giov', EU)], ['trofei', () => UI.presGo('trof', EU)], ['lavori', () => { UI.hallT = 'lav'; UI.presGo('hall', US); }], ['sponsor', () => { pres(EU).kit = pres(EU).nam = null; pres(EU).kitO = sponNew(); pres(EU).namO = sponNew(1); UI.hallT = 'spo'; UI.presGo('hall', EU); }], ['nome', () => { UI.sponT = 1; UI.render(); }], ['derby e imprevisto', () => { pres(EU).ev = { k: 'miliardo', v: 12345000 }; pres(EU).dby = { s: S.season, w: S.week }; UI.presGo('ros', EU); }]]) {
     await p.evaluate(f); await p.waitForTimeout(80); ok('la pagina ' + n + ' sta nello schermo piccolo', !(await wide()));
   }
   // il miliardario

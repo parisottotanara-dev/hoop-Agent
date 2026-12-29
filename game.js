@@ -3410,6 +3410,9 @@ function advance() {
     toast(`Hai ${S.inbox.length === 1 ? 'un imprevisto' : S.inbox.length + ' imprevisti'} da risolvere prima di andare avanti.`, 'warn', 'Prima decidi!');
     return;
   }
+  // anche il presidente deve decidere prima (le simulazioni, con UI.autoPo, prendono la risposta gratis)
+  for (const tid of lifeWait()) if (UI.autoPo) pevDo(tid, pevDef(pres(tid).ev.k).d);
+  if (lifeWait().length) { UI.focusPev(true); toast('Prima di andare avanti c\'è un imprevisto della tua squadra da risolvere.', 'warn', 'Prima decidi!'); return; }
   S.evDone = [];
   // i playoff si giocano nella loro schermata; si va avanti solo a campione deciso
   // (finché la lega americana è chiusa si giocano da soli, senza schermata)
@@ -3507,7 +3510,7 @@ function advance() {
   const after = () => {
     UI.advancing = false;
     const goals = UI.goalQueue || []; UI.goalQueue = [];
-    const busy = S.inbox.length || UI.pendingToast;
+    const busy = S.inbox.length || lifeWait().length || UI.pendingToast;
     // gli obiettivi arrivano subito dopo l'avviso degli imprevisti, uno alla volta
     if (goals.length) setTimeout(() => goals.length === 1 ? toast(...goals[0])
       : toast(goals.slice(0, 3).map(a => a[0]).join(' · ') + (goals.length > 3 ? ` e altri ${goals.length - 3}` : ''), 'goal', `${goals.length} traguardi!`), busy ? 3600 : 0);
@@ -3518,6 +3521,8 @@ function advance() {
       const rare = S.inbox.find(e => e.rare);
       if (rare) toast(rare.title, 'goal', 'Colpo di scena!');
       else toast(S.inbox.length === 1 ? S.inbox[0].title : `${S.inbox.length} imprevisti questa settimana: scegli cosa fare.`, 'event', 'Imprevisto!');
+    } else if (lifeWait().length) {
+      UI.focusPev(false); const id = lifeWait()[0]; toast(pevTxt(id, pres(id).ev, 't'), 'event', 'Imprevisto!');
     } else if (UI.pendingToast) toast(...UI.pendingToast);
     UI.pendingToast = null;
   };
@@ -4741,7 +4746,8 @@ const UI = {
     const inbox = S.inbox.length;
     const nOffers = S.offers.length;
     const advLabel = { fa: 'Avanza settimana ▶', reg: 'Gioca settimana ▶', po: !lgOpen() || S.po && S.po.champ != null && S.po.season === seasonLabel() ? 'Chiudi la stagione ▶' : 'Vai ai playoff ▶', draft: lgOpen() ? 'Vai al Draft ▶' : 'Vai all\'estate ▶' }[S.phase];
-    const adv = `<button class="btn primary big ${inbox ? 'blocked' : ''}" id="t-adv" onclick="advance()" ${S.over ? 'disabled' : ''}>${inbox ? `Decidi ${inbox === 1 ? 'l\'imprevisto' : 'gli ' + inbox + ' imprevisti'}` : advLabel}</button>`;
+    const todo = inbox + lifeWait().length;
+    const adv = `<button class="btn primary big ${todo ? 'blocked' : ''}" id="t-adv" onclick="advance()" ${S.over ? 'disabled' : ''}>${todo ? `Decidi ${todo === 1 ? 'l\'imprevisto' : 'gli ' + todo + ' imprevisti'}` : advLabel}</button>`;
     app.innerHTML = deEmo(`
       <header class="top">
         ${this.hat(pz)}
@@ -5220,6 +5226,7 @@ const UI = {
     const bigSp = big && S.cash >= 10000 && cl.filter(p => !p.school && p.ovr >= 62 && p.sponsors.length < 4 && S.turn - (p.lastSponsorTry ?? -99) >= 4).sort((a, b) => b.ovr - a.ovr)[0];
     let m;
     if (S.inbox.length) m = ['alert', S.inbox.length > 1 ? `Decidi i ${S.inbox.length} imprevisti` : "Decidi l'imprevisto", 'Prima di andare avanti devi scegliere cosa fare', 'UI.focusEvents()'];
+    else if (lifeWait().length) m = ['alert', "Decidi l'imprevisto", 'La tua squadra aspetta il presidente', 'UI.focusPev()'];
     else if (S.cash < 0) m = ['coin', 'Sei in rosso', 'Chiedi un prestito o trova clienti più ricchi', 'UI.loanModal()'];
     else if (offer) m = ['deal', `Leggi l'offerta per ${esc(offer.name)}`, 'Una squadra lo vuole: tratta stipendio e anni', `UI.negotiation(${offer.id})`];
     else if (cl.find(p => svOpen(p) && p.twin == null && !S.offers.some(o => o.pid === p.id))) { const f = cl.find(p => svOpen(p) && p.twin == null && !S.offers.some(o => o.pid === p.id)); m = ['search', `Cerca una squadra per ${esc(f.name)}`, 'Senti fino a 5 squadre e guarda chi è interessato', `UI.player(${f.id})`]; }

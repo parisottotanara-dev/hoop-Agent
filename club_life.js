@@ -184,7 +184,8 @@ function derbyPlayed(tid, g) {
 /* ---------- Imprevisti da presidente ----------
    when: quando può succedere · x: il racconto · ch: le scelte. In una scelta c è il costo in % del valore (la cassa deve averlo),
    p la probabilità vera che vada bene; ok e ko: f tifosi, m cassa in %, mor rapporto col cliente, t il racconto, go(tid, e) altro.
-   d: cosa succede se non rispondi (indice della scelta, sempre gratis) */
+   Come quelli del procuratore vanno decisi prima di andare avanti (richiesta dell'utente del 29/12/2026): per questo una scelta è
+   sempre gratis, d, e la usano da sola le simulazioni */
 const PEV = [
   { k: 'pioggia', ic: 'home', t: 'Piove dentro il palazzetto', x: () => 'Una goccia cade sul cerchio di centrocampo. L\'arbitro ha chiesto un ombrello.', when: (tid, r) => !workHas(tid, 'anello'), d: 2, ch: [
     { l: 'Rifai il tetto', c: 0.8, ok: { f: 4, t: 'Il tetto è nuovo e la curva ha applaudito gli operai. Uno ha firmato autografi.' } },
@@ -246,7 +247,7 @@ const PEV = [
     { l: 'Rispondi a tono', ok: { t: 'Risposta perfetta. Adesso però bisogna vincere.', go: tid => { pres(tid).bet = 4; } }, x: 'il derby vale 4 punti in più, se vinci e se perdi' },
     { l: 'Non rispondere', ok: { f: -1, t: 'Silenzio elegante. In curva lo chiamano in un altro modo.' } },
     { l: 'Mandagli un posto dietro la colonna', p: 0.55, ok: { f: 4, t: 'C\'è andato davvero. Ha visto benissimo la colonna.' }, ko: { f: -4, t: 'Ha comprato la colonna. Adesso c\'è la sua foto.' } }] },
-  { k: 'miliardo', big: true, t: () => 'Un miliardario vuole la squadra', d: null, late: 'Si è stufato di aspettare e ha comprato un\'isola. Con dentro un\'altra isola.', x: (r, t, e) => `Elio Muschiato offre ${fmt$(e.v)} per un club che ne vale ${fmt$(lifeWorth(t.id))}. Ha già scelto il nome nuovo: "${t.city} Yacht Club".`, ch: [
+  { k: 'miliardo', big: true, t: () => 'Un miliardario vuole la squadra', d: 2, x: (r, t, e) => `Elio Muschiato offre ${fmt$(e.v)} per un club che ne vale ${fmt$(lifeWorth(t.id))}. Ha già scelto il nome nuovo: "${t.city} Yacht Club".`, ch: [
     { l: 'Vendi tutto', sell: true, ok: {}, x: 'i soldi vanno alla tua agenzia e la squadra non è più tua' },
     { l: 'Chiedi di più', p: 0.4, ok: { again: true, t: 'Ha detto sì senza guardare. La nuova offerta è sul tavolo.' }, ko: { t: 'Ha comprato uno yacht vero. Dice che discute meno.' }, x: 'se accetta, l\'offerta sale del 15%' },
     { l: '"Non è in vendita"', ok: { f: 12, t: 'Lo hai detto davanti alla curva. Hanno pianto anche gli steward.' } }] },
@@ -292,13 +293,13 @@ function pevApply(tid, e, o) {
   if (o.go) o.go(tid, e);
   return fx;
 }
-function pevDo(tid, i, late) {
+function pevDo(tid, i) {
   const r = pres(tid), e = r.ev, d = e && pevDef(e.k), c = d && d.ch[i]; if (!c) return { msg: 'È già passata.', type: 'info' };
   const cost = pevC(tid, c); if (cost && r.cash < cost) return { msg: 'Nella cassa del club non ci sono abbastanza soldi.', type: 'warn' };
   if (c.sell) return lifeSell(tid);
   const ok = !c.p || chance(c.p), o = ok ? c.ok : c.ko, t = pevTxt(tid, e, 't'), fx = pevApply(tid, e, o); r.cash -= cost;
-  r.evR = { ic: d.ic || (d.cli ? 'phone' : d.riv ? 'flame' : 'coin'), t, l: late ? null : c.l, s: (late ? 'Non hai risposto. ' : '') + o.t, fx: [cost ? `cassa −${fmt$(cost)}` : '', fx].filter(Boolean).join(', '), ok: c.p ? ok : null, at: S.turn };
-  if (o.again) { e.v = Math.round(e.v * 1.15 / 1000) * 1000; e.no = 1; e.exp = S.turn + 2; } else r.ev = null;
+  r.evR = { ic: d.ic || (d.cli ? 'phone' : d.riv ? 'flame' : 'coin'), t, l: c.l, s: o.t, fx: [cost ? `cassa −${fmt$(cost)}` : '', fx].filter(Boolean).join(', '), ok: c.p ? ok : null, at: S.turn };
+  if (o.again) { e.v = Math.round(e.v * 1.15 / 1000) * 1000; e.no = 1; } else r.ev = null;
   return { msg: o.t, type: c.p ? ok ? 'good' : 'bad' : 'info', done: true };
 }
 function lifeSell(tid) {
@@ -310,15 +311,22 @@ function lifeSell(tid) {
   addNews(`💰 Hai venduto i <b>${esc(teamName(t))}</b> a Elio Muschiato per ${fmt$(v)}. In curva hanno coperto la tua foto con un lenzuolo.`, 'gold');
   return { msg: `${fmt$(v)} alla tua agenzia. I ${t.name} non sono più tuoi.`, type: 'goal', done: true, sold: true };
 }
-// un solo imprevisto alla volta tra tutte le tue squadre, circa uno ogni cinque settimane
+// un solo imprevisto alla volta tra tutte le tue squadre, uno o due a stagione ("non tanto spesso", l'utente il 29/12/2026)
+const PEV_GAP = 8, PEV_ODDS = 0.13;
+// le squadre con un imprevisto da decidere: finché ce n'è una non si va avanti (advance)
+function lifeWait() {
+  if (!S || !S.pres) return [];
+  return presTeams().filter(tid => { const r = pres(tid), e = r.ev; if (e && e.pid != null && (!P(e.pid) || P(e.pid).team !== tid)) r.ev = null; return !!r.ev; });
+}
 function lifeEvent(tid) {
   const r = pres(tid), v = r.riv;
   if (r.ev || S.phase !== 'reg' || presTeams().some(id => pres(id).ev)) return;
-  const put = (k, o) => { r.ev = { k, exp: S.turn + 2, ...o }; r.evT = S.turn; r.evOld = [k, ...(r.evOld || [])].slice(0, 9); };
-  if (v && DERBY.includes(S.week + 1) && chance(0.7)) return put('provoca', { exp: S.turn + 1 }); // si risponde prima del derby
+  const put = (k, o) => { r.ev = { k, ...o }; r.evT = S.turn; r.evOld = [k, ...(r.evOld || [])].slice(0, 9); };
+  const old = presTeams().flatMap(id => (pres(id).evOld || []).slice(0, 7)), lastT = Math.max(...presTeams().map(id => pres(id).evT ?? -99));
+  if (S.turn - lastT < PEV_GAP) return;
+  if (v && DERBY.includes(S.week + 1) && chance(0.35)) return put('provoca'); // la settimana prima del derby
   if (S.season - (r.since || 0) >= 2 && r.cash >= 0 && S.season - (S.rich ?? -9) >= 5 && chance(0.012)) { S.rich = S.season; return put('miliardo', { v: Math.round(lifeWorth(tid) * rand(1.2, 1.4) / 10000) * 10000 }); }
-  const old = presTeams().flatMap(id => (pres(id).evOld || []).slice(0, 7)), lastT = Math.max(...presTeams().map(id => pres(id).evT ?? -9));
-  if (S.turn - lastT < 3 || !chance(0.35 / Math.sqrt(presTeams().length))) return;
+  if (!chance(PEV_ODDS / presTeams().length)) return;
   if (S.season !== r.benS && lifeBench(tid) != null && chance(0.6)) { r.benS = S.season; return put('panchina', { pid: lifeBench(tid) }); }
   const l = PEV.filter(e => !e.cli && !e.riv && !e.big && !old.includes(e.k) && !(r.evOld || []).includes(e.k) && (!e.when || e.when(tid, r))); if (l.length) put(pick(l).k);
 }
@@ -376,11 +384,6 @@ function lifeWeek(tid) {
   const r = pres(tid);
   workWeek(tid);
   if (r.evR && r.evR.at < S.turn - 1) r.evR = null;
-  if (r.ev && r.ev.pid != null && (!P(r.ev.pid) || P(r.ev.pid).team !== tid)) r.ev = null;
-  if (r.ev && (S.turn >= r.ev.exp || !['reg', 'fa'].includes(S.phase))) {
-    const d = pevDef(r.ev.k);
-    if (d.d != null) pevDo(tid, d.d, true); else { r.evR = { ic: 'coin', t: pevTxt(tid, r.ev, 't'), s: d.late, ok: null, at: S.turn }; r.ev = null; }
-  }
   if (r.kitO && !kitNow(tid) && S.phase === 'reg' && S.turn >= r.kitX) kitSign(tid, 0, true);
   if (S.phase === 'reg') {
     if (DERBY.includes(S.week)) derbySet(tid);
@@ -393,7 +396,7 @@ function lifeWeek(tid) {
 function lifeAfter() { lifeDraft(); lifeGoals(); }
 function lifeTodo(tid) {
   const r = pres(tid), nm = esc(S.teams[tid].name);
-  if (r.ev) return { v: 'ros', n: 1, t: esc(pevTxt(tid, r.ev, 't')), s: S.turn >= r.ev.exp - 1 ? 'Decidi questa settimana, o decidono gli altri' : `Imprevisto nei ${nm}: decidi tu` };
+  if (r.ev) return { v: 'ros', n: 1, t: esc(pevTxt(tid, r.ev, 't')), s: `Imprevisto nei ${nm}: decidi prima di andare avanti` };
   const w = draftMine(tid); if (w) return { v: 'ros', n: 1, t: 'Draft: tocca a te', s: `I ${nm} hanno la scelta numero ${w.n}` };
   return null;
 }
@@ -419,10 +422,16 @@ const LifeUI = {
     <p>${esc(x.s)}</p>${x.fx ? `<p class="mu"><b>${esc(x.fx[0].toUpperCase() + x.fx.slice(1))}</b></p>` : ''}<button class="btn" onclick="UI.pevSeen(${tid})">Ho capito</button></div>`,
   pevSeen(tid) { pres(tid).evR = null; save(); this.render(); },
   pevCard(tid, e) {
-    const d = pevDef(e.k), r = pres(tid), p = e.pid != null ? P(e.pid) : null, n = e.exp - S.turn;
+    const d = pevDef(e.k), r = pres(tid), p = e.pid != null ? P(e.pid) : null;
     return `<div class="bx vc-ev" id="vc-ev"><div class="vc-hd">${p ? `<div class="pr-av">${avatarSVG(p, 62)}</div>` : d.riv ? this.rivAv(tid) : `<span class="vc-ic">${ic(d.ic || 'coin')}</span>`}<div><h3>${esc(pevTxt(tid, e, 't'))}</h3><p class="mu">${esc(pevTxt(tid, e, 'x'))}</p></div></div>
-      <div class="choices">${d.ch.map((c, i) => { if (c.ok.again && e.no) return ''; const k = pevC(tid, c), h = pevHint(tid, e, c); return `<button onclick="UI.pevGo(${tid},${i})" ${k > Math.max(0, r.cash) ? 'disabled' : ''}>${esc(c.l)}${k ? ` (${fmt$(k)})` : c.sell ? ` (${fmt$(e.v)})` : ''}${h ? `<small>${esc(h)}</small>` : ''}${k > Math.max(0, r.cash) ? '<small>Nella cassa del club non ci sono.</small>' : ''}</button>`; }).join('')}</div>
-      <p class="mu">${n > 1 ? `Hai ${n} settimane per decidere.` : 'Decidi prima di giocare la settimana.'} ${d.d != null ? `Se non rispondi: ${esc(d.ch[d.d].l.replace(/"/g, '').toLowerCase())}.` : 'Se non rispondi, se ne va.'}</p></div>`;
+      <div class="choices">${d.ch.map((c, i) => { if (c.ok.again && e.no) return ''; const k = pevC(tid, c), h = pevHint(tid, e, c); return `<button onclick="UI.pevGo(${tid},${i})" ${k > Math.max(0, r.cash) ? 'disabled' : ''}>${esc(c.l)}${k ? ` (${fmt$(k)})` : c.sell ? ` (${fmt$(e.v)})` : ''}${h ? `<small>${esc(h)}</small>` : ''}${k > Math.max(0, r.cash) ? '<small>Nella cassa del club non ci sono.</small>' : ''}</button>`; }).join('')}</div></div>`;
+  },
+  // ti porta davanti all'imprevisto da decidere, come focusEvents per il procuratore
+  focusPev(blocked) {
+    const tid = lifeWait()[0]; if (tid == null) return; this.presGo('ros', tid);
+    const el = document.getElementById('vc-ev'), head = document.querySelector('header.top'); if (!el) return;
+    window.scrollTo(0, window.scrollY + el.getBoundingClientRect().top - (head ? head.getBoundingClientRect().bottom : 0) - 10);
+    el.classList.add('nudge'); if (blocked) el.classList.add('shake');
   },
   pevGo(tid, i) {
     const e = pres(tid).ev, c = e && pevDef(e.k).ch[i]; if (!c) return;
