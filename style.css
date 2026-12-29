@@ -1866,3 +1866,24 @@ body.in-on:has(main input:is([type=text], [type=search], :not([type])):focus, ma
 .sx-r { display: flex; gap: 9px; align-items: flex-start; padding: 7px 0; border-top: 1px solid #1d153026; color: var(--ink); } .sx-r i { flex: none; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: #2c8f52; color: #fff; font: 900 13px/1 var(--body, Barlow, sans-serif); }
 .sx-r.m i { background: #c98a10; } .sx-r.n i { background: #cf4a35; } .sx-r span { min-width: 0; } .sx-r b { display: block; font-size: 15px; line-height: 1.2; } .sx-r small { display: block; font-size: 13px; line-height: 1.3; color: var(--muted); }
 .sxx .tr-sum { margin: 4px 0 10px; font-size: 14.5px; } .sxx .sx-q { background: #ffe58a; } .sx-b { display: grid; gap: 8px; margin-bottom: 10px; } .sx-b .btn { width: 100%; white-space: normal; } .sx-b p { margin: 0; }
+
+/* Mercato: in che settimana siamo e se è aperto (UI.mktBox) */
+.mk-w { margin: 0 0 12px; background: var(--panel); color: var(--ink); border: 2px solid var(--ink); border-radius: 8px; box-shadow: 3px 3px 0 var(--ink); overflow: hidden; } .pr .mk-w { margin: 0; }
+.mk-wk { display: flex; flex-wrap: wrap; align-items: center; gap: 0 8px; padding: 7px 11px; background: var(--viola); color: #fff; } body.pz .mk-wk { background: #3b1220; }
+.mk-wk b { font: italic 800 21px/1.15 var(--disp); } .mk-wk span { font-size: 13.5px; opacity: .85; } .mk-wk .ic { width: 20px; height: 20px; }
+.mk-r { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 2px 8px; padding: 6px 9px 6px 11px; font-weight: 700; font-size: 15px; line-height: 1.2; } .mk-r + .mk-r { border-top: 1.5px solid #1d153026; } .mk-r small { font-weight: 500; font-size: 13px; color: var(--muted); text-align: right; }
+.mk-wk span { margin-left: auto; }
+.mk-r i { padding: 1px 10px; border: 1.5px solid var(--ink); border-radius: 4px; background: #f3a08f; font: 700 15px/1.35 var(--disp); text-transform: uppercase; } .mk-r i.on { background: #8fd6a0; }
+/* ---------- La vita del club (club_life.js): imprevisti, lavori, sponsor, giovanili, trofei ---------- */
+.vc-hd { display: flex; gap: 11px; align-items: flex-start; } .vc-hd > div:last-child { min-width: 0; flex: 1; display: grid; gap: 4px; }
+.vc-ic { flex: none; width: 46px; height: 46px; display: grid; place-items: center; border: 2px solid var(--ink); border-radius: 50%; background: #ffd23f; } .vc-ic svg { width: 24px; height: 24px; color: var(--ink); }
+.pr .vc-ev { background: #fff6df; } .pr .vc-ev .choices { margin: 0; } .vc-ev .choices button:disabled { opacity: .55; }
+.pr .vc-res.ok { background: #cdeccf; } .pr .vc-res.ko { background: #ffd0c4; }
+.pr .vc-wk { align-items: flex-start; border-top: 2px solid var(--line); padding-top: 9px; } .vc-wk > span:first-child { min-width: 0; display: grid; gap: 2px; } .vc-wk .btn, .vc-wk .ptag { flex: none; } .vc-wk small { font-size: 13px; line-height: 1.3; } .vc-wk .vc-fx { font-weight: 700; color: #1f7a42; }
+.pr .vc-pk { border-top: 2px solid var(--line); padding-top: 8px; } .vc-pk .tap { background: none; border: 0; padding: 0; font: inherit; color: inherit; text-align: left; display: grid; gap: 2px; min-width: 0; } .vc-pk .btn { flex: none; }
+.vc-tr { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 8px; } .vc-tr > div { display: grid; justify-items: center; align-content: start; gap: 3px; text-align: center; min-width: 0; } .vc-tr b { font-size: 13px; line-height: 1.15; overflow-wrap: anywhere; } .vc-tr small { font-size: 12.5px; }
+.vc-tr .ic { width: 40px; height: 40px; color: #b8860b; } .vc-tr .off { opacity: .45; } .vc-tr .off .ic { color: var(--ink); }
+.vc-sh { width: 62px; height: auto; } .vc-sh text { font: italic 800 30px var(--disp); }
+.vc-tr > .vc-nx { border: 2px dashed var(--ink); border-radius: 8px; align-content: center; min-height: 74px; padding: 4px; }
+.vc-gl { display: grid; gap: 4px; } .vc-gl .ic { width: 20px; height: 20px; color: #2e9e57; }
+.pv-chips .badge { display: inline-grid; place-items: center; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 9px; background: #ff5a36; color: var(--ink); font: 700 12px/1 var(--body, inherit); vertical-align: 2px; }

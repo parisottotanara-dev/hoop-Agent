@@ -3,8 +3,10 @@
 // Ogni riga: utile medio l'anno in % del valore del club (compreso quello che il proprietario mette e toglie),
 // titoli, vittorie, tifosi, stipendi rispetto alla norma, cassa più bassa, valore di vendita alla fine.
 const { chromium } = require('playwright');
-const ALL = ['normale', 'assente', 'altalena', 'furbo', 'commerciante', 'scadenze', 'debito', 'fuga', 'risparmio', 'tirchio', 'prestiti', 'paperone', 'giostra', 'caro', 'contropiede', 'estranei', 'casa', 'gonfia', 'sottopaga', 'giro', 'fallito', 'staff', 'delega', 'giovani'];
+const ALL = ['normale', 'assente', 'altalena', 'furbo', 'commerciante', 'scadenze', 'debito', 'fuga', 'risparmio', 'tirchio', 'prestiti', 'paperone', 'giostra', 'caro', 'contropiede', 'estranei', 'casa', 'gonfia', 'sottopaga', 'giro', 'fallito', 'staff', 'delega', 'giovani', 'vergogna', 'cantiere', 'vivaio', 'tutto'];
 // staff: come normale, con tutto lo staff e un corso appena si può. delega: assume lo staff e poi non risponde mai a niente. giovani: staff tutto sulla crescita
+// vergogna: sponsor sempre imbarazzanti, su maglia e palazzetto. cantiere: un lavoro appena la cassa lo permette. vivaio: ragazzi in prima squadra e
+// scelte al Draft fatte da lui. tutto: le tre cose insieme, risponde agli imprevisti e incassa dal miliardario (e poi si ferma)
 // estranei, casa, gonfia, sottopaga, giro, fallito: hai anche 6 clienti forti. Nel primo giocano altrove pagati il giusto (è il paragone),
 // negli altri li metti nella tua squadra: pagati il giusto, strapagati, sottopagati, venduti e ripresi ogni anno, strapagati senza mai rimettere soldi.
 const STR = !process.argv[2] || process.argv[2] === 'tutte' ? ALL : process.argv[2].split(',');
@@ -82,6 +84,14 @@ function run([STRA, A, YEARS]) {
         if (STRA !== 'assente') r.price = best();
         if (STRA === 'altalena') { const g = S.nextRound && S.nextRound[id]; const cup = 0; r.price = S.phase === 'reg' && g && g.home ? best() : Math.round(presRef(t) * 0.4); }
         if (STRA === 'caro') r.price = Math.round(presRef(t) * 1.6);
+        const V2 = k => STRA === k || STRA === 'tutto';
+        if (V2('vergogna')) { kitSign(id, 3); nameSign(id, 3); }
+        if (V2('cantiere')) for (const k of ['curva', 'vip', 'anello', 'bar', 'tab']) if (r.cash - workCost(id, k) > presReserve(t) * 0.5) workStart(id, k);
+        if (V2('vivaio')) {
+          if (S.phase === 'fa') for (const p of lifeKids(id)) if (p.pot >= 72 && p.age >= 17) kidUp(id, p.id);
+          for (let g = 0; g < 4 && draftMine(id); g++) draftTake(id, draftTip(id).p.id);
+        }
+        if (STRA === 'tutto' && r.ev) { if (r.ev.k === 'miliardo') sold++; pevDo(id, r.ev.k === 'miliardo' ? 2 : r.cash > V * 0.03 ? 0 : pevDef(r.ev.k).d); }
         if (STRA === 'furbo') presDirSet(id, 'ricostruisce');
         if (STRA === 'giostra') { presDirSet(id, teamDir(id) === 'titolo' ? 'alto' : 'titolo'); const c = r.cands[0]; if (c && r.cash > coachSev(r) * 1.5 && i % 4 === 0) presHire(id, c); }
         if (STRA === 'contropiede' && r.cands.includes('urlovic') && r.coach.k !== 'urlovic') presHire(id, 'urlovic');
